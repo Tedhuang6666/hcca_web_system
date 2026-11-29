@@ -357,7 +357,7 @@ function MobileOrderEditor({ value, onChange }: { value: string[]; onChange: (va
   return (
     <div className="space-y-3 rounded-lg border p-3" style={{ borderColor: "var(--border)" }}>
       <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-        固定四格，其餘收進「更多」；拖曳可排序。
+        固定四格，其餘收進「更多」。
       </p>
       <MobileNavConfigurator
         items={NAV_ITEMS}

@@ -229,9 +229,6 @@ export default function SecuritySettingsPage() {
         >
           <div>
             <p className="font-semibold">需要設定兩步驟驗證才能繼續</p>
-            <p className="mt-0.5 text-xs opacity-80">
-              完成下方設定後會自動返回。
-            </p>
           </div>
         </div>
       )}

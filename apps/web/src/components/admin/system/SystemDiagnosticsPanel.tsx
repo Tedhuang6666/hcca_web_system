@@ -186,7 +186,7 @@ export default function SystemDiagnosticsPanel() {
                 <div className="rounded-lg bg-[var(--bg-hover)] px-4 py-3 text-sm text-[var(--text-secondary)]">
                   {version.sync_status === "current" ? "目前 API 與 GitHub 最新推送為同一個 commit。" : version.sync_status === "outdated" ? "GitHub 已有新版本；請拉取新版映像並重啟 API、Web 服務。" : "目前為本機或舊版執行環境，重啟 dev.sh 或使用 GitHub Actions 建置的映像後即可比對。"}
                 </div>
-                <p className="text-xs text-[var(--text-muted)]">前端 commit：{process.env.NEXT_PUBLIC_BUILD_COMMIT?.slice(0, 12) ?? "本機啟動後自動取得"}</p>
+                <p className="text-xs text-[var(--text-muted)]">前端 commit：{process.env.NEXT_PUBLIC_BUILD_COMMIT?.slice(0, 12) ?? "—"}</p>
               </div>
             )}
           </section>

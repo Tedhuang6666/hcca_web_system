@@ -1495,12 +1495,7 @@ function ComposeInner() {
           </section>
 
           <section className={`card space-y-2 p-4 ${currentStep === 3 ? "" : "hidden"}`}>
-            <div>
-              <h2 className="text-sm font-semibold">內文</h2>
-              <p className="mt-1 text-xs text-fg-muted!">
-                點選下方欄位即可插入目前游標位置。
-              </p>
-            </div>
+            <h2 className="text-sm font-semibold">內文</h2>
             <div className="flex flex-wrap gap-1.5">
               {SYSTEM_VARIABLES.map((variable) => (
                 <button

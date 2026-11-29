@@ -221,9 +221,6 @@ export default function PerformanceManagementPanel() {
         <div className="flex items-center justify-between px-5 py-4 border-b! border-b-border!">
           <div>
             <h2 className="text-sm font-semibold">需要注意</h2>
-            <p className="mt-1 text-xs text-fg-muted!">
-              依卡關、低參與與負載集中規則自動排序
-            </p>
           </div>
           <span className="text-xs text-fg-muted!">{insights.length} 項</span>
         </div>
@@ -514,7 +511,6 @@ function ArticleAnalyticsSection({
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b! border-b-border!">
           <div>
             <h3 id="article-top-heading" className="text-sm font-semibold">熱門文章</h3>
-            <p className="mt-1 text-xs text-fg-muted!">依目前日期範圍的閱讀量排序</p>
           </div>
           <span className="text-xs text-fg-muted!">
             前 {data?.top_articles.length ?? 0} 篇

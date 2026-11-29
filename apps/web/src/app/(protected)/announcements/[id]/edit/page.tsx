@@ -296,7 +296,7 @@ export default function EditAnnouncementPage() {
               onChange={(e) => setShowOnEveryVisit(e.target.checked)}
               disabled={!isUrgent}
             />
-            每次進入系統時顯示
+            每次進入時顯示
           </label>
         </section>
       )}
