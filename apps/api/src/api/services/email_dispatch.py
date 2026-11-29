@@ -16,7 +16,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.core.clock import local_today
+from api.core.clock import TAIPEI, local_today
 from api.core.config import settings
 from api.core.permission_codes import PermissionCode
 from api.email.renderer import (
@@ -248,7 +248,7 @@ async def _check_quota(db: AsyncSession, user: User, count: int) -> None:
     if user.is_superuser:
         return
     today = local_today()
-    day_start = datetime(today.year, today.month, today.day, tzinfo=UTC)
+    day_start = datetime(today.year, today.month, today.day, tzinfo=TAIPEI).astimezone(UTC)
     used = await db.scalar(
         select(func.coalesce(func.sum(EmailMessage.recipient_count), 0)).where(
             EmailMessage.sender_id == user.id,

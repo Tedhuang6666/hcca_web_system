@@ -1165,6 +1165,39 @@ async def test_sample_send_counts_toward_daily_quota(
 
 
 @pytest.mark.asyncio
+async def test_sample_send_quota_uses_taipei_midnight_boundary(
+    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await _seed_user(db_session, "sample-quota-boundary@school.edu", ["email:send_bulk"])
+    _override_user(user)
+    monkeypatch.setattr("api.services.email_dispatch.settings.EMAIL_DAILY_QUOTA_PER_USER", 1)
+    monkeypatch.setattr("api.services.email_dispatch.local_today", lambda: date(2026, 4, 1))
+    db_session.add(
+        EmailMessage(
+            sender_id=user.id,
+            subject="台北當日凌晨寄送",
+            recipient_count=1,
+            status="queued",
+            created_at=datetime(2026, 3, 31, 17, tzinfo=UTC),
+        )
+    )
+    await db_session.flush()
+    queued: list[str] = []
+    monkeypatch.setattr(
+        "api.routers.email.enqueue_rendered",
+        lambda destinations, *args, **kwargs: queued.extend(destinations) or ["task-id"],
+    )
+
+    response = await client.post(
+        "/email/test-sample",
+        json={"subject": "跨 UTC 日配額", "test_emails": ["qa@example.org"]},
+    )
+
+    assert response.status_code == 429
+    assert queued == []
+
+
+@pytest.mark.asyncio
 async def test_create_message_schedule_action_succeeds(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
