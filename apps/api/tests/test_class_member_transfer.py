@@ -8,6 +8,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.models.org import Org, Position, UserPosition
 from api.models.person import Person, PersonAffiliation, PersonAffiliationStatus
 from api.models.school_class import SchoolClass
 from api.models.user import User
@@ -123,14 +124,23 @@ async def test_transfer_revokes_class_role_immediately_and_preserves_other_class
     sc = await make_class(db_session, admin_user)
     other = await make_class(db_session, admin_user, ranged=False)
     user = await make_user(email="leader@example.test", student_id="510007")
+    db_session.add(Org(name="議會"))
+    await db_session.flush()
     await svc.assign_class_role(
-        db_session, sc, role_key="class_leader", data=ClassRoleAssign(user_id=user.id)
+        db_session, sc, role_key="class_representative", data=ClassRoleAssign(user_id=user.id)
     )
     await svc.add_membership(db_session, other, data=ClassMembershipCreate(user_id=user.id))
     assert "class:view_members" in await get_user_permission_codes(db_session, user.id)
     ac = authed_client_factory(admin_user)
     assert (await ac.delete(f"/classes/{sc.id}/members/{user.id}")).status_code == 204
     assert "class:view_members" not in await get_user_permission_codes(db_session, user.id)
+    assert "regulation:create" not in await get_user_permission_codes(db_session, user.id)
+    council_up = await db_session.scalar(
+        select(UserPosition)
+        .join(Position, Position.id == UserPosition.position_id)
+        .where(UserPosition.user_id == user.id, Position.name == "議員")
+    )
+    assert council_up is not None and council_up.end_date is not None
     assert all(not role["holders"] for role in (await ac.get(f"/classes/{sc.id}/roles")).json())
     assert (await svc.resolve_user_class(db_session, user)).id == other.id
 
@@ -167,12 +177,21 @@ async def test_transfer_old_roster_after_manual_reassignment_preserves_current_c
     entry = await svc.add_roster_entry(
         db_session, sc, data=ClassRosterEntryCreate(seat_number=7, student_id="510007")
     )
+    db_session.add(Org(name="議會"))
+    await db_session.flush()
     await svc.assign_class_role(
-        db_session, sc, role_key="class_leader", data=ClassRoleAssign(user_id=user.id)
+        db_session, sc, role_key="class_representative", data=ClassRoleAssign(user_id=user.id)
     )
     await svc.reassign_user_class(db_session, user.id, other)
     ac = authed_client_factory(admin_user)
     assert (await ac.get(f"/classes/{sc.id}/members")).json() == []
     assert (await ac.delete(f"/classes/{sc.id}/members/{entry.id}")).status_code == 204
     assert (await svc.resolve_user_class(db_session, user)).id == other.id
+    assert "regulation:create" not in await get_user_permission_codes(db_session, user.id)
+    council_up = await db_session.scalar(
+        select(UserPosition)
+        .join(Position, Position.id == UserPosition.position_id)
+        .where(UserPosition.user_id == user.id, Position.name == "議員")
+    )
+    assert council_up is not None and council_up.end_date is not None
     assert all(not role["holders"] for role in (await ac.get(f"/classes/{sc.id}/roles")).json())

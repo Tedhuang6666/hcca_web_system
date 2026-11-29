@@ -101,8 +101,25 @@ async def test_ending_membership_also_ends_person_affiliation(
     await class_svc.add_membership(
         db_session, sc, data=ClassMembershipCreate(user_id=member_user.id)
     )
+    db_session.add(Org(name="議會"))
+    await db_session.flush()
+    await class_svc.assign_class_role(
+        db_session,
+        sc,
+        role_key=ClassRoleKey.CLASS_REPRESENTATIVE,
+        data=ClassRoleAssign(user_id=member_user.id),
+    )
+    council_position = await db_session.scalar(select(Position).where(Position.name == "議員"))
+    council_up = await db_session.scalar(
+        select(UserPosition).where(
+            UserPosition.user_id == member_user.id,
+            UserPosition.position_id == council_position.id,
+        )
+    )
     assert (await class_svc.resolve_user_class(db_session, member_user)).id == sc.id
     assert await class_svc.end_membership(db_session, sc.id, member_user.id)
+    await db_session.refresh(council_up)
+    assert council_up.end_date is not None and council_up.end_date < local_today()
     assert await class_svc.resolve_user_class(db_session, member_user) is None
     assert not await class_svc.list_class_members(db_session, sc)
 

@@ -10,7 +10,7 @@ import re
 import uuid
 from datetime import date, timedelta
 
-from sqlalchemy import and_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, selectinload
 
@@ -979,8 +979,127 @@ async def end_membership(
     for affiliation in affiliations:
         affiliation.status = PersonAffiliationStatus.ENDED
         affiliation.end_date = membership.end_date
+    await _revoke_class_roles_on_exit(session, class_id, user_id)
     await session.flush()
     return True
+
+
+async def _revoke_class_roles_on_exit(
+    session: AsyncSession, class_id: uuid.UUID, user_id: uuid.UUID
+) -> None:
+    """離開班級時結束班級職位，以及由班代任命衍生的議員職位。"""
+    today = local_today()
+    cutoff = today - timedelta(days=1)
+    bound_positions = (
+        await session.execute(
+            select(ClassRoleBinding.role_key, UserPosition)
+            .join(UserPosition, UserPosition.position_id == ClassRoleBinding.position_id)
+            .where(
+                ClassRoleBinding.class_id == class_id,
+                UserPosition.user_id == user_id,
+                (UserPosition.end_date.is_(None)) | (UserPosition.end_date >= today),
+            )
+        )
+    ).all()
+    representative_starts = {
+        up.start_date
+        for role_key, up in bound_positions
+        if role_key == ClassRoleKey.CLASS_REPRESENTATIVE
+    }
+    council_affiliations = []
+    if representative_starts:
+        other_representative_starts = set(
+            (
+                await session.scalars(
+                    select(UserPosition.start_date)
+                    .join(
+                        ClassRoleBinding, ClassRoleBinding.position_id == UserPosition.position_id
+                    )
+                    .where(
+                        ClassRoleBinding.class_id != class_id,
+                        ClassRoleBinding.role_key == ClassRoleKey.CLASS_REPRESENTATIVE,
+                        UserPosition.user_id == user_id,
+                        (UserPosition.end_date.is_(None)) | (UserPosition.end_date >= today),
+                    )
+                )
+            ).all()
+        )
+        legacy_starts = representative_starts - other_representative_starts
+        council_positions = (
+            select(Position.id)
+            .join(Org, Org.id == Position.org_id)
+            .where(
+                Position.name == COUNCIL_REPRESENTATIVE_POSITION_NAME,
+                Org.name.in_(COUNCIL_ORG_NAMES),
+            )
+        )
+        origin_filters = [PersonAffiliation.class_id == class_id]
+        if legacy_starts:
+            origin_filters.append(
+                (PersonAffiliation.class_id.is_(None))
+                & (UserPosition.start_date.in_(legacy_starts))
+            )
+        council_affiliations = (
+            await session.execute(
+                select(PersonAffiliation, UserPosition)
+                .join(Person, Person.id == PersonAffiliation.person_id)
+                .join(UserPosition, UserPosition.id == PersonAffiliation.synced_user_position_id)
+                .where(
+                    Person.user_id == user_id,
+                    PersonAffiliation.kind == PersonAffiliationKind.ORG_POSITION,
+                    PersonAffiliation.source == PersonAffiliationSource.CLASS_WORKSPACE,
+                    UserPosition.position_id.in_(council_positions),
+                    UserPosition.user_id == user_id,
+                    (UserPosition.end_date.is_(None)) | (UserPosition.end_date >= today),
+                    or_(*origin_filters),
+                )
+            )
+        ).all()
+
+    positions_by_id = {up.id: up for _, up in bound_positions}
+    affiliation_by_id = {affiliation.id: affiliation for affiliation, _ in council_affiliations}
+    positions_by_id.update({position.id: position for _, position in council_affiliations})
+    class_role_affiliations = await session.scalars(
+        select(PersonAffiliation)
+        .join(Person, Person.id == PersonAffiliation.person_id)
+        .where(
+            Person.user_id == user_id,
+            PersonAffiliation.kind == PersonAffiliationKind.CLASS_ROLE,
+            PersonAffiliation.class_id == class_id,
+            PersonAffiliation.status != PersonAffiliationStatus.ENDED,
+        )
+    )
+    affiliation_by_id.update(
+        {affiliation.id: affiliation for affiliation in class_role_affiliations}
+    )
+    position_ids = set(positions_by_id)
+    if position_ids:
+        affiliations = await session.scalars(
+            select(PersonAffiliation).where(
+                PersonAffiliation.synced_user_position_id.in_(position_ids)
+            )
+        )
+        for affiliation in affiliations:
+            affiliation_by_id[affiliation.id] = affiliation
+
+    end_date_by_position: dict[uuid.UUID, date] = {}
+    for position in positions_by_id.values():
+        if position.start_date > today:
+            end_date_by_position[position.id] = position.start_date
+            await session.delete(position)
+        else:
+            position.end_date = cutoff
+            end_date_by_position[position.id] = cutoff
+    for affiliation in affiliation_by_id.values():
+        affiliation.status = PersonAffiliationStatus.ENDED
+        end_date = end_date_by_position.get(affiliation.synced_user_position_id, cutoff)
+        affiliation.end_date = max(affiliation.start_date, end_date)
+
+    from api.core.cache import cache_invalidate
+    from api.services.discord_bot import enqueue_role_sync
+
+    await cache_invalidate(f"perm:{user_id}")
+    await enqueue_role_sync(session, user_id)
 
 
 async def list_memberships(session: AsyncSession, sc: SchoolClass) -> list[ClassMembership]:
@@ -1064,6 +1183,8 @@ async def assign_class_role(
                 position_id=council_position.id,
                 start_date=council_up.start_date,
                 end_date=council_up.end_date,
+                class_id=sc.id,
+                role_key=role_key,
                 synced_user_position_id=council_up.id,
                 source=PersonAffiliationSource.CLASS_WORKSPACE,
             )
@@ -1196,6 +1317,8 @@ async def sync_class_representative_council_roles(session: AsyncSession, person:
             data=PersonAffiliationCreate(
                 person_id=person.id,
                 kind=PersonAffiliationKind.ORG_POSITION,
+                class_id=class_role.class_id,
+                role_key=ClassRoleKey.CLASS_REPRESENTATIVE,
                 position_id=council_position.id,
                 start_date=class_role.start_date,
                 end_date=class_role.end_date,
@@ -1392,23 +1515,7 @@ async def remove_class_member(session: AsyncSession, sc: SchoolClass, member_id:
         if manual is not None:
             await session.delete(manual)
         await remove_cadre(session, sc.id, user.id)
-        positions = await session.scalars(
-            select(UserPosition)
-            .join(ClassRoleBinding, ClassRoleBinding.position_id == UserPosition.position_id)
-            .where(
-                ClassRoleBinding.class_id == sc.id,
-                UserPosition.user_id == user.id,
-                (UserPosition.end_date.is_(None)) | (UserPosition.end_date >= local_today()),
-            )
-        )
-        for position in positions:
-            # 任期迄日包含當日，轉出必須立即停止本班職位權限。
-            position.end_date = local_today() - timedelta(days=1)
-        from api.core.cache import cache_invalidate
-        from api.services.discord_bot import enqueue_role_sync
-
-        await cache_invalidate(f"perm:{user.id}")
-        await enqueue_role_sync(session, user.id)
+        await _revoke_class_roles_on_exit(session, sc.id, user.id)
     await session.flush()
     await session.refresh(sc, attribute_names=["manual_members", "roster_entries", "cadres"])
     return True
@@ -1612,6 +1719,7 @@ async def reassign_user_class(
         raise ValueError("找不到此使用者")
 
     today = local_today()
+    departed_class_ids: set[uuid.UUID] = set()
     memberships = await session.scalars(
         select(ClassMembership).where(
             ClassMembership.user_id == user_id,
@@ -1620,6 +1728,8 @@ async def reassign_user_class(
         )
     )
     for membership in memberships:
+        if membership.class_id != school_class.id:
+            departed_class_ids.add(membership.class_id)
         membership.status = ClassMembershipStatus.ENDED
         membership.end_date = today
 
@@ -1634,6 +1744,8 @@ async def reassign_user_class(
         )
     )
     for affiliation in affiliations:
+        if affiliation.class_id is not None and affiliation.class_id != school_class.id:
+            departed_class_ids.add(affiliation.class_id)
         affiliation.status = PersonAffiliationStatus.ENDED
         affiliation.end_date = today
 
@@ -1651,6 +1763,7 @@ async def reassign_user_class(
         if member.class_id == school_class.id:
             has_target_manual_member = True
         else:
+            departed_class_ids.add(member.class_id)
             await session.delete(member)
     if not has_target_manual_member:
         session.add(ClassManualMember(class_id=school_class.id, user_id=user_id))
@@ -1666,7 +1779,23 @@ async def reassign_user_class(
         )
     )
     for entry in roster_entries:
+        departed_class_ids.add(entry.class_id)
         entry.user_id = None
+
+    role_class_ids = await session.scalars(
+        select(ClassRoleBinding.class_id)
+        .join(UserPosition, UserPosition.position_id == ClassRoleBinding.position_id)
+        .join(SchoolClass, SchoolClass.id == ClassRoleBinding.class_id)
+        .where(
+            UserPosition.user_id == user_id,
+            SchoolClass.academic_year == school_class.academic_year,
+            ClassRoleBinding.class_id != school_class.id,
+            (UserPosition.end_date.is_(None)) | (UserPosition.end_date >= today),
+        )
+    )
+    departed_class_ids.update(role_class_ids)
+    for departed_class_id in departed_class_ids:
+        await _revoke_class_roles_on_exit(session, departed_class_id, user_id)
 
     await session.flush()
     await add_membership(
