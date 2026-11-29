@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from api.core.security import redis_client
-from api.models.shop import ShopDelegationLink
+from api.models.shop import Order, ShopDelegationLink
 from api.models.user_identity import UserIdentity
 from api.schemas.shop import ProductCategoryCreate, ProductCreate, ShopPromotionCreate
 from api.services import shop as shop_svc
@@ -384,6 +384,34 @@ async def _set(client, product, quantity, token=None):
             "variants": variants,
         },
     )
+
+
+@pytest.mark.parametrize(
+    "lock_field,lock_value", [("received_amount", 50), ("is_class_balance", True)]
+)
+async def test_delegate_cannot_reduce_order_after_partial_collection(
+    delegation_setup, db_session, lock_field, lock_value
+):
+    student, parent, category, product, sc, pc, oc, link = delegation_setup
+    await _claim(pc, link)
+    created = await _set(pc, product, 2, link["token"])
+    assert created.status_code == 200
+    order = await db_session.get(Order, uuid.UUID(created.json()["id"]))
+    assert order is not None
+    setattr(order, lock_field, lock_value)
+    await db_session.flush()
+
+    reduced = await _set(pc, product, 1, link["token"])
+    cancelled = await _set(pc, product, 0, link["token"])
+
+    assert reduced.status_code == 409
+    assert cancelled.status_code == 409
+    assert "已鎖定" in reduced.json()["detail"]
+    await db_session.refresh(order)
+    await db_session.refresh(product)
+    assert order.total_price == 200
+    assert order.received_amount == (50 if lock_field == "received_amount" else 0)
+    assert product.stock_quantity == 8
 
 
 async def test_unbound_privacy_and_link_ownership(delegation_setup, db_session, client):

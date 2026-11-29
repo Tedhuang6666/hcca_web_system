@@ -92,7 +92,12 @@ async def set_current_registration_product(
         editable_only=not testing and delegation is None,
     )
     if order is not None:
-        if (order.is_paid or order.is_class_collected) and (testing or delegation is not None):
+        if (testing or delegation is not None) and (
+            order.is_paid
+            or order.is_class_collected
+            or order.is_class_balance
+            or order.received_amount > 0
+        ):
             raise ValueError("班級幹部已登記收款，商品登記已鎖定")
         if order.status not in (
             OrderStatus.PENDING,
