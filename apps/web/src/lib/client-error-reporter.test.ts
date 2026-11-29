@@ -154,6 +154,23 @@ describe("client error reporter", () => {
     }
   });
 
+  it("ignores responsive image preloads that intentionally omit href", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const uninstall = installGlobalClientErrorReporter();
+    const link = document.createElement("link");
+    link.rel = "preload";
+    link.as = "image";
+    link.setAttribute("imagesrcset", "/_next/image/v2?url=%2Fimages%2Fhero.webp 640w");
+    document.head.append(link);
+    try {
+      link.dispatchEvent(new Event("error"));
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      uninstall(); link.remove();
+    }
+  });
+
   it("records the source path for failed optimized images without URL queries", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 202 }));
     vi.stubGlobal("fetch", fetchMock);
@@ -204,6 +221,13 @@ describe("client error reporter", () => {
       await reportClientError({
         scope, message: `Optional telemetry ${scope}`,
         diagnostics: { request_method: "POST", request_path: "/analytics/page-views?source=test" },
+      });
+      await reportClientError({
+        scope, message: `Article view telemetry ${scope}`,
+        diagnostics: {
+          request_method: "POST",
+          request_path: "/site/pages/exam-scope-id-id/view?source=test",
+        },
       });
     }
     expect(fetchMock).not.toHaveBeenCalled();

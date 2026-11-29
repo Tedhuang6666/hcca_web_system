@@ -16,6 +16,12 @@ const OPTIONAL_TELEMETRY_PATHS = new Set([
   "/analytics/component-metrics/batch",
 ]);
 
+function isOptionalTelemetryPath(path: string | undefined): boolean {
+  const pathname = path?.split(/[?#]/, 1)[0] ?? "";
+  return OPTIONAL_TELEMETRY_PATHS.has(pathname)
+    || /^\/site\/pages\/[^/]+\/view$/u.test(pathname);
+}
+
 const IGNORED_RESOURCE_HOSTS = new Set([
   "connect.facebook.net",
   "static.cloudflareinsights.com",
@@ -169,7 +175,7 @@ export function reportClientError(input: ClientErrorInput): Promise<ClientErrorR
   const optionalTelemetryFailure = scope.startsWith("api.")
     && connectionFailure
     && input.diagnostics?.request_method?.toUpperCase() === "POST"
-    && OPTIONAL_TELEMETRY_PATHS.has(input.diagnostics?.request_path?.split(/[?#]/, 1)[0] ?? "");
+    && isOptionalTelemetryPath(input.diagnostics?.request_path);
   if (scope === "api.offline"
     || input.diagnostics?.failure_kind === "offline"
     || (navigator.onLine === false && connectionFailure)
@@ -458,6 +464,14 @@ function missingLinkEvidence(target: Element): string {
   return ` [link rel=${rel} as=${as} href=${target.hasAttribute("href") ? "present" : "missing"}]`;
 }
 
+function isResponsiveImagePreload(target: Element): boolean {
+  return target instanceof HTMLLinkElement
+    && target.relList.contains("preload")
+    && target.as === "image"
+    && !target.hasAttribute("href")
+    && Boolean(target.getAttribute("imagesrcset")?.trim());
+}
+
 function nextImageSourceHint(url: string | null): string {
   if (!url) return "";
   try {
@@ -537,6 +551,7 @@ export function installGlobalClientErrorReporter(): () => void {
     const target = event.target;
     const details = errorDetails(event.error ?? event.message);
     const resource = target instanceof Element;
+    if (resource && isResponsiveImagePreload(target)) return;
     const failedResource = resource ? resourceUrl(target) : null;
     // Inline style failures already have a CSP event with the blocked directive.
     if (target instanceof HTMLStyleElement && !failedResource) return;
