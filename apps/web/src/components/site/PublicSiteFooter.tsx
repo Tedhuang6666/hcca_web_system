@@ -35,9 +35,6 @@ export default function PublicSiteFooter({
       <div className="public-footer-bottom">
         <span>{BRANDING.orgName} · 數位整合系統</span>
       </div>
-      <div className="public-footer-wordmark" aria-hidden="true">
-        <span>{BRANDING.orgShortName}</span>
-      </div>
     </footer>
   );
 }
