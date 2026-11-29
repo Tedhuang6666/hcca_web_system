@@ -40,6 +40,25 @@ async def is_site_admin(db: AsyncSession, user: User) -> bool:
     return bool(codes & {PermissionCode.SITE_MANAGE, PermissionCode.ADMIN_ALL})
 
 
+async def get_profile(db: AsyncSession, agency_id: uuid.UUID) -> AgencyProfile | None:
+    return await db.get(AgencyProfile, agency_id)
+
+
+async def org_exists(db: AsyncSession, org_id: uuid.UUID) -> bool:
+    return await db.get(Org, org_id) is not None
+
+
+async def get_entry(
+    db: AsyncSession, agency_id: uuid.UUID, entry_id: uuid.UUID
+) -> AgencyEntry | None:
+    return await db.scalar(
+        select(AgencyEntry).where(
+            AgencyEntry.id == entry_id,
+            AgencyEntry.agency_id == agency_id,
+        )
+    )
+
+
 async def list_manageable(db: AsyncSession, user: User) -> list[AgencyManageOut]:
     """網站管理員看到全部；其他人只看到自己組織內有 agency:manage 的機關。"""
     admin = await is_site_admin(db, user)

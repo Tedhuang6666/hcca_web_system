@@ -42,8 +42,8 @@ from api.schemas.dashboard import (
 )
 from api.schemas.task import TaskInboxResponse
 from api.services import announcement as announcement_service
-from api.services import survey as survey_service
 from api.services.permission import get_user_permission_codes
+from api.services.survey_pending import list_pending_surveys
 from api.services.task_inbox import build_task_inbox_cached
 from api.services.task_priority import prioritize_dashboard_widgets
 
@@ -451,7 +451,7 @@ async def _w_petition_assigned(
 
 
 async def _w_open_surveys(db: AsyncSession, user: User) -> DashboardWidget | None:
-    rows = await survey_service.list_pending_surveys(db, user, limit=5)
+    rows = await list_pending_surveys(db, user, limit=5)
     if not rows:
         return None
     items = [

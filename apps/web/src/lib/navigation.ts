@@ -1,5 +1,6 @@
 import type { NavigationProfileOut } from "./types";
 import { NAVIGATION_PROFILE_RULES, type NavigationProfile } from "./navigation-profile";
+import { filterSidebarNavEntries as filterSidebarEntries } from "./navigation-sidebar";
 
 export type { NavigationProfile } from "./navigation-profile";
 export { resolveNavigationProfile } from "./navigation-profile";
@@ -549,21 +550,7 @@ export function navItemsFromEntries(entries: NavEntry[]): NavItem[] {
 
 /** 側欄把管理工具收進「管理」區（管理中心＋常用工具），包含後台或舊版視角設定裡列出的管理項目。 */
 export function filterSidebarNavEntries(entries: NavEntry[]): NavEntry[] {
-  const visibleEntries: NavEntry[] = [];
-  let placedAdminSection = false;
-  let collapsedAdminTool = false;
-  for (const entry of entries) {
-    const items = isSection(entry) ? entry.items : [entry];
-    const kept = items.filter((item) => item.id !== "adminDashboard" && !ADMIN_CATALOG_IDS.has(item.id));
-    if (kept.length < items.length) collapsedAdminTool = true;
-    if (kept.length > 0) visibleEntries.push(isSection(entry) ? { ...entry, items: kept } : entry);
-    if (!placedAdminSection && items.some((item) => item.id === "adminDashboard")) {
-      visibleEntries.push(ADMIN_NAV_SECTION);
-      placedAdminSection = true;
-    }
-  }
-  if (collapsedAdminTool && !placedAdminSection) visibleEntries.push(ADMIN_NAV_SECTION);
-  return visibleEntries;
+  return filterSidebarEntries(entries, ADMIN_CATALOG_IDS, ADMIN_NAV_SECTION);
 }
 
 export function isNavItemVisible(item: NavItem, options: NavVisibilityOptions): boolean {

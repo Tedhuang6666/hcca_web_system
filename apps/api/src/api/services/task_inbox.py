@@ -34,8 +34,8 @@ from api.models.shop import Product, ProductStatus
 from api.models.user import User
 from api.models.work_item import WorkItem, WorkItemStatus
 from api.schemas.task import TaskCountResponse, TaskInboxResponse, TaskItem
-from api.services import survey as survey_service
 from api.services.permission import get_user_permission_codes
+from api.services.survey_pending import list_pending_surveys
 from api.services.task_priority import prioritize_tasks
 
 logger = logging.getLogger(__name__)
@@ -267,7 +267,7 @@ async def _petitions_assigned(
 
 
 async def _surveys_to_fill(db: AsyncSession, user: User) -> list[TaskItem]:
-    rows = await survey_service.list_pending_surveys(db, user, limit=20)
+    rows = await list_pending_surveys(db, user, limit=20)
     return [
         TaskItem(
             id=f"survey:{s.id}:fill",
@@ -639,7 +639,7 @@ async def build_task_count_cached(db: AsyncSession, user: User) -> TaskCountResp
         if total:
             by_module[module] = by_module.get(module, 0) + total
         urgent_count += urgent
-    survey_count = len(await survey_service.list_pending_surveys(db, user, limit=None))
+    survey_count = len(await list_pending_surveys(db, user, limit=None))
     if survey_count:
         by_module["survey"] = survey_count
     response = TaskCountResponse(

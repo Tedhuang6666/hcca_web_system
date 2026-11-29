@@ -26,7 +26,6 @@ import type { AgencyBranch, AgencyEntryCreate, AgencyEntryOut, AgencyManageOut }
 
 type OrgOption = { id: string; name: string };
 
-const surface = { background: "var(--bg-surface)", borderColor: "var(--border)" };
 const nullable = (value: string) => (value.trim() ? value : null);
 
 function emptyEntry(kind: AgencyEntryKind): AgencyEntryCreate {
@@ -69,7 +68,7 @@ export default function AgencyAdminPage() {
   if (isReady && !allowed) {
     return (
       <div className="mx-auto max-w-3xl p-6">
-        <section className="rounded-lg border p-8 text-center" style={surface}>
+        <section className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-8 text-center">
           <Lock className="mx-auto mb-3 text-[var(--danger)]" size={32} aria-hidden />
           <h1 className="text-xl font-semibold text-[var(--text-primary)]">需要機關專頁維護權限</h1>
         </section>
@@ -83,7 +82,7 @@ export default function AgencyAdminPage() {
         <h1 className="text-2xl font-bold text-[var(--text-primary)]">機關專頁</h1>
       </header>
       {error && (
-        <p role="alert" className="mb-4 rounded-lg border px-4 py-3 text-sm text-[var(--danger)]" style={surface}>
+        <p role="alert" className="mb-4 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3 text-sm text-[var(--danger)]">
           {error} <button type="button" className="underline" onClick={() => void load()}>重試</button>
         </p>
       )}
@@ -101,11 +100,9 @@ export default function AgencyAdminPage() {
                   type="button"
                   onClick={() => setActiveId(agency.id)}
                   aria-current={agency.id === activeId ? "page" : undefined}
-                  className="flex w-full flex-col rounded-lg border px-3 py-2 text-left"
-                  style={{
-                    ...surface,
-                    borderColor: agency.id === activeId ? "var(--primary)" : "var(--border)",
-                  }}
+                  className={`flex w-full flex-col rounded-lg border bg-[var(--bg-surface)] px-3 py-2 text-left ${
+                    agency.id === activeId ? "border-[var(--primary)]" : "border-[var(--border)]"
+                  }`}
                 >
                   <span className="text-xs text-[var(--text-muted)]">
                     {BRANCH_META[agency.branch].label}{agency.is_published ? "" : "・未發布"}
@@ -161,7 +158,7 @@ function CreateAgencyForm({ orgs, onCreated }: { orgs: OrgOption[]; onCreated: (
   };
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-lg border p-3" style={surface}>
+    <form onSubmit={submit} className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-3">
       <Field label="類型">
         <Select value={form.branch} onChange={(e) => setForm({ ...form, branch: e.target.value as AgencyBranch })}>
           {BRANCH_ORDER.map((branch) => <option key={branch} value={branch}>{BRANCH_META[branch].label}・{BRANCH_META[branch].role}</option>)}
@@ -248,7 +245,7 @@ function ProfileForm({ agency, orgs, onSaved, onDeleted }: {
   };
 
   return (
-    <form onSubmit={save} className="space-y-4 rounded-lg border p-4" style={surface} aria-label="機關介紹">
+    <form onSubmit={save} className="space-y-4 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-4" aria-label="機關介紹">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-[var(--text-primary)]">
           {agency.name}
@@ -336,17 +333,17 @@ function EntriesPanel({ agency }: { agency: AgencyManageOut }) {
   };
 
   return (
-    <section className="space-y-3 rounded-lg border p-4" style={surface} aria-labelledby="agency-entries-title">
+    <section className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-4" aria-labelledby="agency-entries-title">
       <h2 id="agency-entries-title" className="text-lg font-semibold text-[var(--text-primary)]">公開項目</h2>
       <div role="tablist" aria-label="項目類型" className="flex flex-wrap gap-1">
         {kinds.map((item) => (
           <button key={item} type="button" role="tab" aria-selected={item === kind}
             onClick={() => { setKind(item); setEditing(null); }}
-            className="rounded-full border px-3 py-1 text-sm"
-            style={{
-              borderColor: item === kind ? "var(--primary)" : "var(--border)",
-              color: item === kind ? "var(--primary-text)" : "var(--text-secondary)",
-            }}>
+            className={`rounded-full border px-3 py-1 text-sm ${
+              item === kind
+                ? "border-[var(--primary)] text-[var(--primary-text)]"
+                : "border-[var(--border)] text-[var(--text-secondary)]"
+            }`}>
             {KIND_META[item].label}<span className="ml-1 text-[var(--text-muted)]">{counts.get(item) ?? 0}</span>
           </button>
         ))}
@@ -373,7 +370,7 @@ function EntriesPanel({ agency }: { agency: AgencyManageOut }) {
       ) : visible.length === 0 ? (
         <p className="text-sm text-[var(--text-muted)]">尚無{KIND_META[kind].label}</p>
       ) : (
-        <ul className="divide-y" style={{ borderColor: "var(--border)" }}>
+        <ul className="divide-y divide-[var(--border)]">
           {visible.map((entry) => (
             <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <div className="min-w-0">
@@ -453,7 +450,7 @@ function EntryForm({ agencyId, initial, entryId, onDone }: {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-lg border p-3" style={{ borderColor: "var(--border)" }}
+    <form onSubmit={submit} className="space-y-3 rounded-lg border border-[var(--border)] p-3"
       aria-label={entryId ? "編輯項目" : `新增${KIND_META[initial.kind].label}`}>
       <div className="grid gap-3 md:grid-cols-[1fr_12rem]">
         <Field label="標題"><TextInput required maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>

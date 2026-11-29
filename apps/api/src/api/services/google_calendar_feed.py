@@ -297,10 +297,13 @@ def _deserialize(item: dict) -> FeedEvent:
             return None
         return date.fromisoformat(value) if item["all_day"] else datetime.fromisoformat(value)
 
+    start = parse(item["start"])
+    if start is None:
+        raise ValueError("日曆快取缺少開始時間")
     return FeedEvent(
         uid=item["uid"],
         title=item["title"],
-        start=parse(item["start"]),  # type: ignore[arg-type]
+        start=start,
         end=parse(item["end"]),
         all_day=item["all_day"],
         description=item["description"],
@@ -363,7 +366,7 @@ async def _refresh(url: str, key: str) -> list[FeedEvent]:
             asyncio.to_thread(parse_ics, text, today - _WINDOW_BEFORE, today + _WINDOW_AFTER),
             timeout=_PARSE_TIMEOUT,
         )
-    except Exception as exc:  # 外部內容不可信：任何失敗都只讓這份日曆暫時不顯示
+    except (httpx.HTTPError, ValueError, RuntimeError, TimeoutError) as exc:
         logger.warning("讀取機關 Google 日曆失敗：%s", type(exc).__name__)
         await cache_set(key, [], ttl=_FAILURE_TTL)
         return []

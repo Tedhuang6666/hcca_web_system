@@ -16,7 +16,6 @@ from api.core.config import settings
 from api.core.database import get_db
 from api.dependencies.auth import get_current_active_user
 from api.models.agency import AgencyEntry, AgencyProfile
-from api.models.org import Org
 from api.models.user import User
 from api.schemas.agency import (
     AgencyEntryCreate,
@@ -59,7 +58,7 @@ async def _audit(
 
 
 async def _managed_agency(db: AsyncSession, user: User, agency_id: uuid.UUID) -> AgencyProfile:
-    agency = await db.get(AgencyProfile, agency_id)
+    agency = await agency_svc.get_profile(db, agency_id)
     if agency is None:
         raise HTTPException(status_code=404, detail="機關不存在")
     if not await agency_svc.can_manage(db, user, agency):
@@ -73,7 +72,7 @@ async def _require_site_admin(db: AsyncSession, user: User) -> None:
 
 
 async def _ensure_org(db: AsyncSession, org_id: uuid.UUID | None) -> None:
-    if org_id is not None and await db.get(Org, org_id) is None:
+    if org_id is not None and not await agency_svc.org_exists(db, org_id):
         raise HTTPException(status_code=422, detail="維護組織不存在")
 
 
@@ -125,7 +124,7 @@ async def admin_update_agency(
     agency_id: uuid.UUID, data: AgencyProfileAdminUpdate, db: DbDep, user: CurrentUser
 ) -> AgencyProfile:
     await _require_site_admin(db, user)
-    agency = await db.get(AgencyProfile, agency_id)
+    agency = await agency_svc.get_profile(db, agency_id)
     if agency is None:
         raise HTTPException(status_code=404, detail="機關不存在")
     await _ensure_org(db, data.org_id)
@@ -146,7 +145,7 @@ async def admin_update_agency(
 )
 async def delete_agency(agency_id: uuid.UUID, db: DbDep, user: CurrentUser) -> None:
     await _require_site_admin(db, user)
-    agency = await db.get(AgencyProfile, agency_id)
+    agency = await agency_svc.get_profile(db, agency_id)
     if agency is None:
         raise HTTPException(status_code=404, detail="機關不存在")
     await _audit(db, user, agency, "agency.delete", {"slug": agency.slug})
@@ -183,8 +182,8 @@ async def _managed_entry(
     db: AsyncSession, user: User, agency_id: uuid.UUID, entry_id: uuid.UUID
 ) -> AgencyEntry:
     await _managed_agency(db, user, agency_id)
-    entry = await db.get(AgencyEntry, entry_id)
-    if entry is None or entry.agency_id != agency_id:
+    entry = await agency_svc.get_entry(db, agency_id, entry_id)
+    if entry is None:
         raise HTTPException(status_code=404, detail="項目不存在")
     return entry
 

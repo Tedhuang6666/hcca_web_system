@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import re
 from datetime import UTC, date, datetime, timedelta
 from urllib.parse import quote
@@ -17,7 +16,6 @@ from api.services import survey as survey_svc
 from api.services.google_calendar_feed import FeedEvent, load_feed
 
 _SURVEY_LIMIT = 100
-logger = logging.getLogger(__name__)
 
 
 def _local_day(value: datetime) -> date:
@@ -54,25 +52,39 @@ async def _agency_entries(db: AsyncSession, start: date, end: date) -> list[Cale
 def _feed_event(agency: AgencyProfile, event: FeedEvent) -> CalendarEventOut:
     if event.all_day:
         # iCal 全天活動的 DTEND 為「隔天」，顯示時換成最後一天。
-        last = event.end - timedelta(days=1) if isinstance(event.end, date) else None
+        start_date = (
+            event.start.astimezone(TAIPEI).date()
+            if isinstance(event.start, datetime)
+            else event.start
+        )
+        end_date = (
+            (event.end.astimezone(TAIPEI).date() if isinstance(event.end, datetime) else event.end)
+            - timedelta(days=1)
+            if event.end is not None
+            else None
+        )
         return CalendarEventOut(
             id=f"google:{agency.slug}:{event.uid}",
             source="google",
-            date=event.start,  # type: ignore[arg-type]
-            end_date=last if last and last > event.start else None,  # type: ignore[operator]
+            date=start_date,
+            end_date=end_date if end_date and end_date > start_date else None,
             title=event.title,
             summary=event.description,
             location=event.location,
             source_name=agency.name,
             branch=agency.branch,
         )
-    starts_at: datetime = event.start  # type: ignore[assignment]
+    starts_at = (
+        event.start
+        if isinstance(event.start, datetime)
+        else datetime.combine(event.start, datetime.min.time(), tzinfo=TAIPEI)
+    )
     return CalendarEventOut(
         id=f"google:{agency.slug}:{event.uid}",
         source="google",
         date=_local_day(starts_at),
         starts_at=starts_at,
-        ends_at=event.end,  # type: ignore[arg-type]
+        ends_at=event.end if isinstance(event.end, datetime) else None,
         title=event.title,
         summary=event.description,
         location=event.location,
@@ -90,13 +102,10 @@ async def _google_events(db: AsyncSession, start: date, end: date) -> list[Calen
     )
     events: list[CalendarEventOut] = []
     for agency in agencies.all():
-        try:
-            for event in await load_feed(agency.google_calendar_ics_url or ""):
-                item = _feed_event(agency, event)
-                if start <= item.date <= end:
-                    events.append(item)
-        except Exception:  # 單一機關日曆異常不影響整個行事曆
-            logger.warning("略過機關 Google 日曆：%s", agency.slug, exc_info=True)
+        for event in await load_feed(agency.google_calendar_ics_url or ""):
+            item = _feed_event(agency, event)
+            if start <= item.date <= end:
+                events.append(item)
     return events
 
 
