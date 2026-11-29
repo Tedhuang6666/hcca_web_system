@@ -185,7 +185,7 @@ export default function AgencyPage({ data }: { data: AgencyPublicOut }) {
   );
   const membersSection = members.length > 0 && (
     <Section id="members" title={MEMBER_HEADING[branch]}>
-      <PublicOfficerDirectory officers={members} showHeading={false} />
+      <PublicOfficerDirectory officers={members} />
     </Section>
   );
 

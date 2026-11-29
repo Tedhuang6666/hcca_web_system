@@ -1,60 +1,8 @@
 import Image from "next/image";
 import { Crown, Mail, UserRound, UsersRound } from "lucide-react";
 
-import OfficerRosterTabs, {
-  type OfficerRosterTab,
-} from "@/components/site/OfficerRosterTabs";
 import type { PublicOfficerOut } from "@/lib/types";
 import { isLeadershipTitle } from "./officerRosterUtils";
-
-export function parseDirectOfficerRosters(
-  themeConfig: Record<string, unknown> | undefined,
-): OfficerRosterTab[] {
-  if (Array.isArray(themeConfig?.officer_rosters)) {
-    const tabs = themeConfig.officer_rosters.flatMap((item) => {
-      if (!item || typeof item !== "object") return [];
-      const record = item as Record<string, unknown>;
-      const id = typeof record.id === "string" ? record.id.trim() : "";
-      const label = typeof record.label === "string" ? record.label.trim() : "";
-      const entries = parseRosterEntries(record.entries);
-      return id && label ? [{ id, label, entries }] : [];
-    });
-    if (tabs.length > 0) return tabs;
-  }
-  const entries = parseRosterEntries(themeConfig?.officer_roster);
-  return entries.length > 0 ? [{ id: "campus-council", label: "班聯會", entries }] : [];
-}
-
-function parseRosterEntries(value: unknown): OfficerRosterTab["entries"] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((item) => {
-    if (!item || typeof item !== "object") return [];
-    const record = item as Record<string, unknown>;
-    const title = typeof record.title === "string" ? record.title.trim() : "";
-    const names = Array.isArray(record.names)
-      ? record.names
-          .filter((name): name is string => typeof name === "string")
-          .map((name) => name.trim())
-          .filter(Boolean)
-      : [];
-    const highlightLabel = Object.prototype.hasOwnProperty.call(record, "highlight_label")
-      ? (typeof record.highlight_label === "string" ? record.highlight_label.trim() : "")
-      : undefined;
-    const isLead = typeof record.is_lead === "boolean" ? record.is_lead : false;
-    const memberLabels = record.member_labels && typeof record.member_labels === "object" && !Array.isArray(record.member_labels)
-      ? Object.fromEntries(
-          Object.entries(record.member_labels as Record<string, unknown>).flatMap(([name, label]) => (
-            typeof label === "string" && names.includes(name) && label.trim()
-              ? [[name, label.trim()]]
-              : []
-          )),
-        )
-      : highlightLabel && names[0] ? { [names[0]]: highlightLabel } : undefined;
-    return title && names.length > 0
-      ? [{ title, names: [...new Set(names)], member_labels: memberLabels, highlight_label: highlightLabel, is_lead: isLead }]
-      : [];
-  });
-}
 
 function OfficerCard({ officer, index = 0 }: { officer: PublicOfficerOut; index?: number }) {
   const isLeader = isLeadershipTitle(officer.title);
@@ -162,24 +110,12 @@ function groupOfficersByOrganization(officers: PublicOfficerOut[]) {
   }));
 }
 
-export default function PublicOfficerDirectory({
-  officers,
-  themeConfig,
-  showHeading = true,
-}: {
-  officers: PublicOfficerOut[];
-  themeConfig?: Record<string, unknown>;
-  showHeading?: boolean;
-}) {
-  const directRosters = parseDirectOfficerRosters(themeConfig);
+export default function PublicOfficerDirectory({ officers }: { officers: PublicOfficerOut[] }) {
   const grouped = groupOfficersByOrganization(officers);
 
   return (
     <div className="space-y-10">
-      {directRosters.length > 0 && (
-        <OfficerRosterTabs tabs={directRosters} showHeading={showHeading} />
-      )}
-      {directRosters.length === 0 && grouped.map(({ orgName, roles }) => (
+      {grouped.map(({ orgName, roles }) => (
         <section key={orgName} aria-labelledby={grouped.length > 1 ? `org-${orgName}` : undefined}>
           {/* 機關頁只有單一組織時，標題已由機關頁提供 */}
           {grouped.length > 1 && (
@@ -229,7 +165,7 @@ export default function PublicOfficerDirectory({
           </div>
         </section>
       ))}
-      {directRosters.length === 0 && grouped.length === 0 && (
+      {grouped.length === 0 && (
         <div
           className="rounded-xl border p-10 text-center"
           style={{ background: "var(--bg-surface)", borderColor: "var(--border)" }}

@@ -45,7 +45,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ApiError, siteApi } from "@/lib/api";
@@ -60,7 +60,13 @@ import DraftStatus from "@/components/ui/DraftStatus";
 import TabBar from "@/components/ui/TabBar";
 import Toggle from "@/components/ui/Toggle";
 import { clearStoredDraft, useDraftAutosave } from "@/hooks/useDraftAutosave";
-import { mergeSavedSettings, normalizeSettingsForEditor } from "@/lib/public-site-settings";
+import {
+  mergeSavedSettings,
+  normalizeSettingsForEditor,
+  parseJsonObject,
+  toIsoDateTime,
+  toLocalDateTimeInput,
+} from "@/lib/public-site-settings";
 import {
   PUBLIC_NAV_GROUP_META,
   PUBLIC_NAV_GROUP_ORDER,
@@ -92,8 +98,6 @@ import {
   articleTitleFromMarkdown,
 } from "@/lib/article-utils";
 import { getExamScopeDefaultSection } from "@/lib/exam-scope";
-import { parseJsonObject, parseOfficerRoster, parseStoredOfficerRosterTabs, rosterMemberKey, serializeOfficerRoster, toIsoDateTime, toLocalDateTimeInput } from "@/lib/public-site-roster";
-import type { OfficerRosterLine, OfficerRosterTab } from "@/lib/public-site-roster";
 
 type Tab = "homepage" | "system" | "contact" | "special" | "nav" | "pages" | "links" | "officers" | "advanced";
 
@@ -165,7 +169,7 @@ const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
   { id: "nav", label: "導覽列", icon: <Compass size={16} aria-hidden /> },
   { id: "pages", label: "頁面內容", icon: <FileText size={16} aria-hidden /> },
   { id: "links", label: "連結整理", icon: <LinkIcon size={16} aria-hidden /> },
-  { id: "officers", label: "幹部顯示", icon: <Users size={16} aria-hidden /> },
+  { id: "officers", label: "公開幹部", icon: <Users size={16} aria-hidden /> },
   { id: "advanced", label: "進階樣式", icon: <Eye size={16} aria-hidden /> },
 ];
 
@@ -312,12 +316,6 @@ export default function PublicSiteAdminPage() {
     if (dirty) toast.error("「進階樣式」有未儲存的 JSON 修改，請先儲存或還原後再儲存此區。");
     return dirty;
   };
-  const [rosterText, setRosterText] = useState("");
-  const [rosterTabs, setRosterTabs] = useState<OfficerRosterTab[]>([]);
-  const [rosterMemberLabelOverrides, setRosterMemberLabelOverrides] = useState<Record<string, string>>({});
-  const [activeRosterTabId, setActiveRosterTabId] = useState("");
-  const [newRosterTabLabel, setNewRosterTabLabel] = useState("");
-  const [rosterBusy, setRosterBusy] = useState(false);
   const [navItems, setNavItems] = useState<ResolvedNavItem[]>([]);
   const [editingPageId, setEditingPageId] = useState<string | null>(null);
 
@@ -391,22 +389,6 @@ export default function PublicSiteAdminPage() {
       syncThemeJson(nextSettings.theme_config);
       syncBlocksJson(nextSettings.homepage_blocks);
       setSpecialAgreement(readSpecialAgreementContent(nextSettings.homepage_blocks?.special_agreement));
-      const nextRosterTabs = parseStoredOfficerRosterTabs(nextSettings.theme_config);
-      setRosterTabs(nextRosterTabs);
-      const nextMemberLabelOverrides: Record<string, string> = {};
-      nextRosterTabs.forEach((rosterTab) => {
-        rosterTab.entries.forEach((entry) => {
-          Object.entries(entry.member_labels ?? {}).forEach(([name, label]) => {
-            nextMemberLabelOverrides[rosterMemberKey(rosterTab.id, entry.title, name)] = label;
-          });
-          if (!entry.member_labels && entry.is_lead === true && entry.names[0]) {
-            nextMemberLabelOverrides[rosterMemberKey(rosterTab.id, entry.title, entry.names[0])] = "長級";
-          }
-        });
-      });
-      setRosterMemberLabelOverrides(nextMemberLabelOverrides);
-      setActiveRosterTabId((currentId) => nextRosterTabs.some((tab) => tab.id === currentId) ? currentId : nextRosterTabs[0]?.id ?? "");
-      setRosterText(serializeOfficerRoster(nextRosterTabs[0]?.entries ?? []));
       setNavItems(resolvePublicNav(nextSettings.theme_config));
     } catch (error) {
       displayError(error, "載入公開網站設定失敗");
@@ -418,111 +400,10 @@ export default function PublicSiteAdminPage() {
   useEffect(() => { load(); }, [load]);
 
 
-  const rosterLines = useMemo(() => parseOfficerRoster(rosterText), [rosterText]);
-  const rosterSummary = useMemo(() => {
-    const validLines = rosterLines.filter((line): line is OfficerRosterLine & { error?: undefined } => !line.error);
-    return {
-      validLines,
-      memberCount: validLines.reduce((total, line) => total + line.names.length, 0),
-    };
-  }, [rosterLines]);
-
-  const activeRosterTab = rosterTabs.find((tab) => tab.id === activeRosterTabId);
-
-  const getRosterMemberLabel = (title: string, name: string) => (
-    rosterMemberLabelOverrides[rosterMemberKey(activeRosterTabId, title, name)] ?? ""
-  );
-
-  const currentRosterEntries = () => rosterSummary.validLines.map(({ title, names }) => {
-    const memberLabels: Record<string, string> = {};
-    names.forEach((name) => {
-      const label = getRosterMemberLabel(title, name);
-      if (label) memberLabels[name] = label;
-    });
-    return { title, names, member_labels: memberLabels };
-  });
-
-  const setRosterMemberLabel = (title: string, name: string, value: string) => {
-    setRosterMemberLabelOverrides((current) => ({
-      ...current,
-      [rosterMemberKey(activeRosterTabId, title, name)]: value.trim(),
-    }));
-  };
-
-  const selectRosterTab = (tabId: string) => {
-    const tab = rosterTabs.find((item) => item.id === tabId);
-    if (!tab) return;
-    setRosterTabs((current) => current.map((item) => item.id === activeRosterTabId ? { ...item, entries: currentRosterEntries() } : item));
-    setActiveRosterTabId(tabId);
-    setRosterText(serializeOfficerRoster(tab.entries));
-  };
-
-  const addRosterTab = () => {
-    const label = newRosterTabLabel.trim();
-    if (!label) {
-      toast.error("請先輸入組織名稱");
-      return;
-    }
-    if (rosterTabs.some((tab) => tab.label === label)) {
-      toast.error("組織名稱不可重複");
-      return;
-    }
-    const id = `roster-${Date.now()}`;
-    const nextTab = { id, label, entries: [] };
-    setRosterTabs((current) => [
-      ...current.map((tab) => tab.id === activeRosterTabId ? { ...tab, entries: currentRosterEntries() } : tab),
-      nextTab,
-    ]);
-    setActiveRosterTabId(id);
-    setRosterText("");
-    setNewRosterTabLabel("");
-  };
-
-  const deleteRosterTab = () => {
-    if (!activeRosterTab) return;
-    if (rosterTabs.length <= 1) {
-      toast.error("至少保留一個組織頁籤");
-      return;
-    }
-    const nextTabs = rosterTabs.filter((tab) => tab.id !== activeRosterTab.id);
-    const nextTab = nextTabs[0];
-    setRosterTabs(nextTabs);
-    setActiveRosterTabId(nextTab.id);
-    setRosterText(serializeOfficerRoster(nextTab.entries));
-  };
-
   const saveSettingsFields = async (body: PublicSiteSettingsUpdate) => {
     const next = await siteApi.updateSettings(body);
     setSettings((current) => mergeSavedSettings(current, next, Object.keys(body)));
     return next;
-  };
-
-  const saveOfficerRoster = async () => {
-    if (blockedByUnsavedJson(themeJsonDirty)) return;
-    const invalidLines = rosterLines.filter((line) => line.error);
-    if (invalidLines.length > 0) {
-      toast.error(`第 ${invalidLines.map((line) => line.lineNumber).join("、")} 行格式有誤`);
-      return;
-    }
-    if (rosterSummary.memberCount === 0) {
-      toast.error("尚未輸入任何有效幹部");
-      return;
-    }
-
-    setRosterBusy(true);
-    try {
-      const roster = currentRosterEntries();
-      const nextTabs = rosterTabs.map((tab) => tab.id === activeRosterTabId ? { ...tab, entries: roster } : tab);
-      const nextTheme = { ...(settings.theme_config ?? {}), officer_rosters: nextTabs };
-      const next = await saveSettingsFields({ theme_config: nextTheme });
-      setRosterTabs(nextTabs);
-      syncThemeJson(next.theme_config);
-      toast.success(`已儲存 ${rosterSummary.memberCount} 位幹部、${roster.length} 個職位`);
-    } catch (error) {
-      displayError(error, "儲存幹部名單失敗");
-    } finally {
-      setRosterBusy(false);
-    }
   };
 
   const saveSettings = async () => {
@@ -1758,22 +1639,6 @@ export default function PublicSiteAdminPage() {
 
       {tab === "officers" && (
         <OfficerAdminTab
-          rosterTabs={rosterTabs}
-          activeRosterTab={activeRosterTab}
-          activeRosterTabId={activeRosterTabId}
-          newRosterTabLabel={newRosterTabLabel}
-          onNewRosterTabLabelChange={setNewRosterTabLabel}
-          onSelectRosterTab={selectRosterTab}
-          onAddRosterTab={addRosterTab}
-          onDeleteRosterTab={deleteRosterTab}
-          rosterText={rosterText}
-          onRosterTextChange={setRosterText}
-          rosterLines={rosterLines}
-          rosterSummary={rosterSummary}
-          getRosterMemberLabel={getRosterMemberLabel}
-          setRosterMemberLabel={setRosterMemberLabel}
-          rosterBusy={rosterBusy}
-          onSaveRoster={saveOfficerRoster}
           candidates={candidates}
           profiles={profiles}
           officerDraft={officerDraft}

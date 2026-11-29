@@ -20,7 +20,7 @@ describe("navigation visibility", () => {
     const allIds = navItemsFromEntries(NAV_DEF).map((item) => item.id);
     const catalogIds = navItemsFromEntries(ADMIN_CATALOG).map((item) => item.id);
 
-    const shortcutIds = ["peopleAdmin", "email", "publicSiteAdmin", "petitionsManage", "qrCode", "systemOperations"];
+    const shortcutIds = ["peopleAdmin", "email", "publicSiteAdmin", "agencyAdmin", "petitionsManage", "qrCode", "systemOperations"];
     expect(NAV_DEF.filter(isSection).find((section) => section.id === "admin")?.items.map((item) => item.id))
       .toEqual(["adminDashboard", ...shortcutIds]);
     expect(allIds.filter((id) => catalogIds.includes(id))).toEqual(shortcutIds);
@@ -59,6 +59,7 @@ describe("navigation visibility", () => {
       "peopleAdmin",
       "email",
       "publicSiteAdmin",
+      "agencyAdmin",
       "petitionsManage",
       "qrCode",
       "systemOperations",

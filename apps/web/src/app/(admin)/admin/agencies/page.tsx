@@ -70,7 +70,10 @@ export default function AgencyAdminPage() {
       <div className="mx-auto max-w-3xl p-6">
         <section className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-8 text-center">
           <Lock className="mx-auto mb-3 text-[var(--danger)]" size={32} aria-hidden />
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">需要機關專頁維護權限</h1>
+          <h1 className="text-xl font-semibold text-[var(--text-primary)]">需要組織頁面與行事曆維護權限</h1>
+          <p className="mt-2 text-sm text-[var(--text-secondary)]">
+            請由組織管理員在該組織的職位權限中指派此權限。
+          </p>
         </section>
       </div>
     );
@@ -79,7 +82,7 @@ export default function AgencyAdminPage() {
   return (
     <div className="mx-auto max-w-6xl p-4 md:p-6">
       <header className="mb-4">
-        <h1 className="text-2xl font-bold text-[var(--text-primary)]">機關專頁</h1>
+        <h1 className="text-2xl font-bold text-[var(--text-primary)]">組織頁面與行事曆</h1>
       </header>
       {error && (
         <p role="alert" className="mb-4 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-3 text-sm text-[var(--danger)]">

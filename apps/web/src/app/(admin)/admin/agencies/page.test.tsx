@@ -54,7 +54,7 @@ describe("機關專頁維護", () => {
   it("blocks users without agency or site permission before loading data", () => {
     mocks.perms = new Set();
     render(<AgencyAdminPage />);
-    expect(screen.getByText("需要機關專頁維護權限")).toBeInTheDocument();
+    expect(screen.getByText("需要組織頁面與行事曆維護權限")).toBeInTheDocument();
     expect(mocks.manageable).not.toHaveBeenCalled();
   });
 

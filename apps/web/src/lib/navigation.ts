@@ -177,7 +177,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: "agencyAdmin",
     href: "/admin/agencies",
     iconKey: "info",
-    label: "機關專頁",
+    label: "組織頁面與行事曆",
     perms: ["agency:manage", "site:manage"],
   },
   {
@@ -321,6 +321,7 @@ export const ADMIN_CATALOG: NavSection[] = [
       "publications",
       "email",
       "publicSiteAdmin",
+      "agencyAdmin",
       "galleryAdmin",
       "documentTemplates",
       "serialTemplates",
@@ -370,7 +371,7 @@ const ADMIN_CATALOG_IDS = new Set(navItemsFromEntries(ADMIN_CATALOG).map((item) 
 
 /** 常用管理工具直接放在側欄；其餘仍從管理中心進入。 */
 const SIDEBAR_ADMIN_SHORTCUT_IDS = [
-  "peopleAdmin", "email", "publicSiteAdmin",
+  "peopleAdmin", "email", "publicSiteAdmin", "agencyAdmin",
   "petitionsManage", "qrCode", "systemOperations",
 ];
 

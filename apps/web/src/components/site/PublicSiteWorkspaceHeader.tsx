@@ -16,6 +16,9 @@ export default function PublicSiteWorkspaceHeader({ loading, onRefresh }: {
             </h1>
           </div>
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <Link href="/admin/agencies" className="btn btn-ghost min-h-11 justify-center px-4 text-sm">
+              組織頁面與行事曆
+            </Link>
             <Link href="/admin/gallery" className="btn btn-ghost min-h-11 justify-center px-4 text-sm">
               <Images size={16} aria-hidden /> 活動影像
             </Link>
