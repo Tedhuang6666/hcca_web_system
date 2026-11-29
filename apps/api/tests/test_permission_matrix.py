@@ -189,6 +189,8 @@ KNOWN_PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("/agencies", "GET"),
     ("/agencies/{slug}", "GET"),
     ("/agencies/council-proposals/{proposal_id}", "GET"),
+    ("/agencies/calendar", "GET"),
+    ("/agencies/calendar.ics", "GET"),
     ("/site/link-categories", "GET"),
     ("/site/links", "GET"),
     ("/site/officers", "GET"),

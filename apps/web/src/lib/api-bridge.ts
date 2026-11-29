@@ -106,6 +106,7 @@ export type BudgetVersionChangeOut = components['schemas']['BudgetVersionChangeO
 export type BusinessHours = components['schemas']['BusinessHours']
 export type BusinessHoursInterval = components['schemas']['BusinessHoursInterval']
 export type CadreDirectoryImportOut = components['schemas']['CadreDirectoryImportOut']
+export type CalendarEventOut = components['schemas']['CalendarEventOut']
 export type CandidateCreate = components['schemas']['CandidateCreate']
 export type CandidateMemberCreate = components['schemas']['CandidateMemberCreate']
 export type CandidateMemberOut = components['schemas']['CandidateMemberOut']

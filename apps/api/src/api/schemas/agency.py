@@ -51,6 +51,10 @@ BRANCH_ENTRY_KINDS: dict[AgencyBranch, frozenset[str]] = {
 }
 
 _SLUG = r"^[a-z0-9][a-z0-9-]*$"
+# 只接受 Google 的公開 iCal 網址；伺服器會請求這個網址，不能開放任意位址。
+GOOGLE_ICS_URL_PATTERN = (
+    r"^https://calendar\.google\.com/calendar/ical/[A-Za-z0-9%._@-]+/public/basic\.ics$"
+)
 # 與 /agencies 底下固定路徑相撞的 slug
 RESERVED_SLUGS = frozenset({"manage", "calendar", "council-proposals"})
 
@@ -84,6 +88,9 @@ class AgencyProfileUpdate(BaseModel):
     intro_md: str | None = None
     mandate_md: str | None = None
     contact_md: str | None = None
+    google_calendar_ics_url: str | None = Field(
+        None, max_length=500, pattern=GOOGLE_ICS_URL_PATTERN
+    )
     is_published: bool | None = None
 
 
@@ -109,6 +116,7 @@ class AgencyProfileOut(BaseModel):
     intro_md: str
     mandate_md: str | None
     contact_md: str | None
+    google_calendar_ics_url: str | None
     is_published: bool
     sort_order: int
     updated_at: datetime
@@ -206,16 +214,21 @@ class CouncilProposalPublicOut(BaseModel):
     decided_at: datetime | None
 
 
-class AgencyCalendarItem(BaseModel):
-    id: uuid.UUID
+class CalendarEventOut(BaseModel):
+    """首頁行事曆的一筆活動；全天活動只有 date，有時段者另帶 starts_at／ends_at。"""
+
+    id: str
+    source: Literal["agency", "google", "survey"]
     date: date
+    end_date: date | None = None
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
     title: str
-    kind: AgencyEntryKind
-    summary: str | None
-    link_url: str | None
-    agency_slug: str
-    agency_name: str
-    agency_branch: AgencyBranch
+    summary: str | None = None
+    location: str | None = None
+    url: str | None = None
+    source_name: str
+    branch: AgencyBranch | None = None
 
 
 class AgencyPublicOut(BaseModel):

@@ -294,3 +294,165 @@ async def test_public_proposal_detail_hides_contact_and_unaccepted(client, db_se
         hidden = await client.get(f"/agencies/council-proposals/{proposals[status].id}")
         assert hidden.status_code == 404
     assert (await client.get(f"/agencies/council-proposals/{uuid.uuid4()}")).status_code == 404
+
+
+async def test_calendar_merges_visible_sources_and_validates_range(
+    client, db_session, make_user, monkeypatch
+) -> None:
+    from datetime import UTC, date, datetime
+
+    from api.models.survey import Survey, SurveyStatus
+    from api.services import agency_calendar
+    from api.services.google_calendar_feed import FeedEvent
+
+    agency = await _agency(
+        db_session,
+        None,
+        slug="council",
+        google_calendar_ics_url=(
+            "https://calendar.google.com/calendar/ical/council%40example.org/public/basic.ics"
+        ),
+    )
+    hidden = await _agency(db_session, None, slug="hidden", is_published=False)
+    day = date(2026, 12, 7)
+    db_session.add_all(
+        [
+            AgencyEntry(
+                agency_id=agency.id,
+                kind="session",
+                title="常會",
+                occurred_on=day,
+                show_on_calendar=True,
+                is_published=True,
+            ),
+            AgencyEntry(
+                agency_id=agency.id,
+                kind="session",
+                title="未勾行事曆",
+                occurred_on=day,
+                is_published=True,
+            ),
+            AgencyEntry(
+                agency_id=agency.id,
+                kind="session",
+                title="未公開",
+                occurred_on=day,
+                show_on_calendar=True,
+            ),
+            AgencyEntry(
+                agency_id=hidden.id,
+                kind="session",
+                title="未公開機關",
+                occurred_on=day,
+                show_on_calendar=True,
+                is_published=True,
+            ),
+        ]
+    )
+    owner = await make_user()
+    survey_org = Org(name="問卷單位")
+    db_session.add(survey_org)
+    await db_session.flush()
+    db_session.add_all(
+        [
+            Survey(
+                title="校園滿意度",
+                created_by=owner.id,
+                org_id=survey_org.id,
+                status=SurveyStatus.OPEN,
+                is_public=True,
+                is_listed=True,
+                closes_at=datetime(2026, 12, 10, 4, tzinfo=UTC),
+            ),
+            Survey(
+                title="未公開問卷",
+                created_by=owner.id,
+                org_id=survey_org.id,
+                status=SurveyStatus.OPEN,
+                is_public=False,
+                closes_at=datetime(2026, 12, 10, 4, tzinfo=UTC),
+            ),
+        ]
+    )
+    await db_session.flush()
+
+    async def fake_feed(url: str) -> list[FeedEvent]:
+        return [
+            FeedEvent(
+                uid="g1",
+                title="議長選舉說明會",
+                start=datetime(2026, 12, 3, 11, tzinfo=UTC),
+                end=datetime(2026, 12, 3, 12, tzinfo=UTC),
+                all_day=False,
+                description=None,
+                location="禮堂",
+            ),
+        ]
+
+    monkeypatch.setattr(agency_calendar, "load_feed", fake_feed)
+
+    resp = await client.get("/agencies/calendar?start=2026-12-01&end=2026-12-31")
+    assert resp.status_code == 200
+    events = resp.json()
+    assert [(e["source"], e["title"]) for e in events] == [
+        ("google", "議長選舉說明會"),
+        ("agency", "常會"),
+        ("survey", "校園滿意度　截止填答"),
+    ]
+    assert events[0]["date"] == "2026-12-03" and events[0]["location"] == "禮堂"
+    assert events[1]["url"] == "/agencies/council#session"
+
+    too_long = await client.get("/agencies/calendar?start=2026-01-01&end=2026-12-31")
+    assert too_long.status_code == 422
+    reversed_range = await client.get("/agencies/calendar?start=2026-12-31&end=2026-12-01")
+    assert reversed_range.status_code == 422
+
+
+async def test_calendar_ics_feed_is_valid_ical(client, db_session) -> None:
+    from api.core.clock import local_today
+
+    agency = await _agency(db_session, None, slug="council")
+    db_session.add(
+        AgencyEntry(
+            agency_id=agency.id,
+            kind="event",
+            title="社團博覽會, 第一天",
+            occurred_on=local_today(),
+            show_on_calendar=True,
+            is_published=True,
+        )
+    )
+    await db_session.flush()
+
+    resp = await client.get("/agencies/calendar.ics")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/calendar")
+    body = resp.text
+    assert body.startswith("BEGIN:VCALENDAR\r\n") and body.endswith("END:VCALENDAR\r\n")
+    assert f"DTSTART;VALUE=DATE:{local_today():%Y%m%d}" in body
+    assert "社團博覽會\\, 第一天" in body
+    assert all(len(line.encode()) <= 75 for line in body.split("\r\n"))
+
+
+async def test_maintainer_google_calendar_url_must_be_public_google_ical(
+    db_session, make_user, authed_client_factory
+) -> None:
+    user = await make_user()
+    org = await _org_member(db_session, user, "agency:manage")
+    agency = await _agency(db_session, org)
+    ac = authed_client_factory(user)
+    url = f"/agencies/manage/{agency.id}"
+
+    good = "https://calendar.google.com/calendar/ical/council%40example.org/public/basic.ics"
+    ok = await ac.patch(url, json={"google_calendar_ics_url": good})
+    assert ok.status_code == 200 and ok.json()["google_calendar_ics_url"] == good
+
+    for bad in (
+        "http://169.254.169.254/latest/meta-data",
+        "https://calendar.google.com.evil.example/calendar/ical/x/public/basic.ics",
+        "https://calendar.google.com/calendar/ical/x/private-0123abcd/basic.ics",
+    ):
+        assert (await ac.patch(url, json={"google_calendar_ics_url": bad})).status_code == 422
+
+    cleared = await ac.patch(url, json={"google_calendar_ics_url": None})
+    assert cleared.status_code == 200 and cleared.json()["google_calendar_ics_url"] is None

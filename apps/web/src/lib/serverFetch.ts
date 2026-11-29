@@ -194,6 +194,11 @@ export async function fetchPublicAgency(slug: string): Promise<import("./types")
   return fetchPublicJson<import("./types").AgencyPublicOut>(`/agencies/${encodeURIComponent(slug)}`, { revalidate: 30 });
 }
 
+export async function fetchPublicCalendar(start: string, end: string): Promise<import("./types").CalendarEventOut[] | null> {
+  const search = new URLSearchParams({ start, end });
+  return fetchPublicJson<import("./types").CalendarEventOut[]>(`/agencies/calendar?${search.toString()}`, { revalidate: 300 });
+}
+
 export async function fetchPublicProposal(id: string): Promise<import("./types").CouncilProposalPublicOut | null> {
   return fetchPublicJson<import("./types").CouncilProposalPublicOut>(`/agencies/council-proposals/${encodeURIComponent(id)}`, { revalidate: 30 });
 }

@@ -1646,6 +1646,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agencies/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 首頁行事曆 */
+        get: operations["get_calendar_agencies_calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agencies/calendar.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 行事曆 iCal 訂閱 */
+        get: operations["get_calendar_ics_agencies_calendar_ics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agencies/council-proposals/{proposal_id}": {
         parameters: {
             query?: never;
@@ -13001,6 +13035,8 @@ export interface components {
             can_admin: boolean;
             /** Contact Md */
             contact_md: string | null;
+            /** Google Calendar Ics Url */
+            google_calendar_ics_url: string | null;
             /**
              * Id
              * Format: uuid
@@ -13037,6 +13073,8 @@ export interface components {
         AgencyProfileAdminUpdate: {
             /** Contact Md */
             contact_md?: string | null;
+            /** Google Calendar Ics Url */
+            google_calendar_ics_url?: string | null;
             /** Intro Md */
             intro_md?: string | null;
             /** Is Published */
@@ -13081,6 +13119,8 @@ export interface components {
             branch: components["schemas"]["AgencyBranch"];
             /** Contact Md */
             contact_md: string | null;
+            /** Google Calendar Ics Url */
+            google_calendar_ics_url: string | null;
             /**
              * Id
              * Format: uuid
@@ -13115,6 +13155,8 @@ export interface components {
         AgencyProfileUpdate: {
             /** Contact Md */
             contact_md?: string | null;
+            /** Google Calendar Ics Url */
+            google_calendar_ics_url?: string | null;
             /** Intro Md */
             intro_md?: string | null;
             /** Is Published */
@@ -14714,6 +14756,41 @@ export interface components {
             users_created: number;
             /** Users Reused */
             users_reused: number;
+        };
+        /**
+         * CalendarEventOut
+         * @description 首頁行事曆的一筆活動；全天活動只有 date，有時段者另帶 starts_at／ends_at。
+         */
+        CalendarEventOut: {
+            branch?: components["schemas"]["AgencyBranch"] | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** End Date */
+            end_date?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
+            /** Id */
+            id: string;
+            /** Location */
+            location?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "agency" | "google" | "survey";
+            /** Source Name */
+            source_name: string;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title: string;
+            /** Url */
+            url?: string | null;
         };
         /** CandidateCreate */
         CandidateCreate: {
@@ -36389,6 +36466,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgencyListItem"][];
+                };
+            };
+        };
+    };
+    get_calendar_agencies_calendar_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarEventOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_calendar_ics_agencies_calendar_ics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar": unknown;
                 };
             };
         };

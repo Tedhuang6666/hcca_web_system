@@ -2,12 +2,14 @@ import Link from "next/link";
 import { ArrowRight, ShoppingBag } from "lucide-react";
 
 import PublicLoadFailure from "@/components/site/PublicLoadFailure";
+import HomeCalendar from "./HomeCalendar";
 import ShopImage from "@/components/shop/ShopImage";
 import { uploadUrl } from "@/lib/config";
 import { isAnnouncementExpired } from "@/lib/announcement-expiration";
 import { publicPageHref, resolvePublicNav } from "@/lib/publicNav";
 import type {
   AnnouncementListItem,
+  CalendarEventOut,
   AnnouncementOut,
   CatalogCategoryOut,
   PublicSiteBundleOut,
@@ -61,6 +63,8 @@ export default function HomeContent({
   openSurveys,
   catalog,
   shopUnavailable,
+  calendarEvents = null,
+  calendarMonth,
 }: {
   bundle: PublicSiteBundleOut | null;
   announcements: AnnouncementListItem[];
@@ -69,6 +73,8 @@ export default function HomeContent({
   openSurveys: SurveyListItem[];
   catalog: CatalogCategoryOut[] | null;
   shopUnavailable: boolean;
+  calendarEvents?: CalendarEventOut[] | null;
+  calendarMonth?: string;
 }) {
   const urgent = urgentAnnouncement && !isAnnouncementExpired(urgentAnnouncement)
     ? urgentAnnouncement
@@ -145,6 +151,8 @@ export default function HomeContent({
           </div>
         </div>
       </section>
+
+      {calendarMonth && <HomeCalendar events={calendarEvents} firstMonth={calendarMonth} />}
 
       <HomeEntrySection bundle={bundle} />
 

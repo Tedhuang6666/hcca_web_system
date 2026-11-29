@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import Response
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.core.clock import local_today
+from api.core.config import settings
 from api.core.database import get_db
 from api.dependencies.auth import get_current_active_user
 from api.models.agency import AgencyEntry, AgencyProfile
@@ -25,9 +29,11 @@ from api.schemas.agency import (
     AgencyProfileOut,
     AgencyProfileUpdate,
     AgencyPublicOut,
+    CalendarEventOut,
     CouncilProposalPublicOut,
 )
 from api.services import agency as agency_svc
+from api.services import agency_calendar as calendar_svc
 from api.services import audit as audit_svc
 from api.services._base import apply_updates
 
@@ -221,6 +227,43 @@ async def delete_entry(
 @router.get("", response_model=list[AgencyListItem], summary="公開機關清單")
 async def list_public(db: DbDep) -> list[AgencyProfile]:
     return await agency_svc.list_published(db)
+
+
+_CALENDAR_MAX_DAYS = 120
+
+
+@router.get("/calendar", response_model=list[CalendarEventOut], summary="首頁行事曆")
+async def get_calendar(
+    db: DbDep,
+    start: date | None = Query(None),
+    end: date | None = Query(None),
+) -> list[CalendarEventOut]:
+    start = start or local_today().replace(day=1)
+    end = end or start + timedelta(days=90)
+    if end < start or (end - start).days > _CALENDAR_MAX_DAYS:
+        raise HTTPException(status_code=422, detail=f"查詢區間需在 {_CALENDAR_MAX_DAYS} 天內")
+    return await calendar_svc.list_calendar(db, start, end)
+
+
+@router.get(
+    "/calendar.ics",
+    response_class=Response,
+    summary="行事曆 iCal 訂閱",
+    responses={200: {"content": {"text/calendar": {}}}},
+)
+async def get_calendar_ics(db: DbDep) -> Response:
+    today = local_today()
+    events = await calendar_svc.list_calendar(
+        db, today - timedelta(days=30), today + timedelta(days=365)
+    )
+    body = calendar_svc.render_ics(
+        events, site_url=settings.FRONTEND_BASE_URL.rstrip("/"), name="新竹高中班聯會行事曆"
+    )
+    return Response(
+        content=body,
+        media_type="text/calendar; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=900"},
+    )
 
 
 @router.get(

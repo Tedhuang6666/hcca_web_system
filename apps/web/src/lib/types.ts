@@ -26,6 +26,7 @@ export type {
   AgencyProfileOut,
   AgencyProfileUpdate,
   AgencyPublicOut,
+  CalendarEventOut,
   CouncilProposalPublicOut,
   RegulationSyncSourceUpdate,
   GalleryDriveConfig,

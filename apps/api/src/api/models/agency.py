@@ -44,6 +44,8 @@ class AgencyProfile(Base, TimestampMixin):
     # 職權與法源、組織架構說明
     mandate_md: Mapped[str | None] = mapped_column(Text, nullable=True)
     contact_md: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # 公開 Google 日曆的 iCal 網址；首頁行事曆會讀入其中的活動
+    google_calendar_ics_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     is_published: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )

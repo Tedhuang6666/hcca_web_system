@@ -203,6 +203,7 @@ function ProfileForm({ agency, orgs, onSaved, onDeleted }: {
     intro_md: agency.intro_md,
     mandate_md: agency.mandate_md ?? "",
     contact_md: agency.contact_md ?? "",
+    google_calendar_ics_url: agency.google_calendar_ics_url ?? "",
     is_published: agency.is_published,
     slug: agency.slug,
     org_id: agency.org_id ?? "",
@@ -216,7 +217,8 @@ function ProfileForm({ agency, orgs, onSaved, onDeleted }: {
     try {
       const content = {
         name: form.name, tagline: nullable(form.tagline), intro_md: form.intro_md,
-        mandate_md: nullable(form.mandate_md), contact_md: nullable(form.contact_md), is_published: form.is_published,
+        mandate_md: nullable(form.mandate_md), contact_md: nullable(form.contact_md),
+        google_calendar_ics_url: nullable(form.google_calendar_ics_url), is_published: form.is_published,
       };
       if (agency.can_admin) {
         await agenciesApi.adminUpdate(agency.id, {
@@ -269,6 +271,12 @@ function ProfileForm({ agency, orgs, onSaved, onDeleted }: {
         </Field>
         <Field label="聯絡方式（Markdown）"><TextArea value={form.contact_md} onChange={(e) => setForm({ ...form, contact_md: e.target.value })} /></Field>
       </div>
+      <Field label="Google 日曆公開 iCal 網址" hint="Google 日曆設定 → 整合日曆 → iCal 格式的公開網址">
+        <TextInput type="url" maxLength={500} value={form.google_calendar_ics_url}
+          pattern="https://calendar\.google\.com/calendar/ical/[A-Za-z0-9%._@\-]+/public/basic\.ics"
+          placeholder="https://calendar.google.com/calendar/ical/…/public/basic.ics"
+          onChange={(e) => setForm({ ...form, google_calendar_ics_url: e.target.value })} />
+      </Field>
       {agency.can_admin && (
         <div className="grid gap-4 md:grid-cols-3">
           <Field label="網址代稱">

@@ -248,3 +248,38 @@
   .campus-product:nth-child(4) { display: flex; }
   .campus-product-line { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 1rem; }
 }
+
+/* 重要日程：月曆格＋當月條列；手機只留條列。 */
+.campus-content > .campus-calendar { margin-top: var(--home-space-group); }
+.campus-calendar-subscribe { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 1.25rem; }
+.campus-calendar-subscribe a { display: inline-flex; min-height: 44px; align-items: center; gap: 0.4rem; color: var(--public-secondary); font-size: 0.875rem; text-decoration: none; white-space: nowrap; }
+.campus-calendar-subscribe a:hover { color: var(--public-accent-text); }
+.campus-calendar-layout { display: grid; gap: 2rem; }
+.campus-calendar-layout > * { min-width: 0; }
+.campus-calendar-grid { display: none; }
+.campus-calendar-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+.campus-calendar-nav strong { font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
+.campus-calendar-nav button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 999px; background: none; color: var(--public-text); cursor: pointer; }
+.campus-calendar-nav button:hover:not(:disabled) { background: var(--public-soft); }
+.campus-calendar-nav button:disabled { color: var(--public-border); cursor: default; }
+.campus-calendar-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.campus-calendar-grid th { padding-bottom: 0.5rem; color: var(--public-muted); font-size: 0.75rem; font-weight: 600; text-align: left; }
+.campus-calendar-grid td { height: 5.5rem; padding: 0.375rem; border-top: var(--home-hairline); vertical-align: top; overflow: hidden; }
+.campus-calendar-day { display: block; margin-bottom: 0.25rem; color: var(--public-secondary); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.campus-calendar-grid td[data-today] .campus-calendar-day { color: var(--public-accent-text); font-weight: 700; }
+.campus-calendar-chip { display: block; overflow: hidden; margin-top: 2px; padding: 1px 4px; border-left: 2px solid var(--public-accent); color: var(--public-text); font-size: 0.75rem; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.campus-calendar-chip[data-source="survey"] { border-left-color: var(--public-secondary); }
+.campus-calendar-more { display: block; margin-top: 2px; color: var(--public-muted); font-size: 0.6875rem; }
+.campus-calendar-list ul { margin: 0; padding: 0; border-top: var(--home-hairline); list-style: none; }
+.campus-calendar-list li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 1rem; padding-block: 0.875rem; border-bottom: var(--home-hairline); }
+.campus-calendar-list time { color: var(--public-muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.campus-calendar-list .campus-meta { display: flex; flex-wrap: wrap; gap: 0 0.75rem; margin: 0 0 0.15rem; }
+.campus-calendar-list li a:not(.campus-calendar-add), .campus-calendar-list li strong { display: block; color: var(--public-text); font-weight: 600; line-height: 1.6; text-decoration: none; }
+.campus-calendar-list li a:not(.campus-calendar-add):hover { color: var(--public-accent-text); text-decoration: underline; text-underline-offset: 0.25em; }
+.campus-calendar-add { display: inline-flex; min-height: 32px; align-items: center; color: var(--public-secondary); font-size: 0.8125rem; text-decoration: underline; text-underline-offset: 0.2em; }
+.campus-calendar-add:hover { color: var(--public-accent-text); }
+@media (min-width: 900px) {
+  .campus-calendar-layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+  .campus-calendar-grid { display: table; }
+  .campus-calendar-list { max-height: 34rem; overflow-y: auto; }
+}

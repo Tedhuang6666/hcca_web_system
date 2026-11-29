@@ -1,0 +1,83 @@
+import type { CalendarEventOut } from "./types";
+
+const TZ = "Asia/Taipei";
+
+/** 台北時區的 YYYY-MM-DD。 */
+export function taipeiDate(value: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(value);
+}
+
+export function taipeiTime(value: string): string {
+  return new Intl.DateTimeFormat("zh-TW", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(value));
+}
+
+function addDays(day: string, amount: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + amount);
+  return date.toISOString().slice(0, 10);
+}
+
+/** 某月的第一天，month 為 "YYYY-MM"。 */
+export function monthStart(month: string): string {
+  return `${month}-01`;
+}
+
+export function shiftMonth(month: string, amount: number): string {
+  const [year, value] = month.split("-").map(Number);
+  const date = new Date(Date.UTC(year, value - 1 + amount, 1));
+  return date.toISOString().slice(0, 7);
+}
+
+/** 週一開頭的月曆格：每格是日期字串，非當月的格子為 null。 */
+export function monthGrid(month: string): (string | null)[][] {
+  const first = monthStart(month);
+  const weekday = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const days = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  const cells: (string | null)[] = [
+    ...Array<null>(weekday).fill(null),
+    ...Array.from({ length: days }, (_, index) => addDays(first, index)),
+  ];
+  while (cells.length % 7) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, row) => cells.slice(row * 7, row * 7 + 7));
+}
+
+/** 依日期分組；跨日活動在每一天都會出現。 */
+export function eventsByDay(events: CalendarEventOut[]): Map<string, CalendarEventOut[]> {
+  const map = new Map<string, CalendarEventOut[]>();
+  for (const event of events) {
+    let day = event.date;
+    const last = event.end_date ?? event.date;
+    for (let guard = 0; day <= last && guard < 62; guard += 1) {
+      map.set(day, [...(map.get(day) ?? []), event]);
+      day = addDays(day, 1);
+    }
+  }
+  return map;
+}
+
+function compact(day: string): string {
+  return day.replaceAll("-", "");
+}
+
+function utcStamp(value: string): string {
+  return new Date(value).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+}
+
+/** 單一活動的「加到 Google 日曆」網址。 */
+export function googleEventUrl(event: CalendarEventOut, siteOrigin: string): string {
+  const dates = event.starts_at
+    ? `${utcStamp(event.starts_at)}/${utcStamp(event.ends_at ?? new Date(new Date(event.starts_at).getTime() + 3_600_000).toISOString())}`
+    : `${compact(event.date)}/${compact(addDays(event.end_date ?? event.date, 1))}`;
+  const link = event.url ? new URL(event.url, siteOrigin).toString() : "";
+  const details = [event.summary, link].filter(Boolean).join("\n");
+  const params = new URLSearchParams({ action: "TEMPLATE", text: `${event.source_name}｜${event.title}`, dates, ctz: TZ });
+  if (details) params.set("details", details);
+  if (event.location) params.set("location", event.location);
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+/** 訂閱整份行事曆到 Google 日曆；Google 以 webcal 位址加入訂閱。 */
+export function googleSubscribeUrl(icsUrl: string): string {
+  const webcal = icsUrl.replace(/^https?:\/\//, "webcal://");
+  return `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}`;
+}

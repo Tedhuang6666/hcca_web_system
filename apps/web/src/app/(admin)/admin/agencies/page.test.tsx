@@ -34,7 +34,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const agency = {
   id: "a1", slug: "student-union", branch: "executive", name: "學生會", tagline: null, org_id: "o1",
-  intro_md: "介紹", mandate_md: null, contact_md: null, is_published: true, sort_order: 0,
+  intro_md: "介紹", mandate_md: null, contact_md: null, google_calendar_ics_url: null, is_published: true, sort_order: 0,
   updated_at: "2026-11-28T00:00:00Z", org_name: "學生會", can_admin: false,
 };
 
@@ -68,7 +68,9 @@ describe("機關專頁維護", () => {
     fireEvent.change(name, { target: { value: "學生會（第 30 屆）" } });
     fireEvent.click(screen.getByRole("button", { name: "儲存" }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledOnce());
-    expect(mocks.update.mock.calls[0][1]).toMatchObject({ name: "學生會（第 30 屆）", tagline: null });
+    expect(mocks.update.mock.calls[0][1]).toMatchObject({
+      name: "學生會（第 30 屆）", tagline: null, google_calendar_ics_url: null,
+    });
     expect(mocks.adminUpdate).not.toHaveBeenCalled();
   });
 

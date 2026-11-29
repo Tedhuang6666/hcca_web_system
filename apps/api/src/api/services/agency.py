@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,7 +15,6 @@ from api.models.org import Org
 from api.models.user import User
 from api.schemas.agency import (
     BRANCH_ENTRY_KINDS,
-    AgencyCalendarItem,
     AgencyEntryCreate,
     AgencyEntryOut,
     AgencyLinkedRecord,
@@ -182,35 +180,6 @@ async def get_public_proposal(db: AsyncSession, proposal_id: uuid.UUID) -> Counc
             CouncilProposal.status.in_(PUBLIC_PROPOSAL_STATUSES),
         )
     )
-
-
-async def list_calendar(db: AsyncSession, start: date, end: date) -> list[AgencyCalendarItem]:
-    rows = await db.execute(
-        select(AgencyEntry, AgencyProfile)
-        .join(AgencyProfile, AgencyProfile.id == AgencyEntry.agency_id)
-        .where(
-            AgencyEntry.show_on_calendar.is_(True),
-            AgencyEntry.is_published.is_(True),
-            AgencyProfile.is_published.is_(True),
-            AgencyEntry.occurred_on >= start,
-            AgencyEntry.occurred_on <= end,
-        )
-        .order_by(AgencyEntry.occurred_on, AgencyProfile.sort_order, AgencyEntry.title)
-    )
-    return [
-        AgencyCalendarItem(
-            id=entry.id,
-            date=entry.occurred_on,
-            title=entry.title,
-            kind=entry.kind,
-            summary=entry.summary,
-            link_url=entry.link_url,
-            agency_slug=agency.slug,
-            agency_name=agency.name,
-            agency_branch=agency.branch,
-        )
-        for entry, agency in rows.all()
-    ]
 
 
 async def get_public(db: AsyncSession, slug: str) -> AgencyPublicOut | None:

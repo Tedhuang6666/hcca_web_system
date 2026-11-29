@@ -1,0 +1,171 @@
+"""機關 Google 日曆（iCal）解析與讀取測試。"""
+
+from __future__ import annotations
+
+import time
+from datetime import UTC, date, datetime, timedelta
+
+import httpx
+
+from api.core.clock import TAIPEI
+from api.services import google_calendar_feed as feed
+
+PUBLIC_URL = "https://calendar.google.com/calendar/ical/council%40example.org/public/basic.ics"
+
+SAMPLE = "\r\n".join(
+    [
+        "BEGIN:VCALENDAR",
+        "BEGIN:VEVENT",
+        "UID:allday",
+        "DTSTART;VALUE=DATE:20261205",
+        "DTEND;VALUE=DATE:20261207",
+        "SUMMARY:校慶\\, 園遊會",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:timed",
+        "DTSTART;TZID=Asia/Taipei:20261203T190000",
+        "DTEND;TZID=Asia/Taipei:20261203T210000",
+        "SUMMARY:第 5 屆第 4 次",
+        "  常會",
+        "LOCATION:學生活動中心",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:weekly",
+        "DTSTART:20261201T100000Z",
+        "DTEND:20261201T110000Z",
+        "RRULE:FREQ=WEEKLY;COUNT=4",
+        "EXDATE:20261208T100000Z",
+        "SUMMARY:幹部會議",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:weekly",
+        "RECURRENCE-ID:20261215T100000Z",
+        "DTSTART:20261215T120000Z",
+        "DTEND:20261215T130000Z",
+        "SUMMARY:幹部會議（改時間）",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:weekly",
+        "RECURRENCE-ID:20261222T100000Z",
+        "DTSTART:20261222T100000Z",
+        "STATUS:CANCELLED",
+        "SUMMARY:幹部會議",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:outside",
+        "DTSTART;VALUE=DATE:20270301",
+        "SUMMARY:區間外",
+        "END:VEVENT",
+        "END:VCALENDAR",
+    ]
+)
+
+
+def _parse(text: str = SAMPLE):
+    return feed.parse_ics(text, date(2026, 12, 1), date(2026, 12, 31))
+
+
+def test_parses_all_day_timed_folded_and_escaped_events() -> None:
+    events = {
+        event.uid.split(":")[0]: event
+        for event in _parse()
+        if event.uid.startswith(("allday", "timed"))
+    }
+    allday = events["allday"]
+    assert allday.all_day and allday.start == date(2026, 12, 5) and allday.end == date(2026, 12, 7)
+    assert allday.title == "校慶, 園遊會"
+    timed = events["timed"]
+    assert timed.title == "第 5 屆第 4 次 常會"
+    assert timed.start == datetime(2026, 12, 3, 19, tzinfo=TAIPEI)
+    assert timed.location == "學生活動中心"
+
+
+def test_expands_recurrence_with_exdate_override_and_cancellation() -> None:
+    weekly = [event for event in _parse() if event.uid.startswith("weekly")]
+    starts = [event.start.astimezone(UTC) for event in weekly]
+    assert starts == [
+        datetime(2026, 12, 1, 10, tzinfo=UTC),
+        datetime(2026, 12, 15, 12, tzinfo=UTC),
+    ]
+    assert weekly[1].title == "幹部會議（改時間）"
+    assert all(event.end - event.start == timedelta(hours=1) for event in weekly)
+
+
+def test_excludes_events_outside_window() -> None:
+    assert all(event.title != "區間外" for event in _parse())
+
+
+def test_long_running_and_dense_rules_stay_bounded() -> None:
+    daily = "\r\n".join(
+        [
+            "BEGIN:VEVENT",
+            "UID:daily",
+            "DTSTART;VALUE=DATE:20200101",
+            "RRULE:FREQ=DAILY",
+            "SUMMARY:每日",
+            "END:VEVENT",
+        ]
+    )
+    days = [event.start for event in _parse(daily)]
+    assert days[0] == date(2026, 12, 1) and days[-1] == date(2026, 12, 31)
+
+    minutely = "\r\n".join(
+        [
+            "BEGIN:VEVENT",
+            "UID:dense",
+            "DTSTART:20000101T000000Z",
+            "RRULE:FREQ=MINUTELY",
+            "SUMMARY:過密",
+            "END:VEVENT",
+        ]
+    )
+    started = time.monotonic()
+    assert _parse(minutely) == []
+    assert time.monotonic() - started < 5
+
+
+async def test_load_feed_rejects_non_google_urls_without_network(monkeypatch) -> None:
+    async def fail(url: str) -> str:
+        raise AssertionError(f"不應請求 {url}")
+
+    monkeypatch.setattr(feed, "_download", fail)
+    for url in (
+        "https://evil.example/calendar/ical/x/public/basic.ics",
+        "http://calendar.google.com/calendar/ical/x/public/basic.ics",
+        "https://calendar.google.com/calendar/ical/x/private-abc123/basic.ics",
+        "https://calendar.google.com.evil.example/calendar/ical/x/public/basic.ics",
+    ):
+        assert await feed.load_feed(url) == []
+
+
+async def test_load_feed_caches_results_and_tolerates_failures(monkeypatch) -> None:
+    store: dict[str, object] = {}
+
+    async def cache_get(key: str):
+        return store.get(key)
+
+    async def cache_set(key: str, value, ttl: int = 60) -> None:
+        store[key] = value
+
+    calls = 0
+
+    async def download(url: str) -> str:
+        nonlocal calls
+        calls += 1
+        return SAMPLE.replace("2026", str(feed.local_today().year))
+
+    monkeypatch.setattr(feed, "cache_get", cache_get)
+    monkeypatch.setattr(feed, "cache_set", cache_set)
+    monkeypatch.setattr(feed, "_download", download)
+    first = await feed.load_feed(PUBLIC_URL)
+    second = await feed.load_feed(PUBLIC_URL)
+    assert calls == 1 and first and [e.uid for e in first] == [e.uid for e in second]
+
+    store.clear()
+
+    async def broken(url: str) -> str:
+        raise httpx.ConnectError("down")
+
+    monkeypatch.setattr(feed, "_download", broken)
+    assert await feed.load_feed(PUBLIC_URL) == []
+    assert list(store.values()) == [[]]
