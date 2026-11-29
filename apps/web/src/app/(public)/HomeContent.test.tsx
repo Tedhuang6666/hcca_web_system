@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { AnnouncementOut, CatalogCategoryOut, CatalogProductOut, PublicSiteBundleOut } from "@/lib/types";
+import type { AnnouncementOut, CalendarEventOut, CatalogCategoryOut, CatalogProductOut, PublicSiteBundleOut } from "@/lib/types";
 import HomeContent, { HomeEntrySection } from "./HomeContent";
 
 
@@ -46,6 +46,18 @@ it("features the newest regular announcement once when there is no urgent notice
   expect(screen.getAllByRole("link", { name: newer.title })).toHaveLength(1);
   expect(screen.getByRole("link", { name: newer.title })).toHaveAttribute("href", "/news/newer");
   expect(screen.getByRole("link", { name: /較早的公告/ })).toHaveAttribute("href", "/news/older");
+});
+
+it("lists only upcoming calendar events in the ticker, never announcements", () => {
+  const event = (id: string, date: string, title: string) =>
+    ({ id, date, end_date: null, title, source: "agency", source_name: "學生議會", url: null }) as CalendarEventOut;
+  render(<HomeContent {...props} announcements={[urgent]} calendarEvents={[
+    event("past", "2000-01-01", "已結束的常會"), event("next", "2999-01-02", "下一次常會"),
+  ]} />);
+  const ticker = screen.getByRole("region", { name: "近期日程" });
+  expect(within(ticker).getAllByText("下一次常會").length).toBeGreaterThan(0);
+  expect(within(ticker).queryByText("已結束的常會")).not.toBeInTheDocument();
+  expect(within(ticker).queryByText(urgent.title)).not.toBeInTheDocument();
 });
 
 it("distinguishes an unavailable announcement service from an empty list", () => {

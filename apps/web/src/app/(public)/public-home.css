@@ -13,6 +13,7 @@
   background: var(--public-bg);
   color: var(--public-text);
   padding-bottom: clamp(4rem, 8vw, 6rem);
+  overflow-x: clip;
 }
 .public-home ::selection { background: var(--public-accent-soft); color: var(--public-accent-text); }
 .public-home :is(a, button):focus-visible { outline: 2px solid var(--public-focus); outline-offset: 5px; }
@@ -34,8 +35,6 @@
 .campus-masthead-copy { position: relative; z-index: 1; display: flex; grid-column: 1 / -1; align-items: end; justify-content: space-between; gap: 1rem; min-width: 0; padding-bottom: 1.5rem; }
 .campus-masthead h1 { max-width: 12ch; margin: 0; color: var(--public-text); font-size: clamp(2.25rem, 10.5vw, 2.75rem); font-weight: 700; line-height: 1.08; letter-spacing: -0.03em; overflow-wrap: anywhere; text-wrap: balance; }
 .campus-masthead h1.campus-title-single-line { max-width: none; overflow-wrap: normal; white-space: nowrap; }
-@media (max-width: 767px) { .campus-masthead-copy { flex-direction: column; align-items: start; gap: 0.75rem; } }
-.campus-masthead p { max-width: 24em; margin: 0 0 0.2rem; color: var(--public-secondary); font-size: 0.875rem; line-height: 1.8; text-wrap: pretty; }
 .campus-hero-activity {
   --photo-inset-left: max(2rem, calc((100vw - var(--public-content-max)) / 2 + 11rem));
   --photo-inset-right: max(1rem, calc((100vw - var(--public-content-max)) / 2 + var(--public-gutter)));
@@ -86,7 +85,6 @@
   .campus-hero-stage { padding-top: 2rem; }
   .campus-masthead-copy { padding-bottom: 2.5rem; }
   .campus-masthead h1 { font-size: clamp(3.5rem, 5.6vw, 5rem); }
-  .campus-masthead p { max-width: 16em; margin-bottom: 0.5rem; text-align: right; }
   .campus-hero-photo { height: clamp(25rem, 52vw, 38rem); aspect-ratio: auto; }
   .campus-hero-photo > img { object-position: center 48%; }
   /* 桌機圖說成一列：日期在上，標題靠左、入口靠右對齊同一基線。 */
@@ -151,7 +149,6 @@
   line-height: 1.4;
   letter-spacing: -0.015em;
   line-break: strict;
-  word-break: keep-all;
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
@@ -329,7 +326,6 @@
   .campus-folio > span { animation: campus-fade 600ms var(--home-ease-out) 260ms backwards; }
   .campus-title-set { display: inline-block; overflow: clip; overflow-clip-margin: 0.15em; vertical-align: bottom; }
   .campus-title-set > span { animation: campus-char-set 760ms var(--home-ease-out) backwards; animation-delay: calc(140ms + var(--char) * 55ms); }
-  .campus-masthead-copy > p { animation: campus-fade 700ms var(--home-ease-out) 620ms backwards; }
   .campus-hero-photo > img { animation: campus-photo-settle 1600ms var(--home-ease-out) backwards; }
 
   /* 章節：隨捲動畫出 2px 開章線，標題從線下升起；不支援時保留靜態框線。 */
@@ -354,4 +350,68 @@
 @keyframes campus-unclip {
   from { clip-path: inset(10% 6% 10% 6%); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
   to { clip-path: inset(0); }
+}
+
+/* ── 跑馬燈：與章節同一套粗線與細線，像報紙頭版下緣的快訊列，沿用頁面紙色 ───── */
+.campus-ticker {
+  display: flex;
+  align-items: stretch;
+  margin-bottom: clamp(2.5rem, 5vw, 4rem);
+  border-top: var(--home-rule);
+  border-bottom: var(--home-hairline);
+  color: var(--public-text);
+}
+.campus-ticker-window { flex: 1; min-width: 0; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 3rem, #000 calc(100% - 3rem), transparent); }
+.campus-ticker-track { display: flex; width: max-content; }
+.campus-ticker ul { display: flex; margin: 0; padding: 0; list-style: none; }
+.campus-ticker li { display: flex; align-items: baseline; gap: 0.75rem; padding: 0.875rem 2rem 0.875rem 0; white-space: nowrap; }
+.campus-ticker li::after { width: 5px; height: 5px; margin-left: 2rem; align-self: center; border-radius: 50%; background: var(--public-accent); content: ""; }
+.campus-ticker time { color: var(--public-accent-text); font-size: 0.8125rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.campus-ticker :is(a, span) { color: inherit; font-size: 0.9375rem; font-weight: 600; text-decoration: none; }
+.campus-ticker a:hover { color: var(--public-accent-text); text-decoration: underline; text-underline-offset: 0.25em; }
+.campus-ticker > button { display: grid; flex: 0 0 auto; width: 44px; min-height: 44px; place-items: center; border: 0; border-left: var(--home-hairline); background: transparent; color: var(--public-secondary); cursor: pointer; }
+.campus-ticker > button:hover { color: var(--public-accent-text); }
+.campus-ticker > button:focus-visible { outline-offset: -4px; }
+/* 減少動態：不捲動，改為可橫向滑動的靜態報條，隱藏重複的一份。 */
+.campus-ticker :is(ul, li)[aria-hidden="true"] { display: none; }
+.campus-ticker > button { display: none; }
+.campus-ticker-window { overflow-x: auto; scrollbar-width: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .campus-ticker ul[aria-hidden="true"] { display: flex; }
+  .campus-ticker li[aria-hidden="true"] { display: flex; }
+  .campus-ticker > button { display: grid; }
+  .campus-ticker-window { overflow-x: hidden; }
+  .campus-ticker-track { animation: campus-ticker var(--ticker-duration, 40s) linear infinite; }
+  .campus-ticker:is([data-paused], :hover, :focus-within) .campus-ticker-track { animation-play-state: paused; }
+
+  /* 月曆換月：日期格由上而下依週次落位。 */
+  .campus-calendar-grid tbody tr { animation: campus-fade 420ms var(--home-ease-out) backwards; }
+  .campus-calendar-grid tbody tr:nth-child(2) { animation-delay: 40ms; }
+  .campus-calendar-grid tbody tr:nth-child(3) { animation-delay: 80ms; }
+  .campus-calendar-grid tbody tr:nth-child(4) { animation-delay: 120ms; }
+  .campus-calendar-grid tbody tr:nth-child(n + 5) { animation-delay: 160ms; }
+
+  @supports (animation-timeline: view()) {
+    /* 開場照片在框內緩慢反向位移，與捲動形成景深。 */
+    .campus-hero-photo > img { height: calc(100% + 4rem); margin-top: -2rem; animation: campus-photo-settle 1600ms var(--home-ease-out) backwards, campus-photo-drift linear both; animation-timeline: auto, view(); }
+    /* 條列、入口與商品依序升起；每項的觸發範圍錯開，形成逐項落位。 */
+    :is(.campus-news-list li, .campus-services a, .campus-product, .campus-story:not(.campus-story-lead), .campus-calendar-list li, .campus-survey) {
+      animation: campus-row-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+    :is(.campus-services a, .campus-product, .campus-news-list li):nth-child(2) { animation-range: entry 10% entry 80%; }
+    :is(.campus-services a, .campus-product, .campus-news-list li):nth-child(3) { animation-range: entry 20% entry 90%; }
+    :is(.campus-services a, .campus-product, .campus-news-list li):nth-child(4) { animation-range: entry 30% entry 100%; }
+    /* 頭條標題像頭版一樣從欄線下升起。 */
+    .campus-news-lead h3 { animation: campus-heading-rise linear both; animation-timeline: view(); animation-range: entry 10% entry 90%; }
+  }
+}
+
+@keyframes campus-ticker { to { transform: translateX(-50%); } }
+@keyframes campus-photo-drift { from { translate: 0 -2rem; } to { translate: 0 2rem; } }
+@keyframes campus-row-rise {
+  from { opacity: 0; translate: 0 1.5rem; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  to { opacity: 1; translate: 0 0; }
 }

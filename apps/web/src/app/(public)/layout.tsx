@@ -7,6 +7,7 @@ import { JsonLd } from "@/lib/seo-jsonld";
 import "../public-design-system.css";
 import "./articles.css";
 import "./public-footer.css";
+import "./public-motion.css";
 
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   const organizationId = absoluteUrl("/#organization");

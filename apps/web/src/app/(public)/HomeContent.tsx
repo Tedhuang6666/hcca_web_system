@@ -3,6 +3,8 @@ import { ArrowRight, ShoppingBag } from "lucide-react";
 
 import PublicLoadFailure from "@/components/site/PublicLoadFailure";
 import HomeCalendar from "./HomeCalendar";
+import HomeTicker, { type HomeTickerItem } from "./HomeTicker";
+import { taipeiDate } from "@/lib/calendar";
 import ShopImage from "@/components/shop/ShopImage";
 import { uploadUrl } from "@/lib/config";
 import { isAnnouncementExpired } from "@/lib/announcement-expiration";
@@ -99,8 +101,24 @@ export default function HomeContent({
     .filter((product) => product.status === "active")
     .map((product) => [product.id, product])).values()).slice(0, 4);
 
+  const today = taipeiDate(new Date());
+  // 快訊列只列近期日程；公告只在「最新消息」出現一次。
+  const tickerItems: HomeTickerItem[] = [
+    ...(calendarEvents ?? [])
+      .filter((event) => (event.end_date ?? event.date) >= today)
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(0, 8)
+      .map((event) => ({
+        key: `event-${event.id}`,
+        date: `${event.date.slice(5, 7)}/${event.date.slice(8, 10)}`,
+        label: event.title,
+        href: event.url ?? undefined,
+      })),
+  ];
+
   return (
     <div className="campus-content">
+      <HomeTicker items={tickerItems} />
       <section className="campus-news" aria-labelledby="campus-news-title">
         <div className="campus-section-heading">
           <h2 id="campus-news-title">最新消息</h2>

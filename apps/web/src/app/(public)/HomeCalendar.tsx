@@ -77,7 +77,7 @@ export default function HomeCalendar({ events, firstMonth }: {
               <thead>
                 <tr>{WEEKDAYS.map((day) => <th key={day} scope="col">{day}</th>)}</tr>
               </thead>
-              <tbody>
+              <tbody key={month}>
                 {monthGrid(month).map((week, row) => (
                   <tr key={row}>
                     {week.map((day, column) => {
