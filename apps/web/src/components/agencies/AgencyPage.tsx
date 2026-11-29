@@ -24,6 +24,7 @@ const MEMBER_HEADING = {
   legislative: "議員",
   judicial: "評議委員",
   delegation: "代表團成員",
+  election: "委員會成員",
 } as const;
 
 // 日期在左的條列；其餘類型以內容為主。

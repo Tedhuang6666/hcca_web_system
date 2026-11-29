@@ -261,6 +261,43 @@ async def test_site_admin_creates_and_rebinds_agency(
     assert (await ac.post("/agencies/manage", json=payload)).status_code == 409
 
 
+async def test_election_agency_can_publish_calendar_entries(
+    client, db_session, make_user, authed_client_factory
+) -> None:
+    admin = await make_user()
+    await _org_member(db_session, admin, "site:manage")
+    ac = authed_client_factory(admin)
+    created = await ac.post(
+        "/agencies/manage",
+        json={"slug": "election-committee", "branch": "election", "name": "選舉委員會"},
+    )
+    assert created.status_code == 201
+    agency_id = created.json()["id"]
+    assert (
+        await ac.patch(f"/agencies/manage/{agency_id}", json={"is_published": True})
+    ).status_code == 200
+    entry = await ac.post(
+        f"/agencies/manage/{agency_id}/entries",
+        json={
+            "kind": "event",
+            "title": "投票日",
+            "occurred_on": "2026-11-30",
+            "show_on_calendar": True,
+            "is_published": True,
+        },
+    )
+    assert entry.status_code == 201
+    public = await client.get("/agencies/election-committee")
+    assert public.status_code == 200
+    assert public.json()["agency"]["branch"] == "election"
+    assert public.json()["entries"][0]["title"] == "投票日"
+    events = await client.get(
+        "/agencies/calendar", params={"start": "2026-11-01", "end": "2026-11-30"}
+    )
+    assert events.status_code == 200
+    assert any(item["title"] == "投票日" and item["branch"] == "election" for item in events.json())
+
+
 async def test_public_proposal_detail_hides_contact_and_unaccepted(client, db_session) -> None:
     proposals = {}
     for status in ("council_review", "submitted", "withdrawn"):

@@ -12866,7 +12866,7 @@ export interface components {
          * @description 機關性質；決定公開頁版型與可用的公開項目類型。
          * @enum {string}
          */
-        AgencyBranch: "executive" | "legislative" | "judicial" | "delegation";
+        AgencyBranch: "executive" | "legislative" | "judicial" | "delegation" | "election";
         /** AgencyEntryCreate */
         AgencyEntryCreate: {
             /** Body Md */

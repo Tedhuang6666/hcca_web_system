@@ -21,6 +21,7 @@ class AgencyBranch(enum.StrEnum):
     LEGISLATIVE = "legislative"
     JUDICIAL = "judicial"
     DELEGATION = "delegation"
+    ELECTION = "election"
 
 
 class AgencyProfile(Base, TimestampMixin):

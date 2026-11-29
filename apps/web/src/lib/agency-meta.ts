@@ -8,9 +8,10 @@ export const BRANCH_META: Record<AgencyBranch, { label: string; role: string }> 
   legislative: { label: "立法", role: "學生議會" },
   judicial: { label: "司法", role: "評議委員會" },
   delegation: { label: "校務參與", role: "學生代表團" },
+  election: { label: "選舉", role: "選舉委員會" },
 };
 
-export const BRANCH_ORDER: AgencyBranch[] = ["executive", "legislative", "judicial", "delegation"];
+export const BRANCH_ORDER: AgencyBranch[] = ["executive", "legislative", "judicial", "delegation", "election"];
 
 export const KIND_META: Record<AgencyEntryKind, { label: string }> = {
   document: { label: "文件公開" },
@@ -35,6 +36,7 @@ export const BRANCH_KINDS: Record<AgencyBranch, AgencyEntryKind[]> = {
   legislative: ["session", "bill", "committee", "finance", "event", "document"],
   judicial: ["procedure", "template", "decision", "event", "document"],
   delegation: ["proposal", "meeting", "rights", "event", "document"],
+  election: ["meeting", "event", "document"],
 };
 
 export const STATUS_LABEL: Record<AgencyEntryStatus, string> = {

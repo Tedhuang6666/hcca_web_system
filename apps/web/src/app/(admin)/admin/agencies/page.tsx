@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ExternalLink, Lock, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, ExternalLink, Lock, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Field, Select, TextArea, TextInput, Toggle } from "@/components/site/PublicSiteAdminFields";
@@ -23,8 +23,9 @@ import {
   type AgencyEntryStatus,
 } from "@/lib/agency-meta";
 import type { AgencyBranch, AgencyEntryCreate, AgencyEntryOut, AgencyManageOut } from "@/lib/types";
+import { monthGrid, shiftMonth, taipeiDate } from "@/lib/calendar";
 
-type OrgOption = { id: string; name: string };
+type OrgOption = { id: string; name: string; parent_id?: string | null };
 
 const nullable = (value: string) => (value.trim() ? value : null);
 
@@ -44,6 +45,8 @@ export default function AgencyAdminPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [orgs, setOrgs] = useState<OrgOption[]>([]);
+  const [orgError, setOrgError] = useState("");
+  const [orgLoading, setOrgLoading] = useState(true);
   const active = agencies.find((agency) => agency.id === activeId) ?? null;
   const isSiteAdmin = canAny("site:manage");
 
@@ -60,10 +63,11 @@ export default function AgencyAdminPage() {
 
   useEffect(() => { if (isReady && allowed) void load(); }, [isReady, allowed, load]);
   useEffect(() => {
-    if (!isSiteAdmin) return;
-    orgsApi.list({ active_only: true }).then((rows) => setOrgs(rows.map(({ id, name }) => ({ id, name }))))
-      .catch(() => setOrgs([]));
-  }, [isSiteAdmin]);
+    if (!isReady || !allowed) return;
+    orgsApi.list({ active_only: true }).then((rows) => setOrgs(rows.map(({ id, name, parent_id }) => ({ id, name, parent_id }))))
+      .catch(() => setOrgError("無法載入組織架構，請重新整理頁面。"))
+      .finally(() => setOrgLoading(false));
+  }, [isReady, allowed]);
 
   if (isReady && !allowed) {
     return (
@@ -120,14 +124,30 @@ export default function AgencyAdminPage() {
         <main className="min-w-0 space-y-4">
           {active && (
             <>
-              <ProfileForm key={active.id} agency={active} orgs={orgs} onSaved={() => void load(active.id)} onDeleted={() => void load()} />
               <EntriesPanel key={`entries-${active.id}`} agency={active} />
+              <OrganizationTree agency={active} orgs={orgs} error={orgError} loading={orgLoading} />
+              <ProfileForm key={active.id} agency={active} orgs={orgs} onSaved={() => void load(active.id)} onDeleted={() => void load()} />
             </>
           )}
         </main>
       </div>
     </div>
   );
+}
+
+function OrganizationTree({ agency, orgs, error, loading }: { agency: AgencyManageOut; orgs: OrgOption[]; error: string; loading: boolean }) {
+  const root = orgs.find((org) => org.id === agency.org_id);
+  const renderChildren = (parentId: string, visited: Set<string>): React.ReactNode => {
+    const children = orgs.filter((org) => org.parent_id === parentId && !visited.has(org.id));
+    if (!children.length) return null;
+    return <ul className="ml-4 border-l border-[var(--border)] pl-4">{children.map((org) => (
+      <li key={org.id} className="py-1"><Link className="text-[var(--primary-text)] underline" href={`/orgs/${org.id}`}>{org.name}</Link>{renderChildren(org.id, new Set([...visited, org.id]))}</li>
+    ))}</ul>;
+  };
+  return <section className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-4" aria-label="組織架構">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">組織架構</h2><Link className="text-sm text-[var(--primary-text)] underline" href="/orgs">管理組織</Link></div>
+    {error ? <p role="alert" className="text-sm text-[var(--danger)]">{error}</p> : root ? <div><Link className="text-[var(--primary-text)] underline" href={`/orgs/${root.id}`}>{root.name}</Link>{renderChildren(root.id, new Set([root.id]))}</div> : <p className="text-sm text-[var(--text-muted)]">{loading ? "載入組織架構中…" : agency.org_id ? "維護組織不存在或已停用" : "尚未指定維護組織"}</p>}
+  </section>;
 }
 
 function CreateAgencyForm({ orgs, onCreated }: { orgs: OrgOption[]; onCreated: (id: string) => void }) {
@@ -137,7 +157,7 @@ function CreateAgencyForm({ orgs, onCreated }: { orgs: OrgOption[]; onCreated: (
 
   if (!open) {
     return (
-      <button type="button" className="btn-secondary w-full" onClick={() => setOpen(true)}>
+      <button type="button" className="btn btn-secondary w-full" onClick={() => setOpen(true)}>
         <Plus size={16} aria-hidden /> 新增機關
       </button>
     );
@@ -176,8 +196,8 @@ function CreateAgencyForm({ orgs, onCreated }: { orgs: OrgOption[]; onCreated: (
       </Field>
       <OrgSelect orgs={orgs} value={form.org_id} onChange={(org_id) => setForm({ ...form, org_id })} />
       <div className="flex gap-2">
-        <button type="submit" className="btn-primary" disabled={busy}>建立</button>
-        <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>取消</button>
+        <button type="submit" className="btn btn-primary" disabled={busy}>建立</button>
+        <button type="button" className="btn btn-secondary" onClick={() => setOpen(false)}>取消</button>
       </div>
     </form>
   );
@@ -291,11 +311,11 @@ function ProfileForm({ agency, orgs, onSaved, onDeleted }: {
         <Toggle label="公開" checked={form.is_published} onChange={(is_published) => setForm({ ...form, is_published })} />
         <div className="flex gap-2">
           {agency.can_admin && (
-            <button type="button" className="btn-secondary text-[var(--danger)]" onClick={() => void remove()}>
+            <button type="button" className="btn btn-secondary text-[var(--danger)]" onClick={() => void remove()}>
               <Trash2 size={16} aria-hidden /> 刪除機關
             </button>
           )}
-          <button type="submit" className="btn-primary" disabled={busy}><Save size={16} aria-hidden /> 儲存</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}><Save size={16} aria-hidden /> 儲存</button>
         </div>
       </div>
     </form>
@@ -309,6 +329,9 @@ function EntriesPanel({ agency }: { agency: AgencyManageOut }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<AgencyEntryOut | "new" | null>(null);
+  const [newDate, setNewDate] = useState("");
+  const [month, setMonth] = useState(() => taipeiDate(new Date()).slice(0, 7));
+  const editorRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -317,6 +340,11 @@ function EntriesPanel({ agency }: { agency: AgencyManageOut }) {
     finally { setLoading(false); }
   }, [agency.id]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!editing) return;
+    editorRef.current?.scrollIntoView?.({ block: "nearest" });
+    editorRef.current?.querySelector("input")?.focus();
+  }, [editing]);
 
   const counts = useMemo(() => {
     const map = new Map<string, number>();
@@ -337,11 +365,39 @@ function EntriesPanel({ agency }: { agency: AgencyManageOut }) {
 
   return (
     <section className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-4" aria-labelledby="agency-entries-title">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold text-[var(--text-primary)]">行事曆</h2>
+        <div className="flex items-center gap-2">
+          <button type="button" className="btn btn-secondary" aria-label="上個月" onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft size={18} aria-hidden /></button>
+          <strong aria-live="polite">{month.slice(0, 4)} 年 {Number(month.slice(5))} 月</strong>
+          <button type="button" className="btn btn-secondary" aria-label="下個月" onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight size={18} aria-hidden /></button>
+          <button type="button" className="btn btn-secondary" onClick={() => setMonth(taipeiDate(new Date()).slice(0, 7))}>今天</button>
+        </div>
+      </div>
+      <p className="text-sm text-[var(--text-muted)]">顯示此機關的日程；Google 日曆和問卷日程請至原處編輯。</p>
+      {editing && <p className="text-sm text-[var(--text-muted)]">儲存或取消目前的編輯後，可選擇其他日程。</p>}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[32rem] table-fixed border-collapse text-sm" aria-label="日程月曆">
+          <thead><tr>{["一", "二", "三", "四", "五", "六", "日"].map((day) => <th key={day} scope="col" className="p-2 text-left text-[var(--text-muted)]">{day}</th>)}</tr></thead>
+          <tbody>{monthGrid(month).map((week, row) => (
+            <tr key={row}>{week.map((day, column) => (
+              <td key={day ?? column} className="h-24 align-top border border-[var(--border)] p-1">
+                {day && <>
+                  <button type="button" disabled={loading || Boolean(error) || Boolean(editing)} className="min-h-11 min-w-11 rounded hover:bg-[var(--primary-dim)] focus-visible:outline focus-visible:outline-2 disabled:opacity-50" aria-label={`${day} 新增日程`} onClick={() => { setKind("event"); setNewDate(day); setEditing("new"); }}>{Number(day.slice(8))}</button>
+                  {entries.filter((entry) => entry.show_on_calendar && entry.occurred_on === day).map((entry) => (
+                    <button type="button" key={entry.id} disabled={Boolean(editing)} className="block min-h-11 w-full truncate rounded px-1 py-1 text-left text-[var(--primary-text)] hover:bg-[var(--primary-dim)] focus-visible:outline focus-visible:outline-2 disabled:opacity-50" onClick={() => { setKind(entry.kind); setEditing(entry); }} aria-label={`編輯「${entry.title}」`}>{entry.title}{entry.is_published ? "" : "（未公開）"}</button>
+                  ))}
+                </>}
+              </td>
+            ))}</tr>
+          ))}</tbody>
+        </table>
+      </div>
       <h2 id="agency-entries-title" className="text-lg font-semibold text-[var(--text-primary)]">公開項目</h2>
       <div role="tablist" aria-label="項目類型" className="flex flex-wrap gap-1">
         {kinds.map((item) => (
           <button key={item} type="button" role="tab" aria-selected={item === kind}
-            onClick={() => { setKind(item); setEditing(null); }}
+            disabled={Boolean(editing)} onClick={() => setKind(item)}
             className={`rounded-full border px-3 py-1 text-sm ${
               item === kind
                 ? "border-[var(--primary)] text-[var(--primary-text)]"
@@ -353,18 +409,18 @@ function EntriesPanel({ agency }: { agency: AgencyManageOut }) {
       </div>
       {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
       {editing ? (
-        <EntryForm
-          key={editing === "new" ? `new-${kind}` : editing.id}
+        <div ref={editorRef}><EntryForm
+          key={editing === "new" ? `new-${kind}-${newDate}` : editing.id}
           agencyId={agency.id}
-          initial={editing === "new" ? emptyEntry(kind) : editing}
+          initial={editing === "new" ? { ...emptyEntry(kind), occurred_on: newDate || null } : editing}
           entryId={editing === "new" ? null : editing.id}
           onDone={(saved) => {
             if (saved) setEntries((rows) => [saved, ...rows.filter((row) => row.id !== saved.id)]);
             setEditing(null);
           }}
-        />
+        /></div>
       ) : (
-        <button type="button" className="btn-secondary" onClick={() => setEditing("new")}>
+        <button type="button" className="btn btn-secondary" onClick={() => { setNewDate(""); setEditing("new"); }}>
           <Plus size={16} aria-hidden /> 新增{KIND_META[kind].label}
         </button>
       )}
@@ -388,10 +444,10 @@ function EntriesPanel({ agency }: { agency: AgencyManageOut }) {
                 </p>
               </div>
               <div className="flex gap-1">
-                <button type="button" className="btn-secondary" onClick={() => setEditing(entry)} aria-label={`編輯「${entry.title}」`}>
+                <button type="button" disabled={Boolean(editing)} className="btn btn-secondary" onClick={() => setEditing(entry)} aria-label={`編輯「${entry.title}」`}>
                   <Pencil size={14} aria-hidden />
                 </button>
-                <button type="button" className="btn-secondary text-[var(--danger)]" onClick={() => void remove(entry)} aria-label={`刪除「${entry.title}」`}>
+                <button type="button" disabled={Boolean(editing)} className="btn btn-secondary text-[var(--danger)]" onClick={() => void remove(entry)} aria-label={`刪除「${entry.title}」`}>
                   <Trash2 size={14} aria-hidden />
                 </button>
               </div>
@@ -459,7 +515,7 @@ function EntryForm({ agencyId, initial, entryId, onDone }: {
         <Field label="標題"><TextInput required maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
         <Field label="日期"><TextInput type="date" value={form.occurred_on} onChange={(e) => setForm({ ...form, occurred_on: e.target.value })} /></Field>
       </div>
-      <div className="grid gap-3 md:grid-cols-2">
+      {initial.kind !== "event" && <div className="grid gap-3 md:grid-cols-2">
         <Field label="案號／字號"><TextInput maxLength={60} value={form.reference_no} onChange={(e) => setForm({ ...form, reference_no: e.target.value })} /></Field>
         {statuses && (
           <Field label="狀態">
@@ -469,20 +525,29 @@ function EntryForm({ agencyId, initial, entryId, onDone }: {
             </Select>
           </Field>
         )}
-      </div>
+      </div>}
       <Field label="摘要"><TextInput value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} /></Field>
-      <Field label={`${BODY_LABEL[initial.kind] ?? "內容"}（Markdown）`}>
+      {initial.kind === "event" ? (
+        <details open={Boolean(initial.reference_no || initial.body_md || initial.link_url)}>
+          <summary className="cursor-pointer text-sm text-[var(--primary-text)]">更多內容與連結</summary>
+          <div className="mt-3 space-y-3">
+            <Field label="案號／字號"><TextInput maxLength={60} value={form.reference_no} onChange={(e) => setForm({ ...form, reference_no: e.target.value })} /></Field>
+            <Field label="內容（Markdown）"><TextArea value={form.body_md} onChange={(e) => setForm({ ...form, body_md: e.target.value })} /></Field>
+            <Field label="附件或 Google 雲端連結"><TextInput type="url" maxLength={500} value={form.link_url} placeholder="https://docs.google.com/…" onChange={(e) => setForm({ ...form, link_url: e.target.value })} /></Field>
+          </div>
+        </details>
+      ) : <Field label={`${BODY_LABEL[initial.kind] ?? "內容"}（Markdown）`}>
         <TextArea value={form.body_md} onChange={(e) => setForm({ ...form, body_md: e.target.value })} />
-      </Field>
+      </Field>}
       {OUTCOME_LABEL[initial.kind] && (
         <Field label={`${OUTCOME_LABEL[initial.kind]}（Markdown）`}>
           <TextArea value={form.outcome_md} onChange={(e) => setForm({ ...form, outcome_md: e.target.value })} />
         </Field>
       )}
-      <Field label="附件或 Google 雲端連結">
+      {initial.kind !== "event" && <Field label="附件或 Google 雲端連結">
         <TextInput type="url" maxLength={500} value={form.link_url} placeholder="https://docs.google.com/…"
           onChange={(e) => setForm({ ...form, link_url: e.target.value })} />
-      </Field>
+      </Field>}
       <div className="flex flex-wrap items-center gap-x-6">
         <Toggle label="公開" checked={form.is_published} onChange={(is_published) => setForm({ ...form, is_published })} />
         <Toggle label="顯示於首頁行事曆" checked={form.show_on_calendar} onChange={(show_on_calendar) => setForm({ ...form, show_on_calendar })} />
@@ -491,8 +556,8 @@ function EntryForm({ agencyId, initial, entryId, onDone }: {
         <p className="text-sm text-[var(--warning)]">需要日期才會出現在行事曆</p>
       )}
       <div className="flex gap-2">
-        <button type="submit" className="btn-primary" disabled={busy}><Save size={16} aria-hidden /> 儲存</button>
-        <button type="button" className="btn-secondary" onClick={() => onDone(null)}>取消</button>
+        <button type="submit" className="btn btn-primary" disabled={busy}><Save size={16} aria-hidden /> 儲存</button>
+        <button type="button" className="btn btn-secondary" onClick={() => onDone(null)}>取消</button>
       </div>
     </form>
   );

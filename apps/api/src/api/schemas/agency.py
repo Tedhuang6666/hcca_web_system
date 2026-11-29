@@ -48,6 +48,7 @@ BRANCH_ENTRY_KINDS: dict[AgencyBranch, frozenset[str]] = {
     AgencyBranch.LEGISLATIVE: _COMMON_KINDS | {"session", "bill", "committee", "finance"},
     AgencyBranch.JUDICIAL: _COMMON_KINDS | {"procedure", "template", "decision"},
     AgencyBranch.DELEGATION: _COMMON_KINDS | {"meeting", "proposal", "rights"},
+    AgencyBranch.ELECTION: _COMMON_KINDS | {"meeting"},
 }
 
 _SLUG = r"^[a-z0-9][a-z0-9-]*$"
