@@ -430,7 +430,7 @@ export default function ShopAdminPage() {
               if (series) loadProducts(series.id);
             }}>重新載入商品目錄</button>
           </div>}
-          <div className="grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_minmax(0,1.2fr)] lg:min-h-[620px]">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(260px,0.7fr)_minmax(0,1fr)_minmax(0,1.2fr)] lg:min-h-[620px]">
             <aside className="min-w-0 overflow-hidden flex flex-col border-r! border-r-border!" >
               <div className="px-4 py-3 flex items-center justify-between border-b! border-b-border!" >
                 <div>

@@ -4,8 +4,15 @@ from __future__ import annotations
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
-from api.models.shop import Product, ProductCategory, ProductSeries, ProductStatus
+from api.models.shop import (
+    Product,
+    ProductCategory,
+    ProductSeries,
+    ProductStatus,
+    ProductVariantGroup,
+)
 from api.schemas.shop import ProductCategoryReorder, ProductReorder, ProductSeriesReorder
 
 
@@ -55,7 +62,10 @@ async def reorder_products(
 ) -> list[Product]:
     if len(data.product_ids) != len(set(data.product_ids)):
         raise ValueError("商品清單有重複項目，請重新載入後再排序。")
-    query = select(Product)
+    query = select(Product).options(
+        selectinload(Product.variant_groups).selectinload(ProductVariantGroup.options),
+        selectinload(Product.media),
+    )
     if data.parent_type == "category":
         query = query.where(
             Product.category_id == data.parent_id,

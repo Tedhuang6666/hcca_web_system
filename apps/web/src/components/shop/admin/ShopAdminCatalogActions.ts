@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import { apiErrorMessage, shopApi } from "@/lib/api";
+import { ApiError } from "@/lib/api-helpers";
 import type { ProductCategoryOut, ProductOut, ProductSeriesOut } from "@/lib/types";
 import { toast } from "sonner";
 
@@ -84,9 +85,33 @@ export function createShopAdminCatalogActions({
         });
         toast.success("商品順序已儲存");
       } catch (error) {
-        if (parentType === "category") setDirectProducts(previous);
-        else setProducts(previous);
-        toast.error(apiErrorMessage(error, "無法儲存商品順序，已還原畫面。"));
+        if (error instanceof ApiError && error.status === 409) {
+          try {
+            const current = await listAllProducts(
+              parentType === "category"
+                ? { category_id: parentId }
+                : { series_id: parentId },
+            );
+            const refreshed = parentType === "category"
+              ? current.filter(
+                (item) => item.series_id === null || item.series_id === undefined,
+              )
+              : current;
+            if (parentType === "category") setDirectProducts(refreshed);
+            else setProducts(refreshed);
+            toast.info("商品清單已更新，請重新排序。");
+          } catch (refreshError) {
+            if (parentType === "category") setDirectProducts(previous);
+            else setProducts(previous);
+            toast.error(
+              apiErrorMessage(refreshError, "商品清單已變動，請重新載入後再排序。"),
+            );
+          }
+        } else {
+          if (parentType === "category") setDirectProducts(previous);
+          else setProducts(previous);
+          toast.error(apiErrorMessage(error, "無法儲存商品順序，已還原畫面。"));
+        }
       } finally {
         setOrderSaving(false);
       }

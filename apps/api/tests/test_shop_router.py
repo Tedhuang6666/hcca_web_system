@@ -41,6 +41,7 @@ from api.schemas.shop import (
     OrderItemCreate,
     ProductCategoryCreate,
     ProductCreate,
+    ProductMediaCreate,
     ProductSeriesCreate,
     ProductVariantGroupCreate,
     ProductVariantOptionCreate,
@@ -1189,10 +1190,22 @@ async def test_reorder_products_requires_manager_and_saves_direct_and_series_ord
     series = await shop_svc.create_series(
         db_session, data=ProductSeriesCreate(category_id=category.id, name="系列")
     )
+    series_id = series.id
     direct_products = [
         await shop_svc.create_product(
             db_session,
-            data=ProductCreate(category_id=category.id, name="直商品一", price=10),
+            data=ProductCreate(
+                category_id=category.id,
+                name="直商品一",
+                price=10,
+                variant_groups=[
+                    ProductVariantGroupCreate(
+                        name="尺寸",
+                        options=[ProductVariantOptionCreate(value="M")],
+                    )
+                ],
+                media=[ProductMediaCreate(image_url="/shop/test.png")],
+            ),
             created_by=member_user.id,
         ),
         await shop_svc.create_product(
@@ -1213,6 +1226,7 @@ async def test_reorder_products_requires_manager_and_saves_direct_and_series_ord
             created_by=member_user.id,
         ),
     ]
+    series_product_ids = [item.id for item in series_products]
     ac = authed_client_factory(member_user)
     direct_payload = {
         "parent_type": "category",
@@ -1222,17 +1236,26 @@ async def test_reorder_products_requires_manager_and_saves_direct_and_series_ord
     assert (await ac.patch("/shop/products/order", json=direct_payload)).status_code == 403
 
     await _grant_permission(db_session, member_user, "shop:manage")
+    variant_product_id = direct_products[0].id
+    await db_session.flush()
+    db_session.expire_all()
     direct_response = await ac.patch("/shop/products/order", json=direct_payload)
     series_payload = {
         "parent_type": "series",
-        "parent_id": str(series.id),
-        "product_ids": [str(item.id) for item in reversed(series_products)],
+        "parent_id": str(series_id),
+        "product_ids": [str(product_id) for product_id in reversed(series_product_ids)],
     }
     series_response = await ac.patch("/shop/products/order", json=series_payload)
 
     assert direct_response.status_code == 200, direct_response.text
     assert [row["id"] for row in direct_response.json()] == direct_payload["product_ids"]
     assert [row["sort_order"] for row in direct_response.json()] == [0, 1]
+    variant_product = next(
+        row for row in direct_response.json() if row["id"] == str(variant_product_id)
+    )
+    assert variant_product["variant_groups"][0]["name"] == "尺寸"
+    assert variant_product["variant_groups"][0]["options"][0]["value"] == "M"
+    assert variant_product["media"][0]["image_url"] == "/shop/test.png"
     assert series_response.status_code == 200, series_response.text
     assert [row["id"] for row in series_response.json()] == series_payload["product_ids"]
     assert [row["sort_order"] for row in series_response.json()] == [0, 1]
