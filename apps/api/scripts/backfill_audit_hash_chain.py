@@ -8,6 +8,9 @@
     wsl -d Ubuntu -- bash -lc 'cd ~/projects/main && \
         uv run --project apps/api python apps/api/scripts/backfill_audit_hash_chain.py'
 
+若 HMAC 紀錄後仍有未簽章尾段，須先調查原因，再額外傳入：
+    --confirm-unsigned-tail-after-hmac
+
 行為：
 - 按 (created_at, id) 排序所有 AuditLog
 - 第一筆 prev_hash = GENESIS_HASH
@@ -19,6 +22,7 @@
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import hmac
 import logging
@@ -41,12 +45,15 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 BATCH_SIZE = 500
 
 
-async def _backfill() -> dict:
+async def _backfill(*, confirm_unsigned_tail_after_hmac: bool = False) -> dict:
     async with AsyncSessionLocal() as db:
         stmt = select(AuditLog).order_by(AuditLog.created_at, AuditLog.id)
         result = await db.execute(stmt)
         rows = list(result.scalars().all())
-        summary, updates = _prepare_backfill(rows)
+        summary, updates = _prepare_backfill(
+            rows,
+            confirm_unsigned_tail_after_hmac=confirm_unsigned_tail_after_hmac,
+        )
 
         for i, (row, prev_hash, self_hash) in enumerate(updates, start=1):
             row.prev_hash = prev_hash
@@ -68,16 +75,27 @@ async def _backfill() -> dict:
 
 def _prepare_backfill(
     rows: list[AuditLog],
+    *,
+    confirm_unsigned_tail_after_hmac: bool = False,
 ) -> tuple[dict[str, int], list[tuple[AuditLog, str, str]]]:
     """規劃連續未簽章尾段；驗證既有資料並拒絕重簽不一致的 hash。"""
     fixed = 0
     skipped = 0
     prev_hash = audit_chain.GENESIS_HASH
     backfill_started = False
+    hmac_seen = False
+    anchor_seen = False
+    anchor_id = audit_chain.settings.AUDIT_CHAIN_LEGACY_ANCHOR_ID
+    anchor_hash = audit_chain.settings.AUDIT_CHAIN_LEGACY_ANCHOR_HASH
     updates: list[tuple[AuditLog, str, str]] = []
 
     for row in rows:
         if row.self_hash is None and row.prev_hash is None:
+            if hmac_seen and not confirm_unsigned_tail_after_hmac:
+                raise audit_chain.AuditChainIntegrityError(
+                    "HMAC 稽核紀錄後出現未簽章尾段；調查原因後以 "
+                    "--confirm-unsigned-tail-after-hmac 明確確認"
+                )
             backfill_started = True
             self_hash = audit_chain.compute_self_hash(row, prev_hash)
             updates.append((row, prev_hash, self_hash))
@@ -98,16 +116,47 @@ def _prepare_backfill(
                 raise audit_chain.AuditChainIntegrityError(
                     f"既有稽核 hash 驗證失敗，拒絕重簽：{row.id}"
                 )
+            if audit_chain._LEGACY_HASH_RE.fullmatch(row.self_hash):
+                if not anchor_id or not anchor_hash:
+                    raise audit_chain.AuditChainIntegrityError(
+                        f"舊式 SHA-256 紀錄缺少可信錨點設定：{row.id}"
+                    )
+                if str(row.id).lower() == anchor_id.lower():
+                    if not hmac.compare_digest(row.self_hash, anchor_hash):
+                        raise audit_chain.AuditChainIntegrityError(
+                            f"舊式稽核錨點 hash 不一致：{row.id}"
+                        )
+                    anchor_seen = True
+                elif anchor_seen:
+                    raise audit_chain.AuditChainIntegrityError(
+                        f"可信稽核錨點後又出現舊式 SHA-256：{row.id}"
+                    )
+            else:
+                hmac_seen = True
+                if anchor_id and not anchor_seen:
+                    raise audit_chain.AuditChainIntegrityError(
+                        f"HMAC 紀錄出現在可信舊鏈錨點之前：{row.id}"
+                    )
             skipped += 1
 
             self_hash = row.self_hash
         prev_hash = self_hash
 
+    if anchor_id and not anchor_seen:
+        raise audit_chain.AuditChainIntegrityError("可信舊稽核錨點不存在於稽核鏈")
+
     return {"total": len(rows), "fixed": fixed, "already_correct": skipped}, updates
 
 
 def main() -> int:
-    asyncio.run(_backfill())
+    parser = argparse.ArgumentParser(description="安全補齊 AuditLog 未簽章尾段")
+    parser.add_argument(
+        "--confirm-unsigned-tail-after-hmac",
+        action="store_true",
+        help="調查原因後，明確確認 HMAC 稽核紀錄後的未簽章尾段可回填",
+    )
+    args = parser.parse_args()
+    asyncio.run(_backfill(confirm_unsigned_tail_after_hmac=args.confirm_unsigned_tail_after_hmac))
     return 0
 
 

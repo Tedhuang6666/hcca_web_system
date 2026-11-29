@@ -6,6 +6,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 
+from api.core.app_settings import editable_keys
 from api.core.config import _FALLBACK_SIGNING_KEY as _DEFAULT_SECRET
 from api.core.config import Settings
 
@@ -56,6 +57,27 @@ def test_audit_chain_key_ring_rejects_short_or_duplicate_keys() -> None:
 
     with pytest.raises(ValidationError, match="kid 與 key 必須唯一"):
         _make(AUDIT_CHAIN_PREVIOUS_SIGNING_KEYS=f"v1:{'x' * 64}")
+
+
+def test_legacy_audit_anchor_requires_a_valid_id_and_matching_hash() -> None:
+    anchor_id = "00000000-0000-4000-8000-000000000001"
+    with pytest.raises(ValidationError, match="必須同時設定"):
+        _make(AUDIT_CHAIN_LEGACY_ANCHOR_ID=anchor_id)
+    with pytest.raises(ValidationError, match="AUDIT_CHAIN_LEGACY_ANCHOR_ID"):
+        _make(AUDIT_CHAIN_LEGACY_ANCHOR_ID="not-a-uuid", AUDIT_CHAIN_LEGACY_ANCHOR_HASH="a" * 64)
+    with pytest.raises(ValidationError, match="AUDIT_CHAIN_LEGACY_ANCHOR_HASH"):
+        _make(AUDIT_CHAIN_LEGACY_ANCHOR_ID=anchor_id, AUDIT_CHAIN_LEGACY_ANCHOR_HASH="short")
+
+    settings = _make(
+        AUDIT_CHAIN_LEGACY_ANCHOR_ID=anchor_id,
+        AUDIT_CHAIN_LEGACY_ANCHOR_HASH="a" * 64,
+    )
+    assert anchor_id == settings.AUDIT_CHAIN_LEGACY_ANCHOR_ID
+
+
+def test_legacy_audit_anchor_is_not_editable_in_app_settings() -> None:
+    assert "AUDIT_CHAIN_LEGACY_ANCHOR_ID" not in editable_keys()
+    assert "AUDIT_CHAIN_LEGACY_ANCHOR_HASH" not in editable_keys()
 
 
 def test_production_rejects_default_secret() -> None:

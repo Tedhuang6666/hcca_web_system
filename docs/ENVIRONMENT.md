@@ -19,6 +19,16 @@ PostgreSQL 測試 schema 從 Alembic 基線建立，之後清空 migration 種�
 新空庫使用 `alembic -x baseline=true upgrade head`；舊庫繼續使用 `alembic upgrade head`。
 詳見 `apps/api/alembic/README.md`。
 
+稽核鏈若保留升級前無金鑰 SHA-256 紀錄，必須在受信任的部署設定中同時設
+`AUDIT_CHAIN_LEGACY_ANCHOR_ID` 與 `AUDIT_CHAIN_LEGACY_ANCHOR_HASH`，值是經完整驗證後
+最後一筆舊式紀錄的 UUID 與 `self_hash`。錨點不得在每次啟動時從資料庫自動採信；它用來鎖定
+舊鏈尾端，錨點後只接受 HMAC。沒有舊式紀錄時兩項都留空。設定缺漏或不符會讓完整掃描回報
+問題，若最新紀錄仍是舊式 hash，也會拒絕接續寫入。區間掃描碰到錨點前的舊式紀錄會要求改做
+完整掃描。
+
+`backfill_audit_hash_chain.py` 預設拒絕 HMAC 紀錄後的未簽章尾段。只有調查原因並確認資料可信後，
+操作者才可額外傳入 `--confirm-unsigned-tail-after-hmac`。
+
 GitNexus CLI 固定使用 `--repo .`，MCP 先依實際路徑辨識索引。
 索引錯置時使用 `bash scripts/refresh-code-index.sh` 完整重建，不以 UNKNOWN 或空結果當成低風險。
 

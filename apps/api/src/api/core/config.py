@@ -297,6 +297,16 @@ class Settings(BaseSettings):
         default_factory=list,
         description="歷史稽核鏈 HMAC keys，格式 kid:secret，逗號分隔",
     )
+    AUDIT_CHAIN_LEGACY_ANCHOR_ID: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        description="可信舊稽核鏈最後一筆紀錄 UUID，需與 hash 一起從受信任來源設定",
+    )
+    AUDIT_CHAIN_LEGACY_ANCHOR_HASH: str | None = Field(
+        default=None,
+        pattern=r"^[0-9a-f]{64}$",
+        description="可信舊稽核鏈最後一筆 self_hash；不得只依資料庫內容產生或更新",
+    )
     # 無 kid 的舊 JWT 僅能在受控遷移期間於非正式環境暫時開啟；正式環境一律拒絕。
     AUTH_LEGACY_TOKEN_COMPAT_ENABLED: bool = False
     OAUTH_SESSION_SECRET: str = ""
@@ -592,6 +602,13 @@ class Settings(BaseSettings):
             raise ValueError("AUDIT_CHAIN_SIGNING_KEY 至少需要 32 bytes")
         return value
 
+    @field_validator(
+        "AUDIT_CHAIN_LEGACY_ANCHOR_ID", "AUDIT_CHAIN_LEGACY_ANCHOR_HASH", mode="before"
+    )
+    @classmethod
+    def empty_audit_chain_anchor_to_none(cls, value: object) -> object:
+        return None if value == "" else value
+
     @field_validator("AUDIT_CHAIN_PREVIOUS_SIGNING_KEYS", mode="before")
     @classmethod
     def parse_audit_chain_previous_signing_keys(cls, value: object) -> list[str]:
@@ -643,6 +660,10 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def production_security_must_be_explicit(self) -> "Settings":
         is_prod = self.ENVIRONMENT.lower() in {"prod", "production"}
+        if bool(self.AUDIT_CHAIN_LEGACY_ANCHOR_ID) != bool(self.AUDIT_CHAIN_LEGACY_ANCHOR_HASH):
+            raise ValueError(
+                "AUDIT_CHAIN_LEGACY_ANCHOR_ID 與 AUDIT_CHAIN_LEGACY_ANCHOR_HASH 必須同時設定"
+            )
         validate_audit_chain_previous_signing_keys(
             active_kid=self.AUDIT_CHAIN_ACTIVE_KID,
             audit_chain_signing_key=self.AUDIT_CHAIN_SIGNING_KEY,

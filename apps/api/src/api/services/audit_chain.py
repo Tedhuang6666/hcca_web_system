@@ -144,6 +144,18 @@ def compute_expected_self_hash(row: AuditLog, prev_hash: str, stored_hash: str) 
     return f"{_HMAC_PREFIX}{kid}:{digest}"
 
 
+def _is_trusted_legacy_anchor(row: AuditLog) -> bool:
+    anchor_id = settings.AUDIT_CHAIN_LEGACY_ANCHOR_ID
+    anchor_hash = settings.AUDIT_CHAIN_LEGACY_ANCHOR_HASH
+    return bool(
+        anchor_id
+        and anchor_hash
+        and str(row.id).lower() == anchor_id.lower()
+        and row.self_hash
+        and hmac.compare_digest(row.self_hash, anchor_hash)
+    )
+
+
 async def get_last_hash(db: AsyncSession) -> str:
     """取最後一筆 AuditLog 的 self_hash；無紀錄回 GENESIS_HASH。
 
@@ -161,6 +173,8 @@ async def get_last_hash(db: AsyncSession) -> str:
         return GENESIS_HASH
     if not last.prev_hash or not last.self_hash:
         raise AuditChainIntegrityError("latest audit log has a missing chain hash")
+    if _LEGACY_HASH_RE.fullmatch(last.self_hash) and not _is_trusted_legacy_anchor(last):
+        raise AuditChainIntegrityError("latest legacy audit log is not the trusted anchor")
     expected = compute_expected_self_hash(last, last.prev_hash, last.self_hash)
     if expected is None:
         raise AuditChainIntegrityError("latest audit log hash version or key is unknown")
@@ -235,9 +249,83 @@ async def verify_integrity_range(
     rows = result.scalars().all()
 
     issues: list[dict[str, Any]] = []
+    full_scan = since is None and until is None
+    anchor_id = settings.AUDIT_CHAIN_LEGACY_ANCHOR_ID
+    anchor_hash = settings.AUDIT_CHAIN_LEGACY_ANCHOR_HASH
+    anchor_seen = False
     prev_hash: str | None = GENESIS_HASH if since is None else None
 
     for row in rows:
+        is_legacy = bool(row.self_hash and _LEGACY_HASH_RE.fullmatch(row.self_hash))
+        is_anchor = bool(anchor_id and str(row.id).lower() == anchor_id.lower())
+        if full_scan:
+            if is_anchor:
+                anchor_seen = True
+                if (
+                    not is_legacy
+                    or not anchor_hash
+                    or not hmac.compare_digest(row.self_hash or "", anchor_hash)
+                ):
+                    issues.append(
+                        {
+                            "audit_log_id": str(row.id),
+                            "expected_hash": anchor_hash,
+                            "actual_hash": row.self_hash,
+                            "created_at": row.created_at.isoformat(),
+                            "reason": "trusted legacy anchor mismatch",
+                        }
+                    )
+            elif is_legacy and not anchor_id:
+                issues.append(
+                    {
+                        "audit_log_id": str(row.id),
+                        "expected_hash": None,
+                        "actual_hash": row.self_hash,
+                        "created_at": row.created_at.isoformat(),
+                        "reason": "legacy hash has no trusted anchor",
+                    }
+                )
+            elif is_legacy and anchor_seen:
+                issues.append(
+                    {
+                        "audit_log_id": str(row.id),
+                        "expected_hash": None,
+                        "actual_hash": row.self_hash,
+                        "created_at": row.created_at.isoformat(),
+                        "reason": "legacy hash appears after trusted anchor",
+                    }
+                )
+            elif anchor_id and not anchor_seen and not is_legacy:
+                issues.append(
+                    {
+                        "audit_log_id": str(row.id),
+                        "expected_hash": anchor_hash,
+                        "actual_hash": row.self_hash,
+                        "created_at": row.created_at.isoformat(),
+                        "reason": "trusted legacy anchor must precede HMAC rows",
+                    }
+                )
+        elif is_legacy and not is_anchor:
+            issues.append(
+                {
+                    "audit_log_id": str(row.id),
+                    "expected_hash": anchor_hash,
+                    "actual_hash": row.self_hash,
+                    "created_at": row.created_at.isoformat(),
+                    "reason": "legacy hash requires full-chain verification",
+                }
+            )
+        elif is_anchor and not _is_trusted_legacy_anchor(row):
+            issues.append(
+                {
+                    "audit_log_id": str(row.id),
+                    "expected_hash": anchor_hash,
+                    "actual_hash": row.self_hash,
+                    "created_at": row.created_at.isoformat(),
+                    "reason": "trusted legacy anchor mismatch",
+                }
+            )
+
         # since 範圍的首筆沿用儲存的連結；完整掃描則從 GENESIS 驗證每個連結。
         expected_prev = row.prev_hash if prev_hash is None else prev_hash
         if expected_prev is None:
@@ -274,6 +362,17 @@ async def verify_integrity_range(
             )
 
         prev_hash = row.self_hash
+
+    if full_scan and anchor_id and not anchor_seen:
+        issues.append(
+            {
+                "audit_log_id": anchor_id,
+                "expected_hash": anchor_hash,
+                "actual_hash": None,
+                "created_at": None,
+                "reason": "trusted legacy anchor is missing",
+            }
+        )
 
     return issues
 

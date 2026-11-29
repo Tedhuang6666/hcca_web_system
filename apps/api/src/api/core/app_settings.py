@@ -29,6 +29,9 @@ from api.core.config import Settings, settings
 DENYLIST: frozenset[str] = frozenset(
     {
         "APP_VERSION",
+        # 舊稽核鏈錨點必須由部署端管理，不能透過應用設定頁改寫。
+        "AUDIT_CHAIN_LEGACY_ANCHOR_ID",
+        "AUDIT_CHAIN_LEGACY_ANCHOR_HASH",
     }
 )
 

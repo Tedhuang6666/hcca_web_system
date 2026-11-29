@@ -59,6 +59,26 @@ def test_legacy_sha256_rows_remain_verifiable():
     assert audit_chain.compute_expected_self_hash(row, "PREV_HASH_A", legacy_hash) == legacy_hash
 
 
+@pytest.mark.asyncio
+async def test_legacy_chain_requires_a_trusted_anchor(
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    row = _make_row(created_at=datetime(2026, 1, 1, tzinfo=UTC))
+    row.prev_hash = audit_chain.GENESIS_HASH
+    row.self_hash = audit_chain.compute_legacy_self_hash(row, row.prev_hash)
+    db_session.add(row)
+    await db_session.commit()
+    monkeypatch.setattr(audit_chain.settings, "AUDIT_CHAIN_LEGACY_ANCHOR_ID", None)
+    monkeypatch.setattr(audit_chain.settings, "AUDIT_CHAIN_LEGACY_ANCHOR_HASH", None)
+
+    issues = await audit_chain.verify_integrity_range(db_session)
+
+    assert any(issue["reason"] == "legacy hash has no trusted anchor" for issue in issues)
+    with pytest.raises(audit_chain.AuditChainIntegrityError, match="trusted anchor"):
+        await audit_chain.get_last_hash(db_session)
+
+
 def test_compute_self_hash_changes_when_prev_hash_changes():
     row = _make_row()
     h1 = audit_chain.compute_self_hash(row, "PREV_A")
@@ -151,12 +171,25 @@ async def test_write_audit_log_with_chain_links_to_previous(db_session: AsyncSes
 
 
 @pytest.mark.asyncio
-async def test_hmac_chain_can_continue_legacy_sha_rows(db_session: AsyncSession):
+async def test_hmac_chain_can_continue_legacy_sha_rows(
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+):
     legacy_row = _make_row(created_at=datetime(2026, 1, 1, tzinfo=UTC))
     legacy_row.prev_hash = audit_chain.GENESIS_HASH
     legacy_row.self_hash = audit_chain.compute_legacy_self_hash(
         legacy_row,
         legacy_row.prev_hash,
+    )
+    monkeypatch.setattr(
+        audit_chain.settings,
+        "AUDIT_CHAIN_LEGACY_ANCHOR_ID",
+        str(legacy_row.id),
+    )
+    monkeypatch.setattr(
+        audit_chain.settings,
+        "AUDIT_CHAIN_LEGACY_ANCHOR_HASH",
+        legacy_row.self_hash,
     )
     db_session.add(legacy_row)
     await db_session.commit()
@@ -172,6 +205,50 @@ async def test_hmac_chain_can_continue_legacy_sha_rows(db_session: AsyncSession)
     assert hmac_row.prev_hash == legacy_row.self_hash
     assert hmac_row.self_hash.startswith("hmac-sha256:v1:")
     assert await audit_chain.verify_integrity_range(db_session) == []
+
+
+@pytest.mark.asyncio
+async def test_legacy_hash_after_trusted_anchor_is_rejected(
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    anchor = _make_row(created_at=datetime(2026, 1, 1, tzinfo=UTC))
+    anchor.prev_hash = audit_chain.GENESIS_HASH
+    anchor.self_hash = audit_chain.compute_legacy_self_hash(anchor, anchor.prev_hash)
+    forged = _make_row(created_at=datetime(2026, 1, 2, tzinfo=UTC))
+    forged.prev_hash = anchor.self_hash
+    forged.self_hash = audit_chain.compute_legacy_self_hash(forged, forged.prev_hash)
+    monkeypatch.setattr(
+        audit_chain.settings,
+        "AUDIT_CHAIN_LEGACY_ANCHOR_ID",
+        str(anchor.id),
+    )
+    monkeypatch.setattr(
+        audit_chain.settings,
+        "AUDIT_CHAIN_LEGACY_ANCHOR_HASH",
+        anchor.self_hash,
+    )
+    db_session.add_all([anchor, forged])
+    await db_session.commit()
+
+    issues = await audit_chain.verify_integrity_range(db_session)
+    partial_issues = await audit_chain.verify_integrity_range(
+        db_session,
+        since=datetime(2026, 1, 2, tzinfo=UTC),
+    )
+
+    assert any(
+        issue["audit_log_id"] == str(forged.id)
+        and issue["reason"] == "legacy hash appears after trusted anchor"
+        for issue in issues
+    )
+    assert any(
+        issue["audit_log_id"] == str(forged.id)
+        and issue["reason"] == "legacy hash requires full-chain verification"
+        for issue in partial_issues
+    )
+    with pytest.raises(audit_chain.AuditChainIntegrityError, match="trusted anchor"):
+        await audit_chain.get_last_hash(db_session)
 
 
 @pytest.mark.asyncio
