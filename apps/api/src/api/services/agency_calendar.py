@@ -6,13 +6,14 @@ import re
 from datetime import UTC, date, datetime, timedelta
 from urllib.parse import quote
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.core.clock import TAIPEI
-from api.models.agency import AgencyEntry, AgencyProfile
+from api.models.agency import AgencyCalendarTopic, AgencyEntry, AgencyProfile
 from api.schemas.agency import CalendarEventOut
 from api.services import survey as survey_svc
+from api.services.agency_recurrence import monthly_occurrences
 from api.services.google_calendar_feed import FeedEvent, load_feed
 
 _SURVEY_LIMIT = 100
@@ -24,29 +25,59 @@ def _local_day(value: datetime) -> date:
 
 async def _agency_entries(db: AsyncSession, start: date, end: date) -> list[CalendarEventOut]:
     rows = await db.execute(
-        select(AgencyEntry, AgencyProfile)
+        select(AgencyEntry, AgencyProfile, AgencyCalendarTopic)
         .join(AgencyProfile, AgencyProfile.id == AgencyEntry.agency_id)
+        .outerjoin(AgencyCalendarTopic, AgencyCalendarTopic.id == AgencyEntry.topic_id)
         .where(
             AgencyEntry.show_on_calendar.is_(True),
             AgencyEntry.is_published.is_(True),
             AgencyProfile.is_published.is_(True),
-            AgencyEntry.occurred_on >= start,
+            or_(
+                AgencyEntry.repeat_rule.is_not(None),
+                func.coalesce(AgencyEntry.end_on, AgencyEntry.occurred_on) >= start,
+            ),
             AgencyEntry.occurred_on <= end,
         )
     )
-    return [
-        CalendarEventOut(
-            id=f"agency:{entry.id}",
-            source="agency",
-            date=entry.occurred_on,
-            title=entry.title,
-            summary=entry.summary,
-            url=f"/agencies/{quote(agency.slug)}#{entry.kind}",
-            source_name=agency.name,
-            branch=agency.branch,
+    events: list[CalendarEventOut] = []
+    for entry, agency, topic in rows.all():
+        if entry.occurred_on is None:
+            continue
+        length = (entry.end_on - entry.occurred_on).days if entry.end_on else 0
+        window_start = date.fromordinal(max(1, start.toordinal() - length))
+        days = (
+            monthly_occurrences(
+                entry.occurred_on, window_start, end, entry.repeat_rule, entry.repeat_until
+            )
+            if entry.repeat_rule
+            else [entry.occurred_on]
         )
-        for entry, agency in rows.all()
-    ]
+        for day in days:
+            if day.isoformat() in entry.excluded_dates:
+                continue
+            offset = day - entry.occurred_on
+            events.append(
+                CalendarEventOut(
+                    id=f"agency:{entry.id}:{day.isoformat()}"
+                    if entry.repeat_rule
+                    else f"agency:{entry.id}",
+                    source="agency",
+                    date=day,
+                    end_date=entry.end_on + offset if entry.end_on else None,
+                    starts_at=entry.starts_at + offset if entry.starts_at else None,
+                    ends_at=entry.ends_at + offset if entry.ends_at else None,
+                    location=entry.location,
+                    title=entry.title,
+                    summary=entry.summary,
+                    url=f"/agencies/{quote(agency.slug)}#{entry.kind}",
+                    source_name=agency.name,
+                    branch=agency.branch,
+                    topic_name=topic.name if topic else None,
+                    related_links=topic.links if topic else [],
+                    agency_id=agency.id,
+                )
+            )
+    return events
 
 
 def _feed_event(agency: AgencyProfile, event: FeedEvent) -> CalendarEventOut:
@@ -73,6 +104,11 @@ def _feed_event(agency: AgencyProfile, event: FeedEvent) -> CalendarEventOut:
             location=event.location,
             source_name=agency.name,
             branch=agency.branch,
+            agency_id=agency.id,
+            google_uid=event.ical_uid,
+            google_original_start=event.original_start.isoformat()
+            if event.original_start
+            else None,
         )
     starts_at = (
         event.start
@@ -83,6 +119,11 @@ def _feed_event(agency: AgencyProfile, event: FeedEvent) -> CalendarEventOut:
         id=f"google:{agency.slug}:{event.uid}",
         source="google",
         date=_local_day(starts_at),
+        end_date=(
+            _local_day(event.end - timedelta(microseconds=1))
+            if isinstance(event.end, datetime) and event.end > starts_at
+            else None
+        ),
         starts_at=starts_at,
         ends_at=event.end if isinstance(event.end, datetime) else None,
         title=event.title,
@@ -90,6 +131,9 @@ def _feed_event(agency: AgencyProfile, event: FeedEvent) -> CalendarEventOut:
         location=event.location,
         source_name=agency.name,
         branch=agency.branch,
+        agency_id=agency.id,
+        google_uid=event.ical_uid,
+        google_original_start=event.original_start.isoformat() if event.original_start else None,
     )
 
 
@@ -104,7 +148,7 @@ async def _google_events(db: AsyncSession, start: date, end: date) -> list[Calen
     for agency in agencies.all():
         for event in await load_feed(agency.google_calendar_ics_url or ""):
             item = _feed_event(agency, event)
-            if start <= item.date <= end:
+            if item.date <= end and (item.end_date or item.date) >= start:
                 events.append(item)
     return events
 
@@ -202,8 +246,14 @@ def render_ics(events: list[CalendarEventOut], *, site_url: str, name: str) -> s
             lines.append(f"DTSTART;VALUE=DATE:{event.date:%Y%m%d}")
             lines.append(f"DTEND;VALUE=DATE:{last + timedelta(days=1):%Y%m%d}")
         lines.append(f"SUMMARY:{_escape(f'{event.source_name}｜{event.title}')}")
-        if event.summary:
-            lines.append(f"DESCRIPTION:{_escape(event.summary)}")
+        description = [event.summary] if event.summary else []
+        if event.topic_name:
+            description.append(f"主題：{event.topic_name}")
+        for link in event.related_links:
+            url = link.url if link.url.startswith("http") else f"{site_url.rstrip('/')}{link.url}"
+            description.append(f"{link.label}：{url}")
+        if description:
+            lines.append(f"DESCRIPTION:{_escape(chr(10).join(description))}")
         if event.location:
             lines.append(f"LOCATION:{_escape(event.location)}")
         if event.url:

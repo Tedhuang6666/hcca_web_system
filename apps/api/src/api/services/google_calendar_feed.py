@@ -63,6 +63,8 @@ class FeedEvent:
     all_day: bool
     description: str | None
     location: str | None
+    ical_uid: str | None = None
+    original_start: date | datetime | None = None
 
 
 def _unfold(text: str) -> list[str]:
@@ -273,6 +275,8 @@ def _expand(
             all_day=not isinstance(occurrence, datetime),
             description=item.get("DESCRIPTION") or None,
             location=item.get("LOCATION") or None,
+            ical_uid=uid or None,
+            original_start=item.get("RECURRENCE-ID", occurrence),
         )
         for occurrence in starts
         if window_start <= _local_date(occurrence) <= window_end
@@ -288,6 +292,8 @@ def _serialize(event: FeedEvent) -> dict:
         "all_day": event.all_day,
         "description": event.description,
         "location": event.location,
+        "ical_uid": event.ical_uid,
+        "original_start": event.original_start.isoformat() if event.original_start else None,
     }
 
 
@@ -308,6 +314,8 @@ def _deserialize(item: dict) -> FeedEvent:
         all_day=item["all_day"],
         description=item["description"],
         location=item["location"],
+        ical_uid=item.get("ical_uid"),
+        original_start=parse(item.get("original_start")),
     )
 
 
@@ -335,6 +343,8 @@ async def _cached(key: str) -> list[FeedEvent] | None:
     if cached is None:
         return None
     try:
+        if any("ical_uid" not in item or "original_start" not in item for item in cached):
+            return None
         return [_deserialize(item) for item in cached]
     except (KeyError, TypeError, ValueError):
         return []

@@ -4,14 +4,26 @@ from __future__ import annotations
 
 import enum
 import uuid
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from api.core.database import Base
+from api.core.field_crypto import decrypt_field, encrypt_field
 from api.models.base import TimestampMixin
+from api.models.types import JSONList
 
 
 class AgencyBranch(enum.StrEnum):
@@ -57,6 +69,53 @@ class AgencyProfile(Base, TimestampMixin):
     )
 
 
+class AgencyCalendarTopic(Base, TimestampMixin):
+    """Shared context and links for a group of agency dates."""
+
+    __tablename__ = "agency_calendar_topics"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    agency_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("agency_profiles.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    links: Mapped[list[dict[str, str]]] = mapped_column(
+        JSONList, nullable=False, default=list, server_default="[]"
+    )
+
+
+class UserGoogleCalendarConfig(Base, TimestampMixin):
+    """A user's separately authorized Calendar credentials, encrypted at rest."""
+
+    __tablename__ = "user_google_calendar_configs"
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    access_token_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    refresh_token_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    token_expiry: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    authorized_email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+
+    @property
+    def access_token(self) -> str | None:
+        return decrypt_field(self.access_token_enc)
+
+    @access_token.setter
+    def access_token(self, value: str | None) -> None:
+        self.access_token_enc = encrypt_field(value)
+
+    @property
+    def refresh_token(self) -> str | None:
+        return decrypt_field(self.refresh_token_enc)
+
+    @refresh_token.setter
+    def refresh_token(self, value: str | None) -> None:
+        self.refresh_token_enc = encrypt_field(value)
+
+
 class AgencyEntry(Base, TimestampMixin):
     """機關公開項目：政策、成果、議事、法案、委員會、評議結果、提案等。"""
 
@@ -83,6 +142,27 @@ class AgencyEntry(Base, TimestampMixin):
     # 執行情形、審議結果、評議主文、校方回應
     outcome_md: Mapped[str | None] = mapped_column(Text, nullable=True)
     occurred_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    end_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    location: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    topic_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("agency_calendar_topics.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    repeat_rule: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    repeat_until: Mapped[date | None] = mapped_column(Date, nullable=True)
+    excluded_dates: Mapped[list[str]] = mapped_column(
+        JSONList, nullable=False, default=list, server_default="[]"
+    )
+    parent_entry_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("agency_entries.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
     # 附件、Google 雲端協作文件或外部連結
     link_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     # 有 occurred_on 時列入首頁行事曆

@@ -41,9 +41,9 @@ export default function HomeCalendar({ events, firstMonth }: {
 
   const today = taipeiDate(new Date());
   const lastMonth = shiftMonth(firstMonth, MONTHS_SHOWN - 1);
-  const byDay = useMemo(() => eventsByDay(events ?? []), [events]);
+  const byDay = useMemo(() => eventsByDay(events ?? [], `${month}-01`, `${shiftMonth(month, 1)}-01`), [events, month]);
   const monthEvents = (events ?? []).filter((event) =>
-    event.date.startsWith(month) || (event.end_date ?? event.date).startsWith(month));
+    event.date < `${shiftMonth(month, 1)}-01` && (event.end_date ?? event.date) >= `${month}-01`);
   const icsUrl = new URL(apiUrl("/agencies/calendar.ics"), origin).toString();
   const [year, monthNumber] = month.split("-").map(Number);
 
@@ -113,10 +113,16 @@ export default function HomeCalendar({ events, firstMonth }: {
                     <div>
                       <p className="campus-meta">
                         <span>{event.source_name}</span>
+                        {event.topic_name && <span>{event.topic_name}</span>}
                         <EventTime event={event} />
                         {event.location && <span>{event.location}</span>}
                       </p>
                       {event.url ? <Link href={event.url}>{event.title}</Link> : <strong>{event.title}</strong>}
+                      {event.related_links && event.related_links.length > 0 && (
+                        <div className="campus-calendar-subscribe">
+                          {event.related_links.map((link) => <a key={`${link.url}:${link.label}`} href={link.url} {...(/^https?:\/\//.test(link.url) ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{link.label}</a>)}
+                        </div>
+                      )}
                       {event.source !== "google" && (
                         <a className="campus-calendar-add" href={googleEventUrl(event, origin)} target="_blank" rel="noopener noreferrer">
                           加到 Google 日曆

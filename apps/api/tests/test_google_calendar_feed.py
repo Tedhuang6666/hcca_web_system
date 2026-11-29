@@ -82,6 +82,12 @@ def test_parses_all_day_timed_folded_and_escaped_events() -> None:
 
 def test_expands_recurrence_with_exdate_override_and_cancellation() -> None:
     weekly = [event for event in _parse() if event.uid.startswith("weekly")]
+    overridden = next(event for event in weekly if "改時間" in event.title)
+    assert overridden.ical_uid == "weekly"
+    assert overridden.original_start == datetime(2026, 12, 15, 10, tzinfo=UTC)
+    assert (
+        feed._deserialize(feed._serialize(overridden)).original_start == overridden.original_start
+    )
     starts = [event.start.astimezone(UTC) for event in weekly]
     assert starts == [
         datetime(2026, 12, 1, 10, tzinfo=UTC),

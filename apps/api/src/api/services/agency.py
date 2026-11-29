@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.core.clock import TAIPEI
 from api.core.permission_codes import PermissionCode
 from api.models.agency import AgencyBranch, AgencyEntry, AgencyProfile
 from api.models.council_proposal import CouncilProposal, CouncilProposalStatus
@@ -103,10 +105,33 @@ async def create_entry(
 ) -> AgencyEntry:
     if data.kind not in BRANCH_ENTRY_KINDS[AgencyBranch(agency.branch)]:
         raise EntryKindNotAllowed(data.kind)
-    entry = AgencyEntry(agency_id=agency.id, **data.model_dump())
+    values = data.model_dump()
+    normalize_calendar_range(values)
+    entry = AgencyEntry(agency_id=agency.id, **values)
     db.add(entry)
     await db.flush()
     return entry
+
+
+def normalize_calendar_range(values: dict) -> None:
+    """Validate the complete calendar range and derive the inclusive last Taipei day."""
+    day, end_on = values.get("occurred_on"), values.get("end_on")
+    repeat, repeat_until = values.get("repeat_rule"), values.get("repeat_until")
+    if repeat and day is None:
+        raise ValueError("重複日程需要開始日期")
+    if repeat_until is not None and (not repeat or day is None or repeat_until < day):
+        raise ValueError("重複結束日期不可早於開始日期")
+    start, end = values.get("starts_at"), values.get("ends_at")
+    if (start is None) != (end is None):
+        raise ValueError("請同時設定開始與結束時間")
+    if start is not None and end is not None:
+        if end <= start:
+            raise ValueError("結束時間必須晚於開始時間")
+        if day != start.astimezone(TAIPEI).date():
+            raise ValueError("日期必須與台北時間的開始日期相同")
+        values["end_on"] = (end - timedelta(microseconds=1)).astimezone(TAIPEI).date()
+    elif end_on is not None and (day is None or end_on < day):
+        raise ValueError("結束日期不可早於開始日期")
 
 
 async def list_entries(

@@ -11,7 +11,18 @@ const mocks = vi.hoisted(() => ({
   adminUpdate: vi.fn(),
   entries: vi.fn(),
   createEntry: vi.fn(),
+  calendarTopics: vi.fn(),
+  calendar: vi.fn(),
+  createCalendarTopic: vi.fn(),
+  surveyGet: vi.fn(),
+  surveyUpdate: vi.fn(),
+  googleStatus: vi.fn(),
+  googleRead: vi.fn(),
+  googleUpdate: vi.fn(),
+  googleDisconnect: vi.fn(),
+  announcementsList: vi.fn(),
   updateEntry: vi.fn(),
+  updateEntryOccurrence: vi.fn(),
   orgs: vi.fn(),
 }));
 
@@ -28,9 +39,19 @@ vi.mock("@/lib/api", () => ({
     adminUpdate: mocks.adminUpdate,
     entries: mocks.entries,
     createEntry: mocks.createEntry,
+    calendarTopics: mocks.calendarTopics,
+    calendar: mocks.calendar,
+    googleCalendarStatus: mocks.googleStatus,
+    readGoogleCalendarEvent: mocks.googleRead,
+    updateGoogleCalendarEvent: mocks.googleUpdate,
+    disconnectGoogleCalendar: mocks.googleDisconnect,
+    createCalendarTopic: mocks.createCalendarTopic,
     updateEntry: mocks.updateEntry,
+    updateEntryOccurrence: mocks.updateEntryOccurrence,
   },
   orgsApi: { list: mocks.orgs },
+  surveysApi: { get: mocks.surveyGet, update: mocks.surveyUpdate },
+  announcementsApi: { list: mocks.announcementsList },
   apiErrorMessage: (_: unknown, fallback: string) => fallback,
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -50,13 +71,106 @@ beforeEach(() => {
   mocks.createEntry.mockReset().mockImplementation(async (_id: string, body: object) => ({
     ...body, id: "e1", agency_id: "a1", updated_at: "2026-11-28T00:00:00Z",
   }));
+  mocks.calendarTopics.mockReset().mockResolvedValue([]);
+  mocks.calendar.mockReset().mockResolvedValue([]);
+  mocks.surveyGet.mockReset();
+  mocks.surveyUpdate.mockReset();
+  mocks.googleStatus.mockReset();
+  mocks.googleRead.mockReset();
+  mocks.googleUpdate.mockReset();
+  mocks.googleDisconnect.mockReset();
+  mocks.announcementsList.mockReset();
+  mocks.createCalendarTopic.mockReset();
   mocks.updateEntry.mockReset().mockImplementation(async (_id: string, _entryId: string, body: object) => ({
     ...body, kind: "event", id: "e1", agency_id: "a1", updated_at: "2026-11-28T00:00:00Z",
+  }));
+  mocks.updateEntryOccurrence.mockReset().mockImplementation(async (_id: string, _entryId: string, _day: string, body: object) => ({
+    ...body, kind: "event", id: "child", agency_id: "a1", updated_at: "2026-11-28T00:00:00Z",
   }));
   mocks.orgs.mockReset().mockResolvedValue([]);
 });
 
 describe("機關專頁維護", () => {
+  it("edits a linked Google calendar occurrence after the user connects", async () => {
+    const today = taipeiDate(new Date());
+    mocks.calendar.mockResolvedValue([{ id: "google:test:1", source: "google", agency_id: "a1", date: today,
+      title: "Google 幹會", source_name: "學生會", google_uid: "event@example.test", google_original_start: today }]);
+    mocks.googleStatus.mockResolvedValue({ connected: true, email: "calendar@example.test" });
+    mocks.googleRead.mockResolvedValue({ etag: '"v1"', title: "Google 幹會", date: today, end_date: today });
+    mocks.googleUpdate.mockResolvedValue(undefined);
+    render(<AgencyAdminPage />);
+    const agenda = await screen.findByRole("region", { name: "本月日程" });
+    fireEvent.click(await within(agenda).findByRole("button", { name: "編輯 Google 日程「Google 幹會」" }));
+    const form = await screen.findByRole("form", { name: "編輯 Google 日程" });
+    fireEvent.change(within(form).getByLabelText("標題"), { target: { value: "改期幹會" } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(mocks.googleUpdate).toHaveBeenCalledWith("a1", expect.objectContaining({
+      uid: "event@example.test", original_start: today, current_date: today, etag: '"v1"', title: "改期幹會",
+    })));
+  });
+  it("edits a survey deadline from the calendar using the survey permission", async () => {
+    const today = taipeiDate(new Date());
+    mocks.perms.add("survey:manage");
+    mocks.calendar.mockResolvedValue([{ id: "survey:survey1:截止填答", source: "survey", date: today, title: "問卷　截止填答", source_name: "問卷" }]);
+    mocks.surveyGet.mockResolvedValue({ opens_at: null, closes_at: `${today}T12:00:00+08:00` });
+    mocks.surveyUpdate.mockResolvedValue({});
+    render(<AgencyAdminPage />);
+    const agenda = await screen.findByRole("region", { name: "本月日程" });
+    fireEvent.click(await within(agenda).findByRole("button", { name: "編輯問卷時間「問卷　截止填答」" }));
+    const dateInput = await screen.findByLabelText("截止填答時間（台北時間）");
+    fireEvent.change(dateInput, { target: { value: `${today}T15:00` } });
+    fireEvent.submit(screen.getByRole("form", { name: "編輯問卷時間" }));
+    await waitFor(() => expect(mocks.surveyUpdate).toHaveBeenCalledWith("survey1", { closes_at: new Date(`${today}T15:00:00+08:00`).toISOString() }));
+  });
+  it("edits a single occurrence without updating the entire monthly series", async () => {
+    const today = taipeiDate(new Date());
+    mocks.entries.mockResolvedValue([{ id: "series", agency_id: "a1", kind: "event", title: "每月幹會",
+      occurred_on: today, repeat_rule: "monthly_date", excluded_dates: [], show_on_calendar: true, is_published: true,
+      updated_at: "2026-11-28T00:00:00Z" }]);
+    render(<AgencyAdminPage />);
+    const calendar = await screen.findByRole("table", { name: "日程月曆" });
+    fireEvent.click(await within(calendar).findByRole("button", { name: "編輯「每月幹會」" }));
+    fireEvent.click(screen.getByRole("button", { name: `只修改 ${today}` }));
+    fireEvent.change(screen.getByLabelText("標題"), { target: { value: "本月幹會" } });
+    fireEvent.submit(screen.getByRole("form", { name: "編輯項目" }));
+    await waitFor(() => expect(mocks.updateEntryOccurrence).toHaveBeenCalledWith("a1", "series", today, expect.objectContaining({ title: "本月幹會" })));
+    expect(mocks.updateEntry).not.toHaveBeenCalled();
+  });
+
+  it("creates a shared topic and attaches it to a calendar entry", async () => {
+    mocks.createCalendarTopic.mockImplementation(async (_id: string, body: object) => ({ ...body, id: "topic", agency_id: "a1" }));
+    render(<AgencyAdminPage />);
+    fireEvent.click(await screen.findByText("活動主題與相關連結"));
+    fireEvent.click(screen.getByRole("button", { name: "新增主題" }));
+    fireEvent.change(screen.getByLabelText("主題名稱"), { target: { value: "聖誕傳情" } });
+    fireEvent.click(screen.getByRole("button", { name: "新增連結" }));
+    fireEvent.change(screen.getByLabelText("連結名稱 1"), { target: { value: "販售頁" } });
+    fireEvent.change(screen.getByLabelText("連結網址 1"), { target: { value: "/shop/christmas" } });
+    fireEvent.submit(screen.getByRole("form", { name: "新增日程主題" }));
+    await waitFor(() => expect(mocks.createCalendarTopic).toHaveBeenCalledWith("a1", { name: "聖誕傳情", links: [{ label: "販售頁", url: "/shop/christmas" }] }));
+    fireEvent.click(screen.getByRole("button", { name: `${taipeiDate(new Date())} 新增日程` }));
+    expect(screen.getByRole("option", { name: "聖誕傳情" })).toBeInTheDocument();
+  });
+  it("links a public announcement without exposing restricted announcements", async () => {
+    mocks.announcementsList.mockResolvedValue([
+      { id: "public", title: "現場加購提醒", audience_type: "all" },
+      { id: "private", title: "內部公告", audience_type: "org" },
+    ]);
+    mocks.createCalendarTopic.mockImplementation(async (_id: string, body: object) => ({ ...body, id: "topic", agency_id: "a1" }));
+    render(<AgencyAdminPage />);
+    fireEvent.click(await screen.findByText("活動主題與相關連結"));
+    fireEvent.click(screen.getByRole("button", { name: "新增主題" }));
+    fireEvent.change(screen.getByLabelText("主題名稱"), { target: { value: "聖誕傳情" } });
+    fireEvent.click(screen.getByRole("button", { name: "選擇既有公告" }));
+    const select = await screen.findByLabelText("選擇公開公告");
+    expect(within(select).queryByRole("option", { name: "內部公告" })).toBeNull();
+    expect(screen.getByRole("link", { name: "建立公告" })).toHaveAttribute("href", "/announcements/new");
+    fireEvent.change(select, { target: { value: "public" } });
+    fireEvent.submit(screen.getByRole("form", { name: "新增日程主題" }));
+    await waitFor(() => expect(mocks.createCalendarTopic).toHaveBeenCalledWith("a1", {
+      name: "聖誕傳情", links: [{ label: "現場加購提醒", url: "/announcements/public" }],
+    }));
+  });
   it("creates and edits a calendar entry from its date", async () => {
     const today = taipeiDate(new Date());
     mocks.entries.mockResolvedValue([{ id: "e1", agency_id: "a1", kind: "event", title: "例會", occurred_on: today,

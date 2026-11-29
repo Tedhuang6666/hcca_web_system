@@ -14,6 +14,8 @@ export type RegulationOut = Omit<ApiRegulationOut, "article_count"> & { article_
 export type CloseStatusItem = Omit<ApiCloseStatusItem, "is_global"> & { is_global?: boolean };
 
 export type {
+  AgencyCalendarTopicCreate,
+  AgencyCalendarTopicOut,
   AgencyBranch,
   AgencyEntryCreate,
   AgencyEntryOut,
@@ -27,6 +29,9 @@ export type {
   AgencyProfileUpdate,
   AgencyPublicOut,
   CalendarEventOut,
+  GoogleCalendarEventUpdate,
+  GoogleCalendarEventReference,
+  GoogleCalendarEventOut,
   CouncilProposalPublicOut,
   RegulationSyncSourceUpdate,
   GalleryDriveConfig,

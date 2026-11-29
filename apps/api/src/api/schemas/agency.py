@@ -5,8 +5,9 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from api.models.agency import AgencyBranch
 from api.schemas.site import PublicOfficerOut
@@ -129,6 +130,37 @@ class AgencyManageOut(AgencyProfileOut):
     can_admin: bool = False
 
 
+class CalendarTopicLink(BaseModel):
+    label: str = Field(..., min_length=1, max_length=100)
+    url: str = Field(..., max_length=500, pattern=r"^(https?://|/)")
+
+    @field_validator("url")
+    @classmethod
+    def safe_url(cls, value: str) -> str:
+        if "\\" in value or any(char.isspace() or ord(char) < 32 for char in value):
+            raise ValueError("連結格式不正確")
+        if value.startswith("/"):
+            if value.startswith("//"):
+                raise ValueError("連結格式不正確")
+            return value
+        parsed = urlsplit(value)
+        if not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("連結格式不正確")
+        return value
+
+
+class AgencyCalendarTopicCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100)
+    links: list[CalendarTopicLink] = Field(default_factory=list, max_length=20)
+
+
+class AgencyCalendarTopicOut(AgencyCalendarTopicCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    agency_id: uuid.UUID
+
+
 class AgencyEntryBase(BaseModel):
     kind: AgencyEntryKind
     title: str = Field(..., min_length=1, max_length=200)
@@ -138,6 +170,13 @@ class AgencyEntryBase(BaseModel):
     body_md: str | None = None
     outcome_md: str | None = None
     occurred_on: date | None = None
+    end_on: date | None = None
+    starts_at: AwareDatetime | None = None
+    ends_at: AwareDatetime | None = None
+    location: str | None = Field(None, max_length=500)
+    topic_id: uuid.UUID | None = None
+    repeat_rule: Literal["monthly_date", "monthly_weekday"] | None = None
+    repeat_until: date | None = None
     link_url: str | None = Field(None, max_length=500, pattern=_URL)
     show_on_calendar: bool = False
     is_published: bool = False
@@ -156,6 +195,13 @@ class AgencyEntryUpdate(BaseModel):
     body_md: str | None = None
     outcome_md: str | None = None
     occurred_on: date | None = None
+    end_on: date | None = None
+    starts_at: AwareDatetime | None = None
+    ends_at: AwareDatetime | None = None
+    location: str | None = Field(None, max_length=500)
+    topic_id: uuid.UUID | None = None
+    repeat_rule: Literal["monthly_date", "monthly_weekday"] | None = None
+    repeat_until: date | None = None
     link_url: str | None = Field(None, max_length=500, pattern=_URL)
     show_on_calendar: bool | None = None
     is_published: bool | None = None
@@ -167,6 +213,8 @@ class AgencyEntryOut(AgencyEntryBase):
 
     id: uuid.UUID
     agency_id: uuid.UUID
+    excluded_dates: list[str] = Field(default_factory=list)
+    parent_entry_id: uuid.UUID | None = None
     updated_at: datetime
 
 
@@ -230,6 +278,39 @@ class CalendarEventOut(BaseModel):
     url: str | None = None
     source_name: str
     branch: AgencyBranch | None = None
+    topic_name: str | None = None
+    related_links: list[CalendarTopicLink] = Field(default_factory=list)
+    agency_id: uuid.UUID | None = None
+    google_uid: str | None = None
+    google_original_start: str | None = None
+
+
+class GoogleCalendarEventReference(BaseModel):
+    uid: str = Field(..., min_length=1, max_length=500)
+    original_start: str = Field(..., min_length=1, max_length=40)
+    current_date: date
+
+
+class GoogleCalendarEventUpdate(GoogleCalendarEventReference):
+    etag: str = Field(..., min_length=1, max_length=500)
+    date: date
+    end_date: date | None = None
+    starts_at: AwareDatetime | None = None
+    ends_at: AwareDatetime | None = None
+    title: str = Field(..., min_length=1, max_length=200)
+    summary: str | None = None
+    location: str | None = Field(None, max_length=500)
+
+
+class GoogleCalendarEventOut(BaseModel):
+    etag: str
+    title: str
+    date: date
+    end_date: date | None = None
+    starts_at: AwareDatetime | None = None
+    ends_at: AwareDatetime | None = None
+    summary: str | None = None
+    location: str | None = None
 
 
 class AgencyPublicOut(BaseModel):

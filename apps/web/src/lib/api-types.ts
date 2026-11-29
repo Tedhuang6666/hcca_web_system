@@ -1697,6 +1697,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agencies/google-calendar/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 連結 Google 日曆 */
+        get: operations["google_calendar_authorize_agencies_google_calendar_authorize_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agencies/google-calendar/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 解除本系統的 Google 日曆連結 */
+        delete: operations["disconnect_google_calendar_agencies_google_calendar_connection_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agencies/google-calendar/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Google 日曆連結狀態 */
+        get: operations["google_calendar_status_agencies_google_calendar_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agencies/manage": {
         parameters: {
             query?: never;
@@ -1750,6 +1801,41 @@ export interface paths {
         patch: operations["admin_update_agency_agencies_manage__agency_id__admin_patch"];
         trace?: never;
     };
+    "/agencies/manage/{agency_id}/calendar-topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Calendar Topics */
+        get: operations["list_calendar_topics_agencies_manage__agency_id__calendar_topics_get"];
+        put?: never;
+        /** Create Calendar Topic */
+        post: operations["create_calendar_topic_agencies_manage__agency_id__calendar_topics_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agencies/manage/{agency_id}/calendar-topics/{topic_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Calendar Topic */
+        put: operations["update_calendar_topic_agencies_manage__agency_id__calendar_topics__topic_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agencies/manage/{agency_id}/entries": {
         parameters: {
             query?: never;
@@ -1784,6 +1870,57 @@ export interface paths {
         head?: never;
         /** 更新機關公開項目 */
         patch: operations["update_entry_agencies_manage__agency_id__entries__entry_id__patch"];
+        trace?: never;
+    };
+    "/agencies/manage/{agency_id}/entries/{entry_id}/occurrences/{occurrence_date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 單獨調整重複日程的一次日期 */
+        post: operations["update_calendar_occurrence_agencies_manage__agency_id__entries__entry_id__occurrences__occurrence_date__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agencies/manage/{agency_id}/google-calendar/event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 編輯一筆 Google 日程 */
+        post: operations["update_google_calendar_event_agencies_manage__agency_id__google_calendar_event_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agencies/manage/{agency_id}/google-calendar/event/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read Google Calendar Event */
+        post: operations["read_google_calendar_event_agencies_manage__agency_id__google_calendar_event_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/agencies/{slug}": {
@@ -12867,10 +13004,38 @@ export interface components {
          * @enum {string}
          */
         AgencyBranch: "executive" | "legislative" | "judicial" | "delegation" | "election";
+        /** AgencyCalendarTopicCreate */
+        AgencyCalendarTopicCreate: {
+            /** Links */
+            links?: components["schemas"]["CalendarTopicLink"][];
+            /** Name */
+            name: string;
+        };
+        /** AgencyCalendarTopicOut */
+        AgencyCalendarTopicOut: {
+            /**
+             * Agency Id
+             * Format: uuid
+             */
+            agency_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Links */
+            links?: components["schemas"]["CalendarTopicLink"][];
+            /** Name */
+            name: string;
+        };
         /** AgencyEntryCreate */
         AgencyEntryCreate: {
             /** Body Md */
             body_md?: string | null;
+            /** End On */
+            end_on?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
             /**
              * Is Published
              * @default false
@@ -12883,12 +13048,18 @@ export interface components {
             kind: "document" | "policy" | "achievement" | "session" | "bill" | "committee" | "finance" | "procedure" | "decision" | "meeting" | "proposal" | "rights" | "event" | "template";
             /** Link Url */
             link_url?: string | null;
+            /** Location */
+            location?: string | null;
             /** Occurred On */
             occurred_on?: string | null;
             /** Outcome Md */
             outcome_md?: string | null;
             /** Reference No */
             reference_no?: string | null;
+            /** Repeat Rule */
+            repeat_rule?: ("monthly_date" | "monthly_weekday") | null;
+            /** Repeat Until */
+            repeat_until?: string | null;
             /**
              * Show On Calendar
              * @default false
@@ -12899,12 +13070,16 @@ export interface components {
              * @default 0
              */
             sort_order: number;
+            /** Starts At */
+            starts_at?: string | null;
             /** Status */
             status?: ("planned" | "in_progress" | "completed" | "under_review" | "passed" | "rejected" | "withdrawn" | "decided" | "dismissed" | "adopted" | "tracking") | null;
             /** Summary */
             summary?: string | null;
             /** Title */
             title: string;
+            /** Topic Id */
+            topic_id?: string | null;
         };
         /** AgencyEntryOut */
         AgencyEntryOut: {
@@ -12915,6 +13090,12 @@ export interface components {
             agency_id: string;
             /** Body Md */
             body_md?: string | null;
+            /** End On */
+            end_on?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
+            /** Excluded Dates */
+            excluded_dates?: string[];
             /**
              * Id
              * Format: uuid
@@ -12932,12 +13113,20 @@ export interface components {
             kind: "document" | "policy" | "achievement" | "session" | "bill" | "committee" | "finance" | "procedure" | "decision" | "meeting" | "proposal" | "rights" | "event" | "template";
             /** Link Url */
             link_url?: string | null;
+            /** Location */
+            location?: string | null;
             /** Occurred On */
             occurred_on?: string | null;
             /** Outcome Md */
             outcome_md?: string | null;
+            /** Parent Entry Id */
+            parent_entry_id?: string | null;
             /** Reference No */
             reference_no?: string | null;
+            /** Repeat Rule */
+            repeat_rule?: ("monthly_date" | "monthly_weekday") | null;
+            /** Repeat Until */
+            repeat_until?: string | null;
             /**
              * Show On Calendar
              * @default false
@@ -12948,12 +13137,16 @@ export interface components {
              * @default 0
              */
             sort_order: number;
+            /** Starts At */
+            starts_at?: string | null;
             /** Status */
             status?: ("planned" | "in_progress" | "completed" | "under_review" | "passed" | "rejected" | "withdrawn" | "decided" | "dismissed" | "adopted" | "tracking") | null;
             /** Summary */
             summary?: string | null;
             /** Title */
             title: string;
+            /** Topic Id */
+            topic_id?: string | null;
             /**
              * Updated At
              * Format: date-time
@@ -12964,26 +13157,40 @@ export interface components {
         AgencyEntryUpdate: {
             /** Body Md */
             body_md?: string | null;
+            /** End On */
+            end_on?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
             /** Is Published */
             is_published?: boolean | null;
             /** Link Url */
             link_url?: string | null;
+            /** Location */
+            location?: string | null;
             /** Occurred On */
             occurred_on?: string | null;
             /** Outcome Md */
             outcome_md?: string | null;
             /** Reference No */
             reference_no?: string | null;
+            /** Repeat Rule */
+            repeat_rule?: ("monthly_date" | "monthly_weekday") | null;
+            /** Repeat Until */
+            repeat_until?: string | null;
             /** Show On Calendar */
             show_on_calendar?: boolean | null;
             /** Sort Order */
             sort_order?: number | null;
+            /** Starts At */
+            starts_at?: string | null;
             /** Status */
             status?: ("planned" | "in_progress" | "completed" | "under_review" | "passed" | "rejected" | "withdrawn" | "decided" | "dismissed" | "adopted" | "tracking") | null;
             /** Summary */
             summary?: string | null;
             /** Title */
             title?: string | null;
+            /** Topic Id */
+            topic_id?: string | null;
         };
         /**
          * AgencyLinkedRecord
@@ -14786,6 +14993,8 @@ export interface components {
          * @description 首頁行事曆的一筆活動；全天活動只有 date，有時段者另帶 starts_at／ends_at。
          */
         CalendarEventOut: {
+            /** Agency Id */
+            agency_id?: string | null;
             branch?: components["schemas"]["AgencyBranch"] | null;
             /**
              * Date
@@ -14796,10 +15005,16 @@ export interface components {
             end_date?: string | null;
             /** Ends At */
             ends_at?: string | null;
+            /** Google Original Start */
+            google_original_start?: string | null;
+            /** Google Uid */
+            google_uid?: string | null;
             /** Id */
             id: string;
             /** Location */
             location?: string | null;
+            /** Related Links */
+            related_links?: components["schemas"]["CalendarTopicLink"][];
             /**
              * Source
              * @enum {string}
@@ -14813,8 +15028,17 @@ export interface components {
             summary?: string | null;
             /** Title */
             title: string;
+            /** Topic Name */
+            topic_name?: string | null;
             /** Url */
             url?: string | null;
+        };
+        /** CalendarTopicLink */
+        CalendarTopicLink: {
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
         };
         /** CandidateCreate */
         CandidateCreate: {
@@ -20561,6 +20785,71 @@ export interface components {
             url: string | null;
             /** Version */
             version: string | null;
+        };
+        /** GoogleCalendarEventOut */
+        GoogleCalendarEventOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** End Date */
+            end_date?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
+            /** Etag */
+            etag: string;
+            /** Location */
+            location?: string | null;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** GoogleCalendarEventReference */
+        GoogleCalendarEventReference: {
+            /**
+             * Current Date
+             * Format: date
+             */
+            current_date: string;
+            /** Original Start */
+            original_start: string;
+            /** Uid */
+            uid: string;
+        };
+        /** GoogleCalendarEventUpdate */
+        GoogleCalendarEventUpdate: {
+            /**
+             * Current Date
+             * Format: date
+             */
+            current_date: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** End Date */
+            end_date?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
+            /** Etag */
+            etag: string;
+            /** Location */
+            location?: string | null;
+            /** Original Start */
+            original_start: string;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title: string;
+            /** Uid */
+            uid: string;
         };
         /**
          * GoogleOneTapRequest
@@ -36581,6 +36870,66 @@ export interface operations {
             };
         };
     };
+    google_calendar_authorize_agencies_google_calendar_authorize_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    disconnect_google_calendar_agencies_google_calendar_connection_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    google_calendar_status_agencies_google_calendar_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     list_manageable_agencies_manage_get: {
         parameters: {
             query?: never;
@@ -36733,6 +37082,108 @@ export interface operations {
             };
         };
     };
+    list_calendar_topics_agencies_manage__agency_id__calendar_topics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgencyCalendarTopicOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_calendar_topic_agencies_manage__agency_id__calendar_topics_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgencyCalendarTopicCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgencyCalendarTopicOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_calendar_topic_agencies_manage__agency_id__calendar_topics__topic_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agency_id: string;
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgencyCalendarTopicCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgencyCalendarTopicOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_entries_agencies_manage__agency_id__entries_get: {
         parameters: {
             query?: never;
@@ -36852,6 +37303,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgencyEntryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_calendar_occurrence_agencies_manage__agency_id__entries__entry_id__occurrences__occurrence_date__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agency_id: string;
+                entry_id: string;
+                occurrence_date: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgencyEntryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgencyEntryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_google_calendar_event_agencies_manage__agency_id__google_calendar_event_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleCalendarEventUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_google_calendar_event_agencies_manage__agency_id__google_calendar_event_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agency_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleCalendarEventReference"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoogleCalendarEventOut"];
                 };
             };
             /** @description Validation Error */

@@ -42,12 +42,13 @@ export function monthGrid(month: string): (string | null)[][] {
 }
 
 /** 依日期分組；跨日活動在每一天都會出現。 */
-export function eventsByDay(events: CalendarEventOut[]): Map<string, CalendarEventOut[]> {
+export function eventsByDay(events: CalendarEventOut[], firstDay?: string, lastDay?: string): Map<string, CalendarEventOut[]> {
   const map = new Map<string, CalendarEventOut[]>();
   for (const event of events) {
-    let day = event.date;
-    const last = event.end_date ?? event.date;
-    for (let guard = 0; day <= last && guard < 62; guard += 1) {
+    let day = firstDay && firstDay > event.date ? firstDay : event.date;
+    const eventLast = event.end_date ?? event.date;
+    const last = lastDay && lastDay < eventLast ? lastDay : eventLast;
+    for (let guard = 0; day <= last && guard < 3660; guard += 1) {
       map.set(day, [...(map.get(day) ?? []), event]);
       day = addDays(day, 1);
     }
@@ -69,7 +70,8 @@ export function googleEventUrl(event: CalendarEventOut, siteOrigin: string): str
     ? `${utcStamp(event.starts_at)}/${utcStamp(event.ends_at ?? new Date(new Date(event.starts_at).getTime() + 3_600_000).toISOString())}`
     : `${compact(event.date)}/${compact(addDays(event.end_date ?? event.date, 1))}`;
   const link = event.url ? new URL(event.url, siteOrigin).toString() : "";
-  const details = [event.summary, link].filter(Boolean).join("\n");
+  const links = (event.related_links ?? []).map((item) => `${item.label}：${new URL(item.url, siteOrigin).toString()}`);
+  const details = [event.summary, link, ...links].filter(Boolean).join("\n");
   const params = new URLSearchParams({ action: "TEMPLATE", text: `${event.source_name}｜${event.title}`, dates, ctz: TZ });
   if (details) params.set("details", details);
   if (event.location) params.set("location", event.location);

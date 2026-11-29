@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import Response
+from authlib.integrations.base_client import OAuthError
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import RedirectResponse, Response
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,9 +18,16 @@ from api.core.clock import local_today
 from api.core.config import settings
 from api.core.database import get_db
 from api.dependencies.auth import get_current_active_user
-from api.models.agency import AgencyEntry, AgencyProfile
+from api.models.agency import (
+    AgencyCalendarTopic,
+    AgencyEntry,
+    AgencyProfile,
+    UserGoogleCalendarConfig,
+)
 from api.models.user import User
 from api.schemas.agency import (
+    AgencyCalendarTopicCreate,
+    AgencyCalendarTopicOut,
     AgencyEntryCreate,
     AgencyEntryOut,
     AgencyEntryUpdate,
@@ -30,11 +40,16 @@ from api.schemas.agency import (
     AgencyPublicOut,
     CalendarEventOut,
     CouncilProposalPublicOut,
+    GoogleCalendarEventOut,
+    GoogleCalendarEventReference,
+    GoogleCalendarEventUpdate,
 )
 from api.services import agency as agency_svc
 from api.services import agency_calendar as calendar_svc
 from api.services import audit as audit_svc
+from api.services import google_calendar_edit
 from api.services._base import apply_updates
+from api.services.agency_recurrence import monthly_occurrences
 
 router = APIRouter(prefix="/agencies", tags=["自治機關"])
 
@@ -77,6 +92,220 @@ async def _ensure_org(db: AsyncSession, org_id: uuid.UUID | None) -> None:
 
 
 # --- 維護（需登入；/manage 必須在 /{slug} 之前註冊） ---------------------------------
+
+
+def _google_calendar_redirect_uri() -> str:
+    login_uri = settings.GOOGLE_REDIRECT_URI
+    suffix = "/auth/google/callback"
+    if login_uri.endswith(suffix):
+        base = login_uri[: -len(suffix)]
+        parsed = urlsplit(base)
+        if parsed.hostname not in {"localhost", "127.0.0.1", "::1"} and not parsed.path.rstrip(
+            "/"
+        ).endswith("/api"):
+            base = f"{base.rstrip('/')}/api"
+        return f"{base}/agencies/google-calendar/callback"
+    parsed = urlsplit(login_uri)
+    prefix = "" if parsed.hostname in {"localhost", "127.0.0.1", "::1"} else "/api"
+    return f"{parsed.scheme}://{parsed.netloc}{prefix}/agencies/google-calendar/callback"
+
+
+@router.get("/google-calendar/status", summary="Google 日曆連結狀態")
+async def google_calendar_status(db: DbDep, user: CurrentUser) -> dict:
+    config = await db.get(UserGoogleCalendarConfig, user.id)
+    return {
+        "connected": bool(config and config.refresh_token_enc),
+        "email": config.authorized_email if config else None,
+    }
+
+
+@router.get("/google-calendar/authorize", summary="連結 Google 日曆")
+async def google_calendar_authorize(request: Request, user: CurrentUser) -> RedirectResponse:
+    from api.core.oauth import google_calendar
+
+    if not settings.GOOGLE_CLIENT_ID or not settings.GOOGLE_CLIENT_SECRET:
+        raise HTTPException(status_code=503, detail="尚未設定 Google 授權")
+    request.session["gcalendar_user_id"] = str(user.id)
+    return await google_calendar.authorize_redirect(request, _google_calendar_redirect_uri())  # type: ignore[return-value]
+
+
+@router.get("/google-calendar/callback", include_in_schema=False)
+async def google_calendar_callback(
+    request: Request, db: DbDep, user: CurrentUser
+) -> RedirectResponse:
+    from api.core.field_crypto import FieldEncryptionError
+    from api.core.oauth import google_calendar
+
+    destination = f"{settings.FRONTEND_BASE_URL.rstrip('/')}/admin/agencies"
+    owner = request.session.pop("gcalendar_user_id", None)
+    if owner != str(user.id):
+        return RedirectResponse(f"{destination}?google_calendar=session_expired")
+    try:
+        token = await google_calendar.authorize_access_token(request)
+        access, refresh = token.get("access_token"), token.get("refresh_token")
+        email = (token.get("userinfo") or {}).get("email")
+        if not isinstance(access, str) or not access or not isinstance(email, str) or not email:
+            return RedirectResponse(f"{destination}?google_calendar=authorization_failed")
+        config = await db.get(UserGoogleCalendarConfig, user.id)
+        if not refresh and (
+            config is None or config.authorized_email != email or not config.refresh_token_enc
+        ):
+            return RedirectResponse(f"{destination}?google_calendar=authorization_failed")
+        if config is None:
+            config = UserGoogleCalendarConfig(user_id=user.id)
+            db.add(config)
+        config.access_token = access
+        if refresh:
+            config.refresh_token = refresh
+        config.authorized_email = email
+        expires_at = token.get("expires_at")
+        config.token_expiry = (
+            datetime.fromtimestamp(float(expires_at), tz=UTC)
+            if expires_at
+            else datetime.now(UTC) + timedelta(seconds=int(token.get("expires_in") or 3600))
+        )
+        await db.flush()
+    except (OAuthError, FieldEncryptionError, ValueError, TypeError):
+        await db.rollback()
+        return RedirectResponse(f"{destination}?google_calendar=authorization_failed")
+    return RedirectResponse(f"{destination}?google_calendar=connected")
+
+
+@router.delete(
+    "/google-calendar/connection", status_code=204, summary="解除本系統的 Google 日曆連結"
+)
+async def disconnect_google_calendar(db: DbDep, user: CurrentUser) -> None:
+    config = await db.get(UserGoogleCalendarConfig, user.id)
+    if config is not None:
+        await db.delete(config)
+
+
+@router.post(
+    "/manage/{agency_id}/google-calendar/event", status_code=204, summary="編輯一筆 Google 日程"
+)
+async def update_google_calendar_event(
+    agency_id: uuid.UUID, data: GoogleCalendarEventUpdate, db: DbDep, user: CurrentUser
+) -> None:
+    from api.core.field_crypto import FieldEncryptionError
+
+    agency = await _managed_agency(db, user, agency_id)
+    config = await db.get(UserGoogleCalendarConfig, user.id)
+    if config is None or not config.refresh_token_enc:
+        raise HTTPException(status_code=409, detail="請先連結有編輯權限的 Google 帳號")
+    try:
+        await google_calendar_edit.update_occurrence(db, agency, config, data)
+    except google_calendar_edit.CalendarEditError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    except FieldEncryptionError as exc:
+        raise HTTPException(status_code=503, detail="無法讀取 Google 授權，請聯絡管理員") from exc
+    await audit_svc.record(
+        db,
+        entity_type="agency_profile",
+        entity_id=str(agency.id),
+        action="agency.google_calendar.update",
+        actor_id=str(user.id),
+        actor_email=user.email,
+        meta={},
+        summary="更新 Google 日曆中的日程",
+    )
+
+
+@router.post(
+    "/manage/{agency_id}/google-calendar/event/read", response_model=GoogleCalendarEventOut
+)
+async def read_google_calendar_event(
+    agency_id: uuid.UUID, data: GoogleCalendarEventReference, db: DbDep, user: CurrentUser
+) -> GoogleCalendarEventOut:
+    from api.core.field_crypto import FieldEncryptionError
+
+    agency = await _managed_agency(db, user, agency_id)
+    config = await db.get(UserGoogleCalendarConfig, user.id)
+    if config is None or not config.refresh_token_enc:
+        raise HTTPException(status_code=409, detail="請先連結有編輯權限的 Google 帳號")
+    try:
+        return await google_calendar_edit.read_occurrence(db, agency, config, data)
+    except google_calendar_edit.CalendarEditError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    except FieldEncryptionError as exc:
+        raise HTTPException(status_code=503, detail="無法讀取 Google 授權，請聯絡管理員") from exc
+
+
+async def _managed_topic(
+    db: AsyncSession, agency_id: uuid.UUID, topic_id: uuid.UUID
+) -> AgencyCalendarTopic:
+    topic = await db.scalar(
+        select(AgencyCalendarTopic).where(
+            AgencyCalendarTopic.id == topic_id, AgencyCalendarTopic.agency_id == agency_id
+        )
+    )
+    if topic is None:
+        raise HTTPException(status_code=404, detail="找不到此機關的日程主題")
+    return topic
+
+
+@router.get("/manage/{agency_id}/calendar-topics", response_model=list[AgencyCalendarTopicOut])
+async def list_calendar_topics(
+    agency_id: uuid.UUID, db: DbDep, user: CurrentUser
+) -> list[AgencyCalendarTopic]:
+    await _managed_agency(db, user, agency_id)
+    return list(
+        (
+            await db.scalars(
+                select(AgencyCalendarTopic)
+                .where(AgencyCalendarTopic.agency_id == agency_id)
+                .order_by(AgencyCalendarTopic.name)
+            )
+        ).all()
+    )
+
+
+@router.post(
+    "/manage/{agency_id}/calendar-topics", response_model=AgencyCalendarTopicOut, status_code=201
+)
+async def create_calendar_topic(
+    agency_id: uuid.UUID, data: AgencyCalendarTopicCreate, db: DbDep, user: CurrentUser
+) -> AgencyCalendarTopic:
+    await _managed_agency(db, user, agency_id)
+    topic = AgencyCalendarTopic(agency_id=agency_id, **data.model_dump())
+    db.add(topic)
+    await db.flush()
+    await audit_svc.record(
+        db,
+        entity_type="agency_calendar_topic",
+        entity_id=str(topic.id),
+        action="agency.calendar_topic.create",
+        actor_id=str(user.id),
+        actor_email=user.email,
+        meta={"agency_id": str(agency_id)},
+        summary=f"建立日程主題「{topic.name}」",
+    )
+    return topic
+
+
+@router.put("/manage/{agency_id}/calendar-topics/{topic_id}", response_model=AgencyCalendarTopicOut)
+async def update_calendar_topic(
+    agency_id: uuid.UUID,
+    topic_id: uuid.UUID,
+    data: AgencyCalendarTopicCreate,
+    db: DbDep,
+    user: CurrentUser,
+) -> AgencyCalendarTopic:
+    await _managed_agency(db, user, agency_id)
+    topic = await _managed_topic(db, agency_id, topic_id)
+    topic.name = data.name
+    topic.links = [link.model_dump() for link in data.links]
+    await db.flush()
+    await audit_svc.record(
+        db,
+        entity_type="agency_calendar_topic",
+        entity_id=str(topic.id),
+        action="agency.calendar_topic.update",
+        actor_id=str(user.id),
+        actor_email=user.email,
+        meta={"agency_id": str(agency_id)},
+        summary=f"更新日程主題「{topic.name}」",
+    )
+    return topic
 
 
 @router.get("/manage", response_model=list[AgencyManageOut], summary="可維護的機關")
@@ -140,6 +369,88 @@ async def admin_update_agency(
     return agency
 
 
+@router.post(
+    "/manage/{agency_id}/entries/{entry_id}/occurrences/{occurrence_date}",
+    response_model=AgencyEntryOut,
+    status_code=201,
+    summary="單獨調整重複日程的一次日期",
+)
+async def update_calendar_occurrence(
+    agency_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    occurrence_date: date,
+    data: AgencyEntryUpdate,
+    db: DbDep,
+    user: CurrentUser,
+) -> AgencyEntry:
+    await _managed_agency(db, user, agency_id)
+    entry = await db.scalar(
+        select(AgencyEntry)
+        .where(AgencyEntry.id == entry_id, AgencyEntry.agency_id == agency_id)
+        .with_for_update()
+    )
+    if entry is None:
+        raise HTTPException(status_code=404, detail="項目不存在")
+    if (
+        not entry.repeat_rule
+        or not entry.occurred_on
+        or occurrence_date.isoformat() in entry.excluded_dates
+    ):
+        raise HTTPException(status_code=409, detail="此日期不是可修改的重複日程")
+    if not monthly_occurrences(
+        entry.occurred_on, occurrence_date, occurrence_date, entry.repeat_rule, entry.repeat_until
+    ):
+        raise HTTPException(status_code=422, detail="此日期不在重複規則中")
+    fields = (
+        "kind",
+        "title",
+        "reference_no",
+        "status",
+        "summary",
+        "body_md",
+        "outcome_md",
+        "occurred_on",
+        "end_on",
+        "starts_at",
+        "ends_at",
+        "location",
+        "link_url",
+        "show_on_calendar",
+        "is_published",
+        "sort_order",
+        "topic_id",
+    )
+    values = {field: getattr(entry, field) for field in fields}
+    offset = occurrence_date - entry.occurred_on
+    for field in ("occurred_on", "end_on", "starts_at", "ends_at"):
+        if values[field] is not None:
+            values[field] += offset
+    changes = data.model_dump(exclude_unset=True)
+    if changes.get("repeat_rule") is not None or changes.get("repeat_until") is not None:
+        raise HTTPException(status_code=422, detail="單次調整不能設定重複規則")
+    changes.pop("repeat_rule", None)
+    changes.pop("repeat_until", None)
+    values.update(changes)
+    if values["topic_id"] is not None:
+        await _managed_topic(db, agency_id, values["topic_id"])
+    try:
+        agency_svc.normalize_calendar_range(values)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    child = AgencyEntry(agency_id=agency_id, parent_entry_id=entry.id, **values)
+    entry.excluded_dates = [*entry.excluded_dates, occurrence_date.isoformat()]
+    db.add(child)
+    await db.flush()
+    await _audit(
+        db,
+        user,
+        child,
+        "agency.entry.occurrence_update",
+        {"parent_id": str(entry.id), "original_date": occurrence_date.isoformat()},
+    )
+    return child
+
+
 @router.delete(
     "/manage/{agency_id}", status_code=status.HTTP_204_NO_CONTENT, summary="刪除機關（網站管理員）"
 )
@@ -170,10 +481,14 @@ async def create_entry(
     agency_id: uuid.UUID, data: AgencyEntryCreate, db: DbDep, user: CurrentUser
 ) -> AgencyEntry:
     agency = await _managed_agency(db, user, agency_id)
+    if data.topic_id is not None:
+        await _managed_topic(db, agency_id, data.topic_id)
     try:
         entry = await agency_svc.create_entry(db, agency, data)
     except agency_svc.EntryKindNotAllowed as e:
         raise HTTPException(status_code=422, detail="此機關不提供這種項目類型") from e
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     await _audit(db, user, entry, "agency.entry.create", {"kind": entry.kind})
     return entry
 
@@ -201,7 +516,27 @@ async def update_entry(
     user: CurrentUser,
 ) -> AgencyEntry:
     entry = await _managed_entry(db, user, agency_id, entry_id)
-    payload = apply_updates(entry, data)
+    payload = data.model_dump(exclude_unset=True)
+    if payload.get("topic_id") is not None:
+        await _managed_topic(db, agency_id, payload["topic_id"])
+    calendar_fields = (
+        "occurred_on",
+        "end_on",
+        "starts_at",
+        "ends_at",
+        "repeat_rule",
+        "repeat_until",
+    )
+    if any(field in payload for field in calendar_fields):
+        values = {field: payload.get(field, getattr(entry, field)) for field in calendar_fields}
+        try:
+            agency_svc.normalize_calendar_range(values)
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=str(e)) from e
+        if values["starts_at"] is not None:
+            payload["end_on"] = values["end_on"]
+    for field, value in payload.items():
+        setattr(entry, field, value)
     await db.flush()
     await _audit(db, user, entry, "agency.entry.update", {"fields": sorted(payload)})
     return entry
