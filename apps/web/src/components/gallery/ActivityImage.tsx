@@ -33,7 +33,11 @@ export default function ActivityImage({ photos, sizes, preload = false, fill = f
 
   return <Image key={src + unoptimized} ref={imageRef} src={src} alt={photo.alt || photo.caption}
     {...(fill ? { fill: true } : { width: photo.width, height: photo.height })}
-    sizes={sizes} preload={preload} draggable={false} unoptimized={unoptimized}
+    sizes={sizes}
+    loading={preload ? "eager" : undefined}
+    fetchPriority={preload ? "high" : undefined}
+    draggable={false}
+    unoptimized={unoptimized}
     onLoad={(event) => {
       const { naturalWidth, naturalHeight } = event.currentTarget;
       if (naturalWidth && naturalHeight) onDimensions?.(naturalWidth, naturalHeight);
