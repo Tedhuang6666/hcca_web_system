@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { announcementsApi } from "@/lib/api/announcements";
 import { usePublicWS } from "@/hooks/usePublicWS";
 import type { AnnouncementOut } from "@/lib/types";
+import { isAnnouncementCutOff, isAnnouncementExpired } from "@/lib/announcement-expiration";
 
 const DISMISSAL_TTL_MS = 10 * 60 * 1000;
 const ANNOUNCEMENT_CACHE_KEY = "hcca:important-announcement";
@@ -13,8 +14,20 @@ const ANNOUNCEMENT_CACHE_TTL_MS = 60 * 1000;
 
 export type ImportantAnnouncement = Pick<
   AnnouncementOut,
-  "id" | "updated_at" | "link_url" | "title" | "link_label"
+  | "id"
+  | "updated_at"
+  | "link_url"
+  | "title"
+  | "link_label"
+  | "expires_at"
+  | "is_urgent"
+  | "is_published"
+  | "urgent_until"
 >;
+
+function isPastAnnouncementDeadline(item: ImportantAnnouncement) {
+  return isAnnouncementCutOff(item) || isAnnouncementExpired(item);
+}
 
 function dismissalKey(item: ImportantAnnouncement) {
   return `hcca:public-important-announcement:${item.id}:${item.updated_at}`;
@@ -80,13 +93,31 @@ export default function ImportantAnnouncementBanner({
   );
   const [visible, setVisible] = useState(Boolean(initialAnnouncement));
   const [resolved, setResolved] = useState(initialAnnouncement !== undefined);
+  const [expiryTick, setExpiryTick] = useState(0);
+
+  useEffect(() => {
+    if (!announcement) return;
+    const deadlines = [
+      announcement.expires_at,
+      announcement.is_urgent && announcement.is_published ? announcement.urgent_until : null,
+    ]
+      .map((value) => value ? Date.parse(value) : NaN)
+      .filter((value) => Number.isFinite(value) && value > Date.now());
+    if (!deadlines.length) return;
+    const delay = Math.max(0, Math.min(...deadlines) - Date.now() + 1);
+    const timer = window.setTimeout(
+      () => setExpiryTick((tick) => tick + 1),
+      Math.min(delay, 2_147_000_000),
+    );
+    return () => window.clearTimeout(timer);
+  }, [announcement, expiryTick]);
 
   useEffect(() => {
     let active = true;
 
     if (initialAnnouncement !== undefined) {
       setAnnouncement(initialAnnouncement);
-      setVisible(Boolean(initialAnnouncement && !wasRecentlyDismissed(initialAnnouncement)));
+      setVisible(Boolean(initialAnnouncement && !isPastAnnouncementDeadline(initialAnnouncement) && !wasRecentlyDismissed(initialAnnouncement)));
       setResolved(true);
       return () => {
         active = false;
@@ -96,7 +127,7 @@ export default function ImportantAnnouncementBanner({
     const cached = readAnnouncementCache();
     if (cached !== undefined) {
       setAnnouncement(cached);
-      setVisible(Boolean(cached && !wasRecentlyDismissed(cached)));
+      setVisible(Boolean(cached && !isPastAnnouncementDeadline(cached) && !wasRecentlyDismissed(cached)));
       setResolved(true);
       return () => {
         active = false;
@@ -109,7 +140,7 @@ export default function ImportantAnnouncementBanner({
         if (!active) return;
         writeAnnouncementCache(item);
         setAnnouncement(item);
-        setVisible(Boolean(item && !wasRecentlyDismissed(item)));
+        setVisible(Boolean(item && !isPastAnnouncementDeadline(item) && !wasRecentlyDismissed(item)));
         setResolved(true);
       })
       .catch(() => {
@@ -126,12 +157,12 @@ export default function ImportantAnnouncementBanner({
   usePublicWS("/public/announcements", () => {
     void announcementsApi.refreshActiveUrgent().then((item) => {
       setAnnouncement(item);
-      setVisible(Boolean(item && !wasRecentlyDismissed(item)));
+      setVisible(Boolean(item && !isPastAnnouncementDeadline(item) && !wasRecentlyDismissed(item)));
       setResolved(true);
     }).catch(() => undefined);
   });
 
-  if (!resolved || !announcement || !visible) return null;
+  if (!resolved || !announcement || !visible || isPastAnnouncementDeadline(announcement)) return null;
 
   const target = announcement.link_url?.trim() || `/news/${announcement.id}`;
   const opensExternal = /^https?:\/\//.test(target);

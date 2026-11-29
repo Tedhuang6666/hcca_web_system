@@ -7,6 +7,7 @@ import { announcementsApi } from "@/lib/api";
 import { useLowDataMode } from "@/hooks/useLowDataMode";
 import { usePublicWS } from "@/hooks/usePublicWS";
 import type { AnnouncementOut } from "@/lib/types";
+import { isAnnouncementCutOff, isAnnouncementExpired } from "@/lib/announcement-expiration";
 
 const AnnouncementMarkdown = dynamic(() => import("./AnnouncementMarkdown"), {
   loading: () => <p role="status">正在載入公告內容…</p>,
@@ -71,6 +72,7 @@ export default function UrgentAnnouncementPopup() {
   const [item, setItem] = useState<AnnouncementOut | null>(null);
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [expiryTick, setExpiryTick] = useState(0);
   const lowDataMode = useLowDataMode();
 
   useEffect(() => {
@@ -81,7 +83,12 @@ export default function UrgentAnnouncementPopup() {
     let mounted = true;
     const cached = lowDataMode ? readUrgentCache() : null;
     if (cached) {
-      if (cached.item && !hasDismissedUrgent(cached.item)) {
+      if (
+        cached.item
+        && !isAnnouncementCutOff(cached.item)
+        && !isAnnouncementExpired(cached.item)
+        && !hasDismissedUrgent(cached.item)
+      ) {
         setItem(cached.item);
         setOpen(true);
       }
@@ -91,7 +98,7 @@ export default function UrgentAnnouncementPopup() {
       .then((announcement) => {
         if (!mounted) return;
         writeUrgentCache(announcement);
-        if (!announcement) return;
+        if (!announcement || isAnnouncementCutOff(announcement) || isAnnouncementExpired(announcement)) return;
         if (hasDismissedUrgent(announcement)) return;
         setItem(announcement);
         setOpen(true);
@@ -100,9 +107,28 @@ export default function UrgentAnnouncementPopup() {
     return () => { mounted = false; };
   }, [lowDataMode]);
 
+  useEffect(() => {
+    if (!item) return;
+    const deadlines = [item.expires_at, item.is_urgent && item.is_published ? item.urgent_until : null]
+      .map((value) => value ? Date.parse(value) : NaN)
+      .filter((value) => Number.isFinite(value) && value > Date.now());
+    if (!deadlines.length) return;
+    const delay = Math.max(0, Math.min(...deadlines) - Date.now() + 1);
+    const timer = window.setTimeout(() => {
+      setExpiryTick((tick) => tick + 1);
+      if (Math.min(...deadlines) <= Date.now()) setOpen(false);
+    }, Math.min(delay, 2_147_000_000));
+    return () => window.clearTimeout(timer);
+  }, [expiryTick, item]);
+
   usePublicWS("/public/announcements", () => {
     void announcementsApi.refreshActiveUrgent().then((announcement) => {
-      if (!announcement || hasDismissedUrgent(announcement)) {
+      if (
+        !announcement
+        || isAnnouncementCutOff(announcement)
+        || isAnnouncementExpired(announcement)
+        || hasDismissedUrgent(announcement)
+      ) {
         setItem(null);
         setOpen(false);
         return;

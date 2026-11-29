@@ -4,8 +4,13 @@ import uuid
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from api.models.announcement import Announcement
+from api.models.user import User
 from api.services.document._access import decode_document_cursor, encode_document_cursor
-from api.services.search import _meili_visibility_filter
+from api.services.search import _meili_visibility_filter, _sql_fallback
 
 
 def test_meili_visibility_filter_requires_document_audience_match() -> None:
@@ -43,3 +48,42 @@ def test_document_cursor_rejects_tampering() -> None:
         assert str(exc) == "無效的公文 cursor"
     else:  # pragma: no cover - assertion guard
         raise AssertionError("invalid cursor should fail")
+
+
+@pytest.mark.asyncio
+async def test_sql_fallback_excludes_expired_public_announcements(db_session: AsyncSession) -> None:
+    author = User(
+        email="expired-announcement-search@school.edu",
+        display_name="公告搜尋測試",
+        is_active=True,
+        is_verified=True,
+    )
+    db_session.add(author)
+    await db_session.flush()
+    db_session.add_all(
+        [
+            Announcement(
+                title="搜尋截止公告",
+                content={},
+                author_id=author.id,
+                is_published=True,
+                audience_type="all",
+                published_at=datetime(2025, 1, 1, tzinfo=UTC),
+                expires_at=datetime(2025, 1, 2, tzinfo=UTC),
+            ),
+            Announcement(
+                title="搜尋有效公告",
+                content={},
+                author_id=author.id,
+                is_published=True,
+                audience_type="all",
+            ),
+        ]
+    )
+    await db_session.flush()
+
+    results = await _sql_fallback(db_session, "搜尋", limit=10)
+
+    assert [item["title"] for item in results if item["kind"] == "announcement"] == [
+        "搜尋有效公告"
+    ]

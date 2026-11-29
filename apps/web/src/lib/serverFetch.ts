@@ -15,6 +15,7 @@ import type { PartnerBusinessDirectoryItem } from "./api/partner-map";
 import type { UnifiedMapItem } from "./partner-map-types";
 import type { ModuleStatusPublic } from "./api/system";
 import { serverApiUrl } from "./config";
+import { isAnnouncementCutOff, isAnnouncementExpired } from "./announcement-expiration";
 
 export const PUBLIC_REVALIDATE_SECONDS = 300;
 const PUBLIC_FETCH_TIMEOUT_MS = 5_000;
@@ -168,7 +169,8 @@ export async function fetchPublicPartnerMapData(): Promise<{
 }
 
 export async function fetchActiveUrgentAnnouncement(): Promise<AnnouncementOut | null> {
-  return getCachedPublicJson<AnnouncementOut | null>("/announcements/active-urgent");
+  const item = await getCachedPublicJson<AnnouncementOut | null>("/announcements/active-urgent");
+  return item && (isAnnouncementCutOff(item) || isAnnouncementExpired(item)) ? null : item;
 }
 
 export async function fetchPublicShellData(): Promise<{
@@ -208,7 +210,8 @@ export async function fetchPublicPage(slug: string): Promise<PublicSitePageOut |
 }
 
 export async function fetchAnnouncement(id: string): Promise<import("./types").AnnouncementOut | null> {
-  return getCachedPublicJson<import("./types").AnnouncementOut>(
+  const item = await getCachedPublicJson<import("./types").AnnouncementOut>(
     `/announcements/${encodeURIComponent(id)}`,
   );
+  return item && isAnnouncementCutOff(item) ? null : item;
 }

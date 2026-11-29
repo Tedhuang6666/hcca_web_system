@@ -15,18 +15,20 @@ scope 規範：
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import desc, select
+from sqlalchemy import desc, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.core.database import get_db
 from api.dependencies.api_key_auth import require_api_scope
 from api.models.announcement import Announcement
+from api.models.org import Org
 from api.models.regulation import Regulation
+from api.services.announcement import deadline_passed
 
 router = APIRouter(prefix="/public/v1", tags=["Public API"])
 
@@ -41,6 +43,8 @@ class PublicAnnouncementItem(BaseModel):
     org_id: uuid.UUID | None
     is_urgent: bool
     published_at: datetime | None
+    expires_at: datetime | None
+    org_name: str | None
     created_at: datetime
 
 
@@ -68,12 +72,16 @@ async def list_public_announcements(
             Announcement.id,
             Announcement.title,
             Announcement.org_id,
+            Org.name.label("org_name"),
             Announcement.is_urgent,
             Announcement.published_at,
+            Announcement.expires_at,
             Announcement.created_at,
         )
+        .outerjoin(Org, Org.id == Announcement.org_id)
         .where(Announcement.is_published.is_(True))
         .where(Announcement.audience_type == "all")
+        .where(or_(Announcement.expires_at.is_(None), Announcement.expires_at > datetime.now(UTC)))
         .order_by(desc(Announcement.published_at), desc(Announcement.created_at))
         .offset(offset)
         .limit(limit)
@@ -84,8 +92,10 @@ async def list_public_announcements(
             id=row.id,
             title=row.title,
             org_id=row.org_id,
+            org_name=row.org_name,
             is_urgent=row.is_urgent,
             published_at=row.published_at,
+            expires_at=row.expires_at,
             created_at=row.created_at,
         )
         for row in rows
@@ -102,17 +112,25 @@ async def get_public_announcement_content(
 ) -> dict:
     """取單筆已發布公告完整內容（Tiptap JSON）。"""
     row = await db.get(Announcement, announcement_id)
-    if row is None or not row.is_published or row.audience_type != "all":
+    if (
+        row is None
+        or not row.is_published
+        or row.audience_type != "all"
+        or deadline_passed(row.expires_at)
+    ):
         from fastapi import HTTPException
 
         raise HTTPException(404, "Not found or not public")
+    org_name = await db.scalar(select(Org.name).where(Org.id == row.org_id)) if row.org_id else None
     return {
         "id": str(row.id),
         "title": row.title,
         "content": row.content,
         "is_urgent": row.is_urgent,
         "published_at": row.published_at.isoformat() if row.published_at else None,
+        "expires_at": row.expires_at.isoformat() if row.expires_at else None,
         "org_id": str(row.org_id) if row.org_id else None,
+        "org_name": org_name,
     }
 
 

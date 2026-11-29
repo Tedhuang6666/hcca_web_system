@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import AsyncIterator, Callable
+from datetime import UTC, datetime
 from typing import Any, Literal
 
 import httpx
@@ -208,9 +209,41 @@ async def search(
                 f"/indexes/{_index_name()}/search",
                 body,
             )
+            active_announcement_ids: set[str] | None = None
+            if not is_superuser:
+                announcement_ids = []
+                for hit in payload.get("hits", []):
+                    if hit.get("kind") != "announcement":
+                        continue
+                    try:
+                        announcement_ids.append(
+                            uuid.UUID(str(hit.get("id", "")).removeprefix("announcement-"))
+                        )
+                    except ValueError:
+                        continue
+                active_announcement_ids = set()
+                if announcement_ids:
+                    active_result = await db.execute(
+                        select(Announcement.id).where(
+                            Announcement.id.in_(announcement_ids),
+                            Announcement.is_published.is_(True),
+                            Announcement.audience_type == "all",
+                            or_(
+                                Announcement.expires_at.is_(None),
+                                Announcement.expires_at > datetime.now(UTC),
+                            ),
+                        )
+                    )
+                    active_announcement_ids = {
+                        str(announcement_id) for announcement_id in active_result.scalars().all()
+                    }
             results: list[dict[str, str]] = []
             for hit in payload.get("hits", []):
                 if hit.get("kind") != "document":
+                    if hit.get("kind") == "announcement" and not is_superuser:
+                        announcement_id = str(hit.get("id", "")).removeprefix("announcement-")
+                        if announcement_id not in (active_announcement_ids or set()):
+                            continue
                     results.append(
                         {
                             key: hit[key]
@@ -314,6 +347,7 @@ async def _sql_fallback(
         ann_q = ann_q.where(
             Announcement.is_published == True,  # noqa: E712
             Announcement.audience_type == "all",
+            or_(Announcement.expires_at.is_(None), Announcement.expires_at > datetime.now(UTC)),
         )
     anns = (await db.execute(ann_q.limit(limit))).scalars()
     results.extend(

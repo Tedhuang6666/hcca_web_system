@@ -18,7 +18,15 @@ export type ServerSessionUser = {
 
 export type ServerImportantAnnouncement = Pick<
   AnnouncementOut,
-  "id" | "updated_at" | "link_url" | "title" | "link_label"
+  | "id"
+  | "updated_at"
+  | "link_url"
+  | "title"
+  | "link_label"
+  | "expires_at"
+  | "is_urgent"
+  | "is_published"
+  | "urgent_until"
 >;
 
 /**
@@ -74,6 +82,10 @@ export const getServerImportantAnnouncement = cache(
         link_url: item.link_url,
         title: item.title,
         link_label: item.link_label,
+        expires_at: item.expires_at,
+        is_urgent: item.is_urgent,
+        is_published: item.is_published,
+        urgent_until: item.urgent_until,
       };
     } catch {
       return undefined;

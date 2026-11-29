@@ -7,7 +7,7 @@ import type { AnnouncementListItem } from "@/lib/types";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useFetch } from "@/hooks/useFetch";
 import { ListPageSkeleton } from "@/components/ui/Skeleton";
-import { isAnnouncementExpired } from "@/lib/announcement-expiration";
+import { isAnnouncementCutOff, isAnnouncementExpired } from "@/lib/announcement-expiration";
 
 const AUDIENCE_LABEL: Record<string, string> = {
   all: "全體",
@@ -17,7 +17,7 @@ const AUDIENCE_LABEL: Record<string, string> = {
 };
 
 function StatusBadge({ item }: { item: AnnouncementListItem }) {
-  if (isAnnouncementExpired(item)) {
+  if (isAnnouncementExpired(item) || isAnnouncementCutOff(item)) {
     return (
       <span className="badge" style={{ color: "var(--text-muted)", background: "var(--bg-elevated)", borderColor: "var(--border)" }}>
         已過期
@@ -66,10 +66,12 @@ export default function AnnouncementsClient({
   );
 
   const sorted = useMemo(
-    () => [...items].sort((a, b) => (
+    () => [...items]
+      .filter((item) => (showDrafts && canListDrafts) || !isAnnouncementCutOff(item))
+      .sort((a, b) => (
       (b.published_at ?? b.created_at).localeCompare(a.published_at ?? a.created_at)
     )),
-    [items],
+    [canListDrafts, items, showDrafts],
   );
 
   return (
@@ -104,7 +106,7 @@ export default function AnnouncementsClient({
       ) : (
         <div className="space-y-3">
           {sorted.map((item) => {
-            const expired = isAnnouncementExpired(item);
+            const expired = isAnnouncementExpired(item) || isAnnouncementCutOff(item);
             return (
               <Link
                 key={item.id}
@@ -125,6 +127,9 @@ export default function AnnouncementsClient({
                           ? new Date(item.published_at).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }).replace(/\s+/gu, " ")
                           : new Date(item.created_at).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }).replace(/\s+/gu, " ")}
                       </span>
+                      <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+                        {item.org_name || "全站公告"}
+                      </span>
                     </div>
                     <h2 className={`text-base font-semibold leading-snug${expired ? " text-[var(--text-muted)]" : ""}`}>
                       {item.title}
@@ -132,6 +137,11 @@ export default function AnnouncementsClient({
                     {item.author_name && (
                       <p className="mt-2 text-xs" style={{ color: "var(--text-muted)" }}>
                         公告人：{item.author_name}
+                      </p>
+                    )}
+                    {item.expires_at && (
+                      <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+                        公告截止：{new Date(item.expires_at).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }).replace(/\s+/gu, " ")}
                       </p>
                     )}
                   </div>

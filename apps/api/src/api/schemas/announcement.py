@@ -55,6 +55,8 @@ class AnnouncementAudienceRef(BaseModel):
 class AnnouncementCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
     content: dict = Field(default_factory=dict, description="Tiptap JSON 內容")
+    published_at: datetime | None = Field(None, description="公告時間（可回填歷史時間）")
+    expires_at: datetime | None = Field(None, description="公告截止時間")
     is_urgent: bool = Field(False, description="是否為重要公告（觸發首頁 Popup）")
     urgent_until: datetime | None = Field(None, description="重要公告截止時間（None=永久）")
     link_url: str | None = Field(None, max_length=500, description="公告的主要導向")
@@ -78,6 +80,9 @@ class AnnouncementCreate(BaseModel):
 class AnnouncementUpdate(BaseModel):
     title: str | None = Field(None, min_length=1, max_length=200)
     content: dict | None = None
+    published_at: datetime | None = None
+    expires_at: datetime | None = None
+    org_id: uuid.UUID | None = None
     is_urgent: bool | None = None
     urgent_until: datetime | None = None
     link_url: str | None = Field(None, max_length=500)
@@ -105,7 +110,9 @@ class AnnouncementOut(BaseModel):
     show_on_every_visit: bool
     is_published: bool
     published_at: datetime | None
+    expires_at: datetime | None = None
     org_id: uuid.UUID | None
+    org_name: str | None = None
     author_id: uuid.UUID
     author_name: str = ""
     created_at: datetime
@@ -125,7 +132,9 @@ class AnnouncementListItem(BaseModel):
     urgent_until: datetime | None
     is_published: bool
     published_at: datetime | None
+    expires_at: datetime | None = None
     org_id: uuid.UUID | None
+    org_name: str | None = None
     author_id: uuid.UUID
     author_name: str = ""
     created_at: datetime

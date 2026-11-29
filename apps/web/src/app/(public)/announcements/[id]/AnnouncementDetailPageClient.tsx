@@ -91,11 +91,15 @@ export default function AnnouncementDetailPageClient({
             </span>
           )}
           <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-            {item.published_at
+            公告時間：{item.published_at
               ? new Date(item.published_at).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }).replace(/\s+/gu, " ")
               : new Date(item.created_at).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }).replace(/\s+/gu, " ")}
           </span>
         </div>
+        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+          公告機關：{item.org_name || "全站公告"}
+          {item.expires_at && <> · 公告截止：{new Date(item.expires_at).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }).replace(/\s+/gu, " ")}</>}
+        </p>
         {item.audience_type === "orgs" && item.audience_orgs.length > 0 && (
           <p className="text-xs" style={{ color: "var(--text-muted)" }}>
             對象組織：{item.audience_orgs.map((o) => o.name).join("、")}

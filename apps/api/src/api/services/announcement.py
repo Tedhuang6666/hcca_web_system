@@ -33,6 +33,28 @@ _MEDIA_ALLOWED_TYPES = frozenset({"image/jpeg", "image/png", "image/gif", "image
 _MEDIA_MAX_SIZE = 10 * 1024 * 1024  # 10 MB
 
 
+def _as_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=UTC) if value.utcoffset() is None else value.astimezone(UTC)
+
+
+def deadline_passed(deadline: datetime | None, *, now: datetime | None = None) -> bool:
+    if deadline is None:
+        return False
+    return _as_utc(deadline) <= _as_utc(now or datetime.now(UTC))
+
+
+def _validate_announcement_dates(
+    published_at: datetime | None,
+    expires_at: datetime | None,
+) -> None:
+    if (
+        published_at is not None
+        and expires_at is not None
+        and _as_utc(expires_at) <= _as_utc(published_at)
+    ):
+        raise ValueError("公告截止時間須晚於公告時間")
+
+
 @dataclass(frozen=True)
 class ViewerScope:
     """檢視者的可見範圍判定依據。"""
@@ -142,6 +164,7 @@ async def _get_or_404(ann_id: uuid.UUID, db: AsyncSession) -> Announcement:
         .options(
             selectinload(Announcement.media),
             selectinload(Announcement.author),
+            selectinload(Announcement.org),
             # The popup response does not expose audience details. Avoid the
             # default select-in queries for every org/member audience row.
             noload(Announcement.audience_orgs),
@@ -162,9 +185,12 @@ async def create(
     orgs, users = await _resolve_audience(
         db, body.audience_type, body.audience_org_ids, body.audience_user_ids
     )
+    _validate_announcement_dates(body.published_at, body.expires_at)
     ann = Announcement(
         title=body.title,
         content=body.content,
+        published_at=body.published_at,
+        expires_at=body.expires_at,
         is_urgent=body.is_urgent,
         urgent_until=body.urgent_until,
         link_url=body.link_url,
@@ -178,7 +204,7 @@ async def create(
     ann.audience_users = users
     db.add(ann)
     await db.flush()
-    await db.refresh(ann, ["media", "author", "audience_orgs", "audience_users"])
+    await db.refresh(ann, ["media", "author", "org", "audience_orgs", "audience_users"])
     return ann
 
 
@@ -209,6 +235,7 @@ async def list_announcements(
             Announcement.urgent_until,
             Announcement.is_published,
             Announcement.published_at,
+            Announcement.expires_at,
             Announcement.org_id,
             Announcement.author_id,
             Announcement.created_at,
@@ -216,18 +243,24 @@ async def list_announcements(
             Announcement.audience_type,
         ),
         selectinload(Announcement.author).load_only(User.id, User.display_name),
+        selectinload(Announcement.org).load_only(Org.id, Org.name),
         noload(Announcement.media),
         noload(Announcement.audience_orgs),
         noload(Announcement.audience_users),
     )
     if published_only:
-        q = q.where(Announcement.is_published == True)  # noqa: E712
+        now = datetime.now(UTC)
+        q = q.where(
+            Announcement.is_published == True,  # noqa: E712
+            or_(Announcement.expires_at.is_(None), Announcement.expires_at > now),
+        )
     if urgent_only:
         now = datetime.now(UTC)
         q = q.where(
             Announcement.is_urgent == True,  # noqa: E712
             Announcement.is_published == True,  # noqa: E712
             (Announcement.urgent_until == None) | (Announcement.urgent_until >= now),  # noqa: E711
+            or_(Announcement.expires_at.is_(None), Announcement.expires_at > now),
         )
     if scope is not None:
         q = q.where(_audience_clause(scope))
@@ -252,10 +285,23 @@ async def update(
 ) -> Announcement:
     ann = await _get_or_404(ann_id, db)
     fields = body.model_fields_set
+    next_published_at = body.published_at if "published_at" in fields else ann.published_at
+    next_expires_at = body.expires_at if "expires_at" in fields else ann.expires_at
+    _validate_announcement_dates(next_published_at, next_expires_at)
     if body.title is not None:
         ann.title = body.title
     if body.content is not None:
         ann.content = body.content
+    if "published_at" in fields:
+        ann.published_at = body.published_at
+    if "expires_at" in fields:
+        ann.expires_at = body.expires_at
+    if "org_id" in fields:
+        org = await db.get(Org, body.org_id) if body.org_id is not None else None
+        if body.org_id is not None and org is None:
+            raise ValueError("公告機關不存在")
+        ann.org_id = body.org_id
+        ann.org = org
     if body.is_urgent is not None:
         ann.is_urgent = body.is_urgent
     if "urgent_until" in fields:
@@ -399,8 +445,13 @@ async def get_active_urgent(
             Announcement.is_urgent == True,  # noqa: E712
             Announcement.is_published == True,  # noqa: E712
             (Announcement.urgent_until == None) | (Announcement.urgent_until >= now),  # noqa: E711
+            or_(Announcement.expires_at.is_(None), Announcement.expires_at > now),
         )
-        .options(selectinload(Announcement.media), selectinload(Announcement.author))
+        .options(
+            selectinload(Announcement.media),
+            selectinload(Announcement.author),
+            selectinload(Announcement.org),
+        )
         .order_by(Announcement.published_at.desc().nullslast())
         .limit(1)
     )

@@ -147,6 +147,42 @@ async def test_list_announcements_only_returns_published(
 
 
 @pytest.mark.asyncio
+async def test_expired_announcement_is_hidden_publicly_but_remains_in_admin_list(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("api.routers.announcements.cache_get", AsyncMock(return_value=None))
+    monkeypatch.setattr("api.routers.announcements.cache_set", AsyncMock())
+    author = await _seed_user_with_codes(
+        db_session, "ann-expired-author@school.edu", ["announcement:create"]
+    )
+    ann = Announcement(
+        title="已截止公告",
+        content={},
+        author_id=author.id,
+        is_published=True,
+        published_at=datetime(2025, 1, 1, tzinfo=UTC),
+        expires_at=datetime(2025, 1, 2, tzinfo=UTC),
+        audience_type="all",
+    )
+    db_session.add(ann)
+    await db_session.flush()
+
+    public_list = await client.get("/announcements")
+    public_detail = await client.get(f"/announcements/{ann.id}")
+
+    assert public_list.status_code == 200
+    assert public_list.json() == []
+    assert public_detail.status_code == 404
+
+    _override_user(author)
+    admin_list = await client.get("/announcements/admin/all")
+    assert admin_list.status_code == 200
+    assert [item["title"] for item in admin_list.json()] == ["已截止公告"]
+
+
+@pytest.mark.asyncio
 async def test_list_public_announcement_includes_urgent_deadline(
     client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -338,6 +374,81 @@ async def test_create_announcement_succeeds(client: AsyncClient, db_session: Asy
     assert resp.status_code == 201
     assert resp.json()["title"] == "新公告"
     assert resp.json()["is_published"] is False
+
+
+@pytest.mark.asyncio
+async def test_create_and_update_announcement_issuer_and_dates(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    user = await _seed_user_with_codes(
+        db_session,
+        "ann-issuer-date@school.edu",
+        ["announcement:create", "announcement:edit"],
+    )
+    first_org = Org(name="第一公告機關")
+    second_org = Org(name="第二公告機關")
+    db_session.add_all([first_org, second_org])
+    await db_session.flush()
+    _override_user(user)
+    published_at = datetime(2024, 5, 1, 9, 30, tzinfo=UTC)
+    expires_at = datetime(2024, 5, 15, 18, 0, tzinfo=UTC)
+
+    created = await client.post(
+        "/announcements",
+        json={
+            "title": "歷史公告",
+            "content": {},
+            "org_id": str(first_org.id),
+            "published_at": published_at.isoformat(),
+            "expires_at": expires_at.isoformat(),
+        },
+    )
+
+    assert created.status_code == 201
+    assert created.json()["org_id"] == str(first_org.id)
+    assert created.json()["org_name"] == "第一公告機關"
+    assert datetime.fromisoformat(created.json()["published_at"]) == published_at
+    assert datetime.fromisoformat(created.json()["expires_at"]) == expires_at
+
+    next_published_at = datetime(2024, 4, 30, 9, 30, tzinfo=UTC)
+    next_expires_at = datetime(2024, 5, 10, 18, 0, tzinfo=UTC)
+    updated = await client.patch(
+        f"/announcements/{created.json()['id']}",
+        json={
+            "org_id": str(second_org.id),
+            "published_at": next_published_at.isoformat(),
+            "expires_at": next_expires_at.isoformat(),
+        },
+    )
+
+    assert updated.status_code == 200
+    assert updated.json()["org_id"] == str(second_org.id)
+    assert updated.json()["org_name"] == "第二公告機關"
+    assert datetime.fromisoformat(updated.json()["published_at"]) == next_published_at
+    assert datetime.fromisoformat(updated.json()["expires_at"]) == next_expires_at
+
+
+@pytest.mark.asyncio
+async def test_create_announcement_rejects_cutoff_before_announcement_time(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    user = await _seed_user_with_codes(
+        db_session, "ann-invalid-dates@school.edu", ["announcement:create"]
+    )
+    _override_user(user)
+
+    resp = await client.post(
+        "/announcements",
+        json={
+            "title": "日期不正確",
+            "content": {},
+            "published_at": "2025-01-02T00:00:00+00:00",
+            "expires_at": "2025-01-01T00:00:00+00:00",
+        },
+    )
+
+    assert resp.status_code == 422
+    assert resp.json()["detail"] == "公告截止時間須晚於公告時間"
 
 
 @pytest.mark.asyncio

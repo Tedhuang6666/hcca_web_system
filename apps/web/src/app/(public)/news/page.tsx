@@ -9,7 +9,7 @@ import {
   fetchPublicBundle,
 } from "@/lib/serverFetch";
 import { pageMetadata } from "@/lib/seo";
-import { isAnnouncementExpired } from "@/lib/announcement-expiration";
+import { isAnnouncementCutOff, isAnnouncementExpired } from "@/lib/announcement-expiration";
 import type { AnnouncementListItem } from "@/lib/types";
 
 export const metadata = pageMetadata({
@@ -19,7 +19,14 @@ export const metadata = pageMetadata({
   type: "website",
 });
 
-const dateFormatter = new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei" });
+const dateFormatter = new Intl.DateTimeFormat("zh-TW", {
+  timeZone: "Asia/Taipei",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 export default async function NewsPage() {
   const [bundle, items, urgentAnnouncement] = await Promise.all([
@@ -27,10 +34,10 @@ export default async function NewsPage() {
     fetchPublicJson<AnnouncementListItem[]>("/announcements?limit=100"),
     fetchActiveUrgentAnnouncement(),
   ]);
-  const sorted = [...(items ?? [])].sort((a, b) =>
+  const sorted = [...(items ?? [])].filter((item) => !isAnnouncementCutOff(item)).sort((a, b) =>
     (b.published_at ?? b.created_at).localeCompare(a.published_at ?? a.created_at),
   );
-  const featured = urgentAnnouncement && !isAnnouncementExpired(urgentAnnouncement)
+  const featured = urgentAnnouncement && !isAnnouncementCutOff(urgentAnnouncement) && !isAnnouncementExpired(urgentAnnouncement)
     ? urgentAnnouncement
     : sorted.find((item) => item.is_urgent && !isAnnouncementExpired(item));
   const remaining = sorted.filter((item) => item.id !== featured?.id);
@@ -46,9 +53,13 @@ export default async function NewsPage() {
               <time dateTime={featured.published_at ?? featured.created_at}>
                 {dateFormatter.format(new Date(featured.published_at ?? featured.created_at))}
               </time>
+              <span>{featured.org_name || "全站公告"}</span>
             </div>
             <h2><Link href={`/news/${featured.id}`}>{featured.title}<ArrowRight size={24} aria-hidden /></Link></h2>
             {featured.author_name && <p className="public-news-author">{featured.author_name}</p>}
+            {featured.expires_at && (
+              <p className="public-news-meta">公告截止：{dateFormatter.format(new Date(featured.expires_at))}</p>
+            )}
           </article>
         )}
         <ul className="public-news-list">
@@ -58,6 +69,7 @@ export default async function NewsPage() {
                 <time dateTime={item.published_at ?? item.created_at}>
                   {dateFormatter.format(new Date(item.published_at ?? item.created_at))}
                 </time>
+                <span>{item.org_name || "全站公告"}</span>
                 <span className="public-news-row-copy">
                   <span className="public-news-row-heading">
                     <h2>{item.title}</h2>
@@ -65,6 +77,11 @@ export default async function NewsPage() {
                       : item.is_urgent && <span className="public-news-status">重要</span>}
                   </span>
                   {item.author_name && <span className="public-news-author">{item.author_name}</span>}
+                  {item.expires_at && (
+                    <span className="public-news-meta">
+                      公告截止：{dateFormatter.format(new Date(item.expires_at))}
+                    </span>
+                  )}
                 </span>
                 <ArrowRight size={18} aria-hidden />
               </Link>

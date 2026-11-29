@@ -5,14 +5,8 @@ import { contentOgImagePath } from "@/lib/social-metadata";
 import { breadcrumbJsonLd, organizationJsonLd } from "@/lib/structured-data";
 import { absoluteUrl, excerpt, pageMetadata } from "@/lib/seo";
 import { JsonLd } from "@/lib/seo-jsonld";
-import { fetchPublicJson } from "@/lib/serverFetch";
-import type { AnnouncementOut } from "@/lib/types";
-
+import { fetchAnnouncement } from "@/lib/serverFetch";
 import AnnouncementDetailPageClient from "./AnnouncementDetailPageClient";
-
-async function fetchAnnouncement(id: string): Promise<AnnouncementOut | null> {
-  return fetchPublicJson<AnnouncementOut>(`/announcements/${encodeURIComponent(id)}`);
-}
 
 function markdownFromContent(content: Record<string, unknown> | null | undefined) {
   if (!content) return "";

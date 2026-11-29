@@ -122,6 +122,10 @@ class Announcement(Base, TimestampMixin):
     published_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, index=True
     )
+    # 公告公開截止時間；到期後不再出現在公開列表、搜尋與詳情。
+    expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
 
     # 所屬組織（None = 全站公告）
     org_id: Mapped[uuid.UUID | None] = mapped_column(

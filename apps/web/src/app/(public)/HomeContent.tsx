@@ -7,7 +7,7 @@ import HomeTicker, { type HomeTickerItem } from "./HomeTicker";
 import { taipeiDate } from "@/lib/calendar";
 import ShopImage from "@/components/shop/ShopImage";
 import { uploadUrl } from "@/lib/config";
-import { isAnnouncementExpired } from "@/lib/announcement-expiration";
+import { isAnnouncementCutOff, isAnnouncementExpired } from "@/lib/announcement-expiration";
 import { publicPageHref, resolvePublicNav } from "@/lib/publicNav";
 import type {
   AnnouncementListItem,
@@ -78,11 +78,11 @@ export default function HomeContent({
   calendarEvents?: CalendarEventOut[] | null;
   calendarMonth?: string;
 }) {
-  const urgent = urgentAnnouncement && !isAnnouncementExpired(urgentAnnouncement)
+  const urgent = urgentAnnouncement && !isAnnouncementCutOff(urgentAnnouncement) && !isAnnouncementExpired(urgentAnnouncement)
     ? urgentAnnouncement
     : null;
   const activeAnnouncements = announcements
-    .filter((item) => item.id !== urgent?.id && !isAnnouncementExpired(item))
+    .filter((item) => item.id !== urgent?.id && !isAnnouncementCutOff(item) && !isAnnouncementExpired(item))
     .sort((a, b) => (b.published_at ?? b.created_at).localeCompare(a.published_at ?? a.created_at));
   const featuredAnnouncement = urgent ?? activeAnnouncements[0] ?? null;
   const latestAnnouncements = activeAnnouncements
@@ -132,6 +132,7 @@ export default function HomeContent({
                 <time dateTime={featuredAnnouncement.published_at ?? featuredAnnouncement.created_at}>
                   {formatDate(featuredAnnouncement.published_at ?? featuredAnnouncement.created_at)}
                 </time>
+                <span>{featuredAnnouncement.org_name || "全站公告"}</span>
               </div>
               <h3><Link href={urgent?.link_url?.trim() || `/news/${featuredAnnouncement.id}`}>
                 {featuredAnnouncement.title}
@@ -147,6 +148,7 @@ export default function HomeContent({
                       <time dateTime={item.published_at ?? item.created_at}>
                         {formatDate(item.published_at ?? item.created_at)}
                       </time>
+                      <span>{item.org_name || "全站公告"}</span>
                       <span>{item.title}</span>
                     </Link>
                   </li>

@@ -14,6 +14,9 @@ import { contentFromMarkdown, markdownFromContent } from "@/components/announcem
 import { usePermissions } from "@/hooks/usePermissions";
 import { useDraftAutosave } from "@/hooks/useDraftAutosave";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
+import { orgsApi } from "@/lib/api/orgs";
+import type { OrgRead } from "@/lib/types";
+import { fromDateTimeLocalValue, toDateTimeLocalValue } from "@/lib/datetime-local";
 
 const DEFAULT_AUDIENCE: AudienceValue = {
   audience_type: "all",
@@ -24,6 +27,9 @@ const DEFAULT_AUDIENCE: AudienceValue = {
 type AnnouncementEditDraft = {
   title: string;
   markdown: string;
+  orgId: string;
+  publishedAt: string;
+  expiresAt: string;
   linkUrl: string;
   linkLabel: string;
 };
@@ -35,6 +41,10 @@ export default function EditAnnouncementPage() {
   const [item, setItem] = useState<AnnouncementOut | null>(null);
   const [title, setTitle] = useState("");
   const [markdown, setMarkdown] = useState("");
+  const [orgs, setOrgs] = useState<OrgRead[]>([]);
+  const [orgId, setOrgId] = useState("");
+  const [publishedAt, setPublishedAt] = useState("");
+  const [expiresAt, setExpiresAt] = useState("");
   const [isUrgent, setIsUrgent] = useState(false);
   const [urgentUntil, setUrgentUntil] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
@@ -49,18 +59,24 @@ export default function EditAnnouncementPage() {
   const canUrgent = can("announcement:set_urgent");
   const canMedia = can("announcement:media_manage");
   const draftValue = useMemo<AnnouncementEditDraft>(
-    () => ({ title, markdown, linkUrl, linkLabel }),
-    [linkLabel, linkUrl, markdown, title],
+    () => ({ title, markdown, orgId, publishedAt, expiresAt, linkUrl, linkLabel }),
+    [expiresAt, linkLabel, linkUrl, markdown, orgId, publishedAt, title],
   );
   const originalDraft = useMemo<AnnouncementEditDraft | null>(() => item ? ({
     title: item.title,
     markdown: markdownFromContent(item.content),
+    orgId: item.org_id ?? "",
+    publishedAt: toDateTimeLocalValue(item.published_at ?? item.created_at),
+    expiresAt: toDateTimeLocalValue(item.expires_at),
     linkUrl: item.link_url ?? "",
     linkLabel: item.link_label ?? "",
   }) : null, [item]);
   const restoreDraft = useCallback((draft: AnnouncementEditDraft) => {
     setTitle(draft.title ?? "");
     setMarkdown(draft.markdown ?? "");
+    setOrgId(draft.orgId ?? "");
+    setPublishedAt(draft.publishedAt ?? "");
+    setExpiresAt(draft.expiresAt ?? "");
     setLinkUrl(draft.linkUrl ?? "");
     setLinkLabel(draft.linkLabel ?? "");
     toast.info("已復原未儲存的公告編輯草稿");
@@ -82,8 +98,11 @@ export default function EditAnnouncementPage() {
         setItem(data);
         setTitle(data.title);
         setMarkdown(markdownFromContent(data.content));
+        setOrgId(data.org_id ?? "");
+        setPublishedAt(toDateTimeLocalValue(data.published_at ?? data.created_at));
+        setExpiresAt(toDateTimeLocalValue(data.expires_at));
         setIsUrgent(data.is_urgent);
-        setUrgentUntil(data.urgent_until ? data.urgent_until.slice(0, 16) : "");
+        setUrgentUntil(toDateTimeLocalValue(data.urgent_until));
         setLinkUrl(data.link_url ?? "");
         setLinkLabel(data.link_label ?? "");
         setShowOnEveryVisit(data.show_on_every_visit);
@@ -92,10 +111,30 @@ export default function EditAnnouncementPage() {
       .catch((e) => toast.error(apiErrorMessage(e, "載入公告失敗")));
   }, [id]);
 
+  useEffect(() => {
+    orgsApi.list({ active_only: true })
+      .then(setOrgs)
+      .catch((error) => toast.error(apiErrorMessage(error, "載入公告機關失敗")));
+  }, []);
+
   const saveContent = async () => {
     if (!canEdit || !item) return;
     if (!title.trim()) {
       toast.error("請輸入公告標題");
+      return;
+    }
+    const publishedAtIso = fromDateTimeLocalValue(publishedAt);
+    const expiresAtIso = expiresAt ? fromDateTimeLocalValue(expiresAt) : null;
+    if (!publishedAtIso) {
+      toast.error("請設定公告時間");
+      return;
+    }
+    if (expiresAt && !expiresAtIso) {
+      toast.error("公告截止時間格式無效");
+      return;
+    }
+    if (expiresAtIso && Date.parse(expiresAtIso) <= Date.parse(publishedAtIso)) {
+      toast.error("公告截止時間須晚於公告時間");
       return;
     }
     if (audience.audience_type === "orgs" && audience.audience_org_ids.length === 0) {
@@ -111,6 +150,9 @@ export default function EditAnnouncementPage() {
       const updated = await announcementsApi.update(item.id, {
         title: title.trim(),
         content: contentFromMarkdown(markdown),
+        org_id: orgId || null,
+        published_at: publishedAtIso,
+        expires_at: expiresAtIso,
         link_url: linkUrl.trim() || null,
         link_label: linkUrl.trim() ? linkLabel.trim() || null : null,
         audience_type: audience.audience_type,
@@ -134,7 +176,7 @@ export default function EditAnnouncementPage() {
     try {
       const updated = await announcementsApi.setUrgent(item.id, {
         is_urgent: isUrgent,
-        urgent_until: urgentUntil ? new Date(urgentUntil).toISOString() : null,
+        urgent_until: fromDateTimeLocalValue(urgentUntil),
         show_on_every_visit: isUrgent && showOnEveryVisit,
       });
       setItem(updated);
@@ -212,6 +254,48 @@ export default function EditAnnouncementPage() {
         disabled={!canEdit}
       />
 
+      {canEdit && (
+        <section className="card space-y-3 p-4">
+          <h2 className="text-sm font-semibold">公告資訊</h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="space-y-1 text-sm">
+              <span>公告機關</span>
+              <select value={orgId} onChange={(event) => setOrgId(event.target.value)} className="input w-full">
+                <option value="">全站公告</option>
+                {item.org_id && !orgs.some((org) => org.id === item.org_id) && (
+                  <option value={item.org_id}>{item.org_name || "已停用機關"}</option>
+                )}
+                {orgs.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}
+              </select>
+            </label>
+            <label className="space-y-1 text-sm">
+              <span>公告時間</span>
+              <input
+                type="datetime-local"
+                value={publishedAt}
+                onChange={(event) => setPublishedAt(event.target.value)}
+                className="input w-full"
+                required
+                step={60}
+                disabled={!canEdit}
+              />
+              <span className="block text-xs" style={{ color: "var(--text-muted)" }}>可回填之前公告的原始時間。</span>
+            </label>
+            <label className="space-y-1 text-sm">
+              <span>公告截止時間（選填）</span>
+              <input
+                type="datetime-local"
+                value={expiresAt}
+                onChange={(event) => setExpiresAt(event.target.value)}
+                className="input w-full"
+                step={60}
+                disabled={!canEdit}
+              />
+            </label>
+          </div>
+        </section>
+      )}
+
       <AnnouncementEditor
         value={markdown}
         onChange={setMarkdown}
@@ -278,13 +362,16 @@ export default function EditAnnouncementPage() {
               />
               設為重要公告
             </label>
-            <input
-              type="datetime-local"
-              value={urgentUntil}
-              onChange={(e) => setUrgentUntil(e.target.value)}
-              className="input sm:!w-64"
-              disabled={!isUrgent}
-            />
+            <label className="space-y-1 text-sm">
+              <span>重要公告彈窗截止時間</span>
+              <input
+                type="datetime-local"
+                value={urgentUntil}
+                onChange={(e) => setUrgentUntil(e.target.value)}
+                className="input sm:!w-64"
+                disabled={!isUrgent}
+              />
+            </label>
             <button type="button" className="btn btn-secondary shrink-0" disabled={saving} onClick={saveUrgent}>
               更新重要公告設定
             </button>

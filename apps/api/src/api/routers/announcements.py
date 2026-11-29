@@ -102,6 +102,8 @@ def _enrich(ann: object, storage_url_fn: object = None) -> AnnouncementOut:
     author = getattr(ann, "author", None)
     if author:
         out.author_name = getattr(author, "display_name", "")
+    org = getattr(ann, "org", None)
+    out.org_name = getattr(org, "name", None)
     for m, media_orm in zip(out.media, getattr(ann, "media", []), strict=False):
         m.url = f"/uploads/{media_orm.storage_key}"
     out.audience_orgs = [
@@ -126,7 +128,14 @@ async def get_active_urgent(db: DbDep, viewer: OptionalUser) -> AnnouncementOut 
         cached = await cache_get(_PUBLIC_ACTIVE_URGENT_CACHE_KEY)
         if isinstance(cached, dict) and "value" in cached:
             value = cached["value"]
-            return AnnouncementOut.model_validate(value) if isinstance(value, dict) else None
+            if isinstance(value, dict):
+                announcement = AnnouncementOut.model_validate(value)
+                if ann_svc.deadline_passed(announcement.expires_at) or ann_svc.deadline_passed(
+                    announcement.urgent_until
+                ):
+                    return None
+                return announcement
+            return None
     scope = await _viewer_scope(db, viewer)
     ann = await ann_svc.get_active_urgent(db, scope=scope)
     if ann is None:
@@ -162,7 +171,8 @@ async def list_announcements(
         cached = await cache_get(cache_key)
         if isinstance(cached, list):
             try:
-                return [AnnouncementListItem.model_validate(item) for item in cached]
+                items = [AnnouncementListItem.model_validate(item) for item in cached]
+                return [item for item in items if not ann_svc.deadline_passed(item.expires_at)]
             except Exception:
                 pass
     scope = await _viewer_scope(db, viewer)
@@ -180,6 +190,8 @@ async def list_announcements(
         author = getattr(ann, "author", None)
         if author:
             item.author_name = getattr(author, "display_name", "")
+        org = getattr(ann, "org", None)
+        item.org_name = getattr(org, "name", None)
         result.append(item)
     if cache_key is not None:
         await cache_set(
@@ -214,6 +226,8 @@ async def list_all_announcements(
         author = getattr(ann, "author", None)
         if author:
             item.author_name = getattr(author, "display_name", "")
+        org = getattr(ann, "org", None)
+        item.org_name = getattr(org, "name", None)
         result.append(item)
     return result
 
@@ -225,6 +239,8 @@ async def get_announcement(
     ann = await ann_svc.get(db, ann_id)
     if not await _can_manage(db, current_user):
         is_author = current_user is not None and ann.author_id == current_user.id
+        if ann_svc.deadline_passed(ann.expires_at) and not is_author:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="公告不存在")
         # 草稿僅作者與管理者可見
         if not ann.is_published and not is_author:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="公告不存在")
@@ -279,6 +295,8 @@ async def create_announcement(
         meta={
             "title": ann.title,
             "org_id": str(ann.org_id) if ann.org_id else None,
+            "published_at": ann.published_at.isoformat() if ann.published_at else None,
+            "expires_at": ann.expires_at.isoformat() if ann.expires_at else None,
         },
         summary=f"建立公告「{ann.title}」",
     )
@@ -311,6 +329,9 @@ async def update_announcement(
     before_meta = {
         "title": before.title,
         "is_published": before.is_published,
+        "org_id": str(before.org_id) if before.org_id else None,
+        "published_at": before.published_at.isoformat() if before.published_at else None,
+        "expires_at": before.expires_at.isoformat() if before.expires_at else None,
         "is_urgent": before.is_urgent,
         "urgent_until": before.urgent_until.isoformat() if before.urgent_until else None,
     }
@@ -330,6 +351,9 @@ async def update_announcement(
             "after": {
                 "title": ann.title,
                 "is_published": ann.is_published,
+                "org_id": str(ann.org_id) if ann.org_id else None,
+                "published_at": ann.published_at.isoformat() if ann.published_at else None,
+                "expires_at": ann.expires_at.isoformat() if ann.expires_at else None,
                 "is_urgent": ann.is_urgent,
                 "urgent_until": ann.urgent_until.isoformat() if ann.urgent_until else None,
             },

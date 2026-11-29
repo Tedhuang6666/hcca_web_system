@@ -13229,6 +13229,11 @@ export interface components {
                 [key: string]: unknown;
             };
             /**
+             * Expires At
+             * @description 公告截止時間
+             */
+            expires_at?: string | null;
+            /**
              * Is Urgent
              * @description 是否為重要公告（觸發首頁 Popup）
              * @default false
@@ -13249,6 +13254,11 @@ export interface components {
              * @description 所屬組織（None=全站公告）
              */
             org_id?: string | null;
+            /**
+             * Published At
+             * @description 公告時間（可回填歷史時間）
+             */
+            published_at?: string | null;
             /**
              * Show On Every Visit
              * @description 每次進入系統都顯示重要公告
@@ -13282,6 +13292,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Expires At */
+            expires_at?: string | null;
             /**
              * Id
              * Format: uuid
@@ -13293,6 +13305,8 @@ export interface components {
             is_urgent: boolean;
             /** Org Id */
             org_id: string | null;
+            /** Org Name */
+            org_name?: string | null;
             /** Published At */
             published_at: string | null;
             /** Title */
@@ -13362,6 +13376,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Expires At */
+            expires_at?: string | null;
             /**
              * Id
              * Format: uuid
@@ -13382,6 +13398,8 @@ export interface components {
             media: components["schemas"]["AnnouncementMediaOut"][];
             /** Org Id */
             org_id: string | null;
+            /** Org Name */
+            org_name?: string | null;
             /** Published At */
             published_at: string | null;
             /** Show On Every Visit */
@@ -13435,6 +13453,8 @@ export interface components {
             content?: {
                 [key: string]: unknown;
             } | null;
+            /** Expires At */
+            expires_at?: string | null;
             /** Is Published */
             is_published?: boolean | null;
             /** Is Urgent */
@@ -13443,6 +13463,10 @@ export interface components {
             link_label?: string | null;
             /** Link Url */
             link_url?: string | null;
+            /** Org Id */
+            org_id?: string | null;
+            /** Published At */
+            published_at?: string | null;
             /** Show On Every Visit */
             show_on_every_visit?: boolean | null;
             /** Title */
@@ -26392,6 +26416,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Expires At */
+            expires_at: string | null;
             /**
              * Id
              * Format: uuid
@@ -26401,6 +26427,8 @@ export interface components {
             is_urgent: boolean;
             /** Org Id */
             org_id: string | null;
+            /** Org Name */
+            org_name: string | null;
             /** Published At */
             published_at: string | null;
             /** Title */

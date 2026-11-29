@@ -50,6 +50,10 @@ export default async function PublicSiteShell({
         link_url: resolvedHeaderAnnouncement.link_url,
         title: resolvedHeaderAnnouncement.title,
         link_label: resolvedHeaderAnnouncement.link_label,
+        expires_at: resolvedHeaderAnnouncement.expires_at,
+        is_urgent: resolvedHeaderAnnouncement.is_urgent,
+        is_published: resolvedHeaderAnnouncement.is_published,
+        urgent_until: resolvedHeaderAnnouncement.urgent_until,
       }
     : null;
 
