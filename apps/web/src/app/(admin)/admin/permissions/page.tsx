@@ -12,6 +12,7 @@ import { ensurePermissionCatalog, PermCheckboxes } from "@/components/admin/Perm
 import { today } from "@/lib/dateUtils";
 import Modal from "@/components/ui/Modal";
 import { AccountMergeSection } from "@/components/admin/AccountMergeSection";
+import MemberSelect, { type MemberSelectUser } from "@/components/admin/MemberSelect";
 import MobileBackToList from "@/components/ui/MobileBackToList";
 import { adminApi, ApiError, apiErrorMessage, authApi, classApi, orgsApi, withFallback } from "@/lib/api";
 import { cacheCurrentUser } from "@/lib/auth-cache";
@@ -83,6 +84,10 @@ function parseBatchUsers(input: string) {
 
 function displayError(e: unknown, fallback: string) {
   toast.error(apiErrorMessage(e, fallback));
+}
+
+function searchAdminUsers(keyword: string) {
+  return adminApi.listUsers({ keyword, limit: 200 });
 }
 
 function Icon({ name }: { name: "org" | "users" | "shield" | "plus" | "search" | "edit" | "trash" }) {
@@ -696,6 +701,7 @@ function OrgPanel({
   };
   collectDescendants(org.id);
   const childCount = orgs.filter((o) => o.parent_id === org.id).length;
+  const orgPositionIds = new Set(orgPositions.map((position) => position.id));
 
   useEffect(() => {
     setName(org.name);
@@ -874,14 +880,18 @@ function OrgPanel({
           <label className="text-xs sm:col-span-2 text-fg-muted!">上層組織<SelectInput value={parentId} onChange={(e) => setParentId(e.target.value)} className="mt-1"><option value="">無（頂層）</option>{orgs.filter((o) => o.is_active && o.id !== org.id && !descendantIds.has(o.id)).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</SelectInput></label>
           <label className="text-xs sm:col-span-2 text-fg-muted!">
             部長 / 最高權限者
-            <SelectInput value={leaderUserId} onChange={(e) => setLeaderUserId(e.target.value)} className="mt-1">
-              <option value="">
-                未指定（預設：{fallbackLeader?.display_name ?? "同組織最高權重成員"}）
-              </option>
-              {orgMembers.map((member) => (
-                <option key={member.id} value={member.id}>{member.display_name} · {member.email}</option>
-              ))}
-            </SelectInput>
+            <MemberSelect
+              className="mt-1"
+              users={orgMembers}
+              value={leaderUserId}
+              onChange={setLeaderUserId}
+              searchUsers={searchAdminUsers}
+              filterUser={(member: MemberSelectUser) =>
+                member.positions?.some((position) => orgPositionIds.has(position.id)) ?? false
+              }
+              placeholder={`未指定（預設：${fallbackLeader?.display_name ?? "同組織最高權重成員"}）`}
+              ariaLabel="部長 / 最高權限者"
+            />
           </label>
         </div>
       </section>
@@ -1050,12 +1060,23 @@ function PositionPanel({
         </div>
         <PermCheckboxes selected={codes} onChange={setCodes} permCodes={permCodes} />
       </section>
-      <section className="rounded-xl overflow-hidden border! border-border!">
+      <section className="rounded-xl border! border-border!">
         <div className="px-4 py-3 bg-elevated! border-b! border-b-border!">
           <h3 className="text-sm font-semibold text-fg-primary!">成員任期</h3>
         </div>
         <div className="p-4 grid grid-cols-1 sm:grid-cols-[1fr_130px_130px_auto] gap-2 items-end border-b! border-b-border!">
-          <SelectInput value={memberUserId} onChange={(e) => setMemberUserId(e.target.value)} disabled={!position.org_is_active}><option value="">選擇新增成員</option>{candidates.map((u) => <option key={u.id} value={u.id}>{u.display_name} · {u.email}</option>)}</SelectInput>
+          <MemberSelect
+            users={candidates}
+            value={memberUserId}
+            onChange={setMemberUserId}
+            searchUsers={searchAdminUsers}
+            filterUser={(member: MemberSelectUser) =>
+              !member.positions?.some((assignedPosition) => assignedPosition.id === position.id)
+            }
+            placeholder="搜尋姓名、Email 或學號新增成員"
+            ariaLabel="選擇新增成員"
+            disabled={!position.org_is_active}
+          />
           <TextInput type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="[color-scheme:dark]" />
           <TextInput type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="[color-scheme:dark]" />
           <SmallButton onClick={addMember} tone="primary" disabled={!position.org_is_active}>新增</SmallButton>
@@ -1507,7 +1528,14 @@ function OnboardingWizard({
         </div>
         <div className="space-y-4">
           {mode === "existing" ? (
-            <SelectInput value={userId} onChange={(e) => setUserId(e.target.value)}><option value="">選擇使用者</option>{users.map((u) => <option key={u.id} value={u.id}>{u.display_name} · {u.email}</option>)}</SelectInput>
+            <MemberSelect
+              users={users}
+              value={userId}
+              onChange={setUserId}
+              searchUsers={searchAdminUsers}
+              placeholder="搜尋姓名、Email 或學號"
+              ariaLabel="選擇既有使用者"
+            />
           ) : mode === "new" ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="姓名" />
