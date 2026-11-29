@@ -15,3 +15,14 @@
   .public-footer-inner { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 1rem; }
   .public-footer-brand-link { grid-column: 1 / -1; }
 }
+
+/* 頁尾以校名大字收尾：字身被頁緣裁切，像印刷版面的落款。 */
+.public-footer { overflow: clip; }
+.public-footer-wordmark { width: min(100%, var(--public-content-max, 72rem)); height: calc(min((100vw - 2 * var(--public-gutter, 1rem)) / 7, 10rem) * 0.82); margin: 1.5rem auto 0; padding-inline: var(--public-gutter, 1rem); overflow: clip; pointer-events: none; user-select: none; }
+.public-footer-wordmark > span { display: block; color: var(--public-text); font-size: min((100vw - 2 * var(--public-gutter, 1rem)) / 7, 10rem); font-weight: 700; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; transform: translateY(4%); }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .public-footer-wordmark > span { animation: public-footer-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
+  }
+}
+@keyframes public-footer-rise { from { transform: translateY(70%); } to { transform: translateY(4%); } }

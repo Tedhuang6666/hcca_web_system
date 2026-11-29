@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -42,9 +43,19 @@ export default async function HomeHero({ bundle }: { bundle: PublicSiteBundleOut
       )}
       <section className="public-home-hero" aria-labelledby="campus-title">
         <HomeHeroScene>
+          <div className="campus-folio">
+            <span>HCCA</span>
+            <span>{BRANDING.orgName}</span>
+          </div>
           <div className="campus-masthead-copy">
             <h1 id="campus-title" className={title === BRANDING.orgShortName ? "campus-title-single-line" : undefined}>
-              {title}
+              <span className="sr-only">{title}</span>
+              {/* 逐字植字：每個字依序落入行內，讀屏只讀上方完整標題。 */}
+              <span className="campus-title-set" aria-hidden="true">
+                {Array.from(title).map((char, index) => (
+                  <span key={index} style={{ "--char": Math.min(index, 16) } as CSSProperties}>{char}</span>
+                ))}
+              </span>
             </h1>
             {subtitle && <p>{subtitle}</p>}
           </div>
