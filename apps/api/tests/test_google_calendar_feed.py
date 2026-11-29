@@ -100,7 +100,7 @@ def test_long_running_and_dense_rules_stay_bounded() -> None:
         [
             "BEGIN:VEVENT",
             "UID:daily",
-            "DTSTART;VALUE=DATE:20200101",
+            "DTSTART;VALUE=DATE:20250101",
             "RRULE:FREQ=DAILY",
             "SUMMARY:每日",
             "END:VEVENT",
@@ -226,3 +226,79 @@ async def test_load_feed_contains_unexpected_parser_errors(monkeypatch) -> None:
     monkeypatch.setattr(feed, "parse_ics", explode)
     assert await feed.load_feed(PUBLIC_URL) == []
     assert list(store.values()) == [[]]
+
+
+def test_impossible_rules_and_original_until_are_bounded() -> None:
+    impossible = _vevents(
+        *(
+            f"BEGIN:VEVENT\r\nUID:never{i}\r\nDTSTART;VALUE=DATE:20250101\r\n"
+            "RRULE:FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30\r\nSUMMARY:不存在的日期\r\nEND:VEVENT"
+            for i in range(150)
+        )
+    )
+    started = time.monotonic()
+    assert _parse(impossible) == []
+    assert time.monotonic() - started < 3
+
+    ended = _vevents(
+        "BEGIN:VEVENT\r\nUID:ended\r\nDTSTART;VALUE=DATE:20261201\r\n"
+        "RRULE:FREQ=DAILY;UNTIL=20261203\r\nSUMMARY:三天\r\nEND:VEVENT"
+    )
+    assert [event.start for event in _parse(ended)] == [
+        date(2026, 12, 1),
+        date(2026, 12, 2),
+        date(2026, 12, 3),
+    ]
+
+
+async def test_concurrent_cache_misses_download_once(monkeypatch) -> None:
+    import asyncio
+
+    store: dict[str, object] = {}
+    calls = 0
+
+    async def cache_get(key: str):
+        return store.get(key)
+
+    async def cache_set(key: str, value, ttl: int = 60) -> None:
+        store[key] = value
+
+    async def download(url: str) -> str:
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(0.05)
+        return SAMPLE
+
+    monkeypatch.setattr(feed, "cache_get", cache_get)
+    monkeypatch.setattr(feed, "cache_set", cache_set)
+    monkeypatch.setattr(feed, "_download", download)
+    await asyncio.gather(*(feed.load_feed(PUBLIC_URL) for _ in range(5)))
+    assert calls == 1
+
+
+def test_google_style_rules_expand_and_unsupported_shapes_do_not() -> None:
+    rules = {
+        "weekly": "FREQ=WEEKLY;BYDAY=MO,WE",
+        "second_tuesday": "FREQ=MONTHLY;BYDAY=2TU",
+        "last_friday": "FREQ=MONTHLY;BYDAY=-1FR",
+        "day_31": "FREQ=MONTHLY;BYMONTHDAY=31",
+        "yearly": "FREQ=YEARLY",
+    }
+    for name, rule in rules.items():
+        assert feed._is_safe_rule(rule), name
+    for rule in (
+        "FREQ=HOURLY",
+        "FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30",
+        "FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=31",
+        "FREQ=MONTHLY;BYDAY=6MO",
+        "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30",
+        "FREQ=WEEKLY;BYSETPOS=1",
+        "garbage",
+    ):
+        assert not feed._is_safe_rule(rule), rule
+
+    text = _vevents(
+        "BEGIN:VEVENT\r\nUID:tue\r\nDTSTART;TZID=Asia/Taipei:20261110T190000\r\n"
+        "RRULE:FREQ=MONTHLY;BYDAY=2TU\r\nSUMMARY:例會\r\nEND:VEVENT"
+    )
+    assert [event.start.date() for event in _parse(text)] == [date(2026, 12, 8)]

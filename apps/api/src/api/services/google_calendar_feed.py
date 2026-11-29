@@ -9,6 +9,8 @@ import asyncio
 import hashlib
 import logging
 import re
+import warnings
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -16,7 +18,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import httpx
 
 # python-dateutil 由 celery、boto3、pandas 帶入；用於展開 RRULE。
-from dateutil.rrule import rrulestr
+from dateutil.rrule import rrule, rrulestr
 
 from api.core.cache import cache_get, cache_set
 from api.core.clock import TAIPEI, local_today
@@ -31,7 +33,19 @@ _MAX_ITERATIONS = 20_000
 # 整份日曆的總展開次數與事件數上限，避免多個重複規則疊加耗盡 CPU。
 _MAX_TOTAL_ITERATIONS = 50_000
 _MAX_EVENTS = 2_000
-_DENSE_FREQUENCIES = ("FREQ=SECONDLY", "FREQ=MINUTELY", "FREQ=HOURLY")
+# dateutil 只在產生候選日期時才檢查 UNTIL；永遠不符合的規則（如 2 月 30 日）會一路掃到
+# 西元 9999 年。因此只展開 Google 日曆介面會產生、且一定會定期產生日期的規則形狀，
+# 再以 until 截斷、限制起點回溯與規則數量來控制總工作量。
+_RULE_BASE_PARTS = {"FREQ", "INTERVAL", "COUNT", "UNTIL", "WKST"}
+_RULE_EXTRA_PARTS = {
+    "DAILY": {"BYDAY"},
+    "WEEKLY": {"BYDAY"},
+    "MONTHLY": {"BYDAY", "BYMONTHDAY"},
+    "YEARLY": set(),
+}
+_WEEKDAY = r"(MO|TU|WE|TH|FR|SA|SU)"
+_MAX_RECURRING_RULES = 100
+_MAX_RULE_LOOKBACK = timedelta(days=3 * 366)
 _PARSE_TIMEOUT = 5.0
 _CACHE_TTL = 900
 _FAILURE_TTL = 300
@@ -102,6 +116,37 @@ def _key(value: date | datetime) -> str:
     return value.astimezone(UTC).isoformat() if isinstance(value, datetime) else value.isoformat()
 
 
+def _is_safe_rule(rule: str) -> bool:
+    """只接受每個週期內必定會產生日期的規則；其他規則不展開。"""
+    try:
+        parts = dict(part.split("=", 1) for part in rule.upper().split(";") if part)
+        freq = parts.get("FREQ", "")
+        if freq not in _RULE_EXTRA_PARTS or set(parts) - _RULE_BASE_PARTS - _RULE_EXTRA_PARTS[freq]:
+            return False
+        interval = int(parts.get("INTERVAL", "1"))
+        days = [day for day in parts.get("BYDAY", "").split(",") if day]
+        if freq in ("DAILY", "WEEKLY"):
+            return interval >= 1 and all(re.fullmatch(_WEEKDAY, day) for day in days)
+        if freq == "YEARLY":
+            return interval >= 1
+        if "BYDAY" in parts and "BYMONTHDAY" in parts:
+            return False
+        nths = []
+        for day in days:
+            match = re.fullmatch(r"([+-]?[1-5])?" + _WEEKDAY, day)
+            if not match:
+                return False
+            nths.append(abs(int(match.group(1))) if match.group(1) else 0)
+        monthdays = [int(day) for day in parts.get("BYMONTHDAY", "").split(",") if day]
+        if any(not 1 <= abs(day) <= 31 for day in monthdays):
+            return False
+        # 第 5 個星期幾、29–31 號並非每月都有；間隔 1 時每年仍有月份符合，間隔更大則可能永不符合。
+        rare = any(nth == 5 for nth in nths) or any(abs(day) > 28 for day in monthdays)
+        return interval == 1 or (interval >= 1 and not rare)
+    except ValueError:
+        return False
+
+
 def _occurrences(
     start: date | datetime,
     rule: str,
@@ -110,13 +155,27 @@ def _occurrences(
     window_end: date,
     budget: list[int],
 ) -> list[date | datetime]:
-    if any(freq in rule.upper() for freq in _DENSE_FREQUENCIES):
-        # 每小時以上的頻率不是行事曆用途，只保留第一次。
+    if not _is_safe_rule(rule):
+        return [start]
+    budget[1] -= 1
+    # shortcut: 起點早於區間 3 年以上的重複活動不展開；需要更長期的例行活動時改用 rrule.between 搭配週期換算。
+    if budget[1] < 0 or _local_date(start) < window_start - _MAX_RULE_LOOKBACK:
         return [start]
     all_day = not isinstance(start, datetime)
     dtstart = datetime.combine(start, datetime.min.time()) if all_day else start
+    until = datetime.combine(window_end, datetime.max.time())
+    if not all_day:
+        until = until.replace(tzinfo=TAIPEI)
     try:
         rule_set = rrulestr(rule, dtstart=dtstart)
+        if not isinstance(rule_set, rrule):
+            return [start]
+        with warnings.catch_warnings():
+            # 同時有 COUNT 與 UNTIL 時 dateutil 只發出棄用警告，仍會在先到者停止。
+            warnings.simplefilter("ignore", DeprecationWarning)
+            # 保留規則原本較早的 UNTIL，只截斷超出查詢區間的部分。
+            original = getattr(rule_set, "_until", None)
+            rule_set = rule_set.replace(until=min(original, until) if original else until)
     except (ValueError, TypeError):
         # 無法解析的規則只保留第一次，不讓整份日曆失效。
         return [start]
@@ -173,7 +232,7 @@ def parse_ics(text: str, window_start: date, window_end: date) -> list[FeedEvent
         if "RECURRENCE-ID" in item
     }
     events: list[FeedEvent] = []
-    budget = [_MAX_TOTAL_ITERATIONS]
+    budget = [_MAX_TOTAL_ITERATIONS, _MAX_RECURRING_RULES]
     for item in raw_events:
         try:
             events.extend(_expand(item, overridden, window_start, window_end, budget))
@@ -265,22 +324,41 @@ async def _download(url: str) -> str:
     return b"".join(chunks).decode("utf-8", errors="replace")
 
 
+_feed_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+
+
+async def _cached(key: str) -> list[FeedEvent] | None:
+    cached = await cache_get(key)
+    if cached is None:
+        return None
+    try:
+        return [_deserialize(item) for item in cached]
+    except (KeyError, TypeError, ValueError):
+        return []
+
+
 async def load_feed(url: str) -> list[FeedEvent]:
     """讀取（含快取）一個公開 Google 日曆；失敗時回傳空清單並短暫快取，避免反覆請求。"""
     if not re.fullmatch(GOOGLE_ICS_URL_PATTERN, url):
         return []
     key = f"agency:gcal:{hashlib.sha256(url.encode()).hexdigest()}"
-    cached = await cache_get(key)
+    cached = await _cached(key)
     if cached is not None:
-        try:
-            return [_deserialize(item) for item in cached]
-        except (KeyError, TypeError, ValueError):
-            return []
+        return cached
+    # 同一網址快取失效時只讓一個請求下載與解析，其餘等待後讀快取。
+    async with _feed_locks[key]:
+        cached = await _cached(key)
+        if cached is not None:
+            return cached
+        return await _refresh(url, key)
+
+
+async def _refresh(url: str, key: str) -> list[FeedEvent]:
     today = local_today()
     try:
         text = await _download(url)
         # 解析是 CPU 工作，放到 worker thread 避免卡住 event loop；逾時後執行緒無法中止，
-        # 實際工作量由 _MAX_TOTAL_ITERATIONS／_MAX_EVENTS 限制。
+        # 實際工作量由 until 截斷、起點回溯與規則數量上限控制。
         events = await asyncio.wait_for(
             asyncio.to_thread(parse_ics, text, today - _WINDOW_BEFORE, today + _WINDOW_AFTER),
             timeout=_PARSE_TIMEOUT,
