@@ -434,6 +434,14 @@ async def test_calendar_ics_feed_is_valid_ical(client, db_session) -> None:
     assert all(len(line.encode()) <= 75 for line in body.split("\r\n"))
 
 
+def test_ics_escape_blocks_injected_properties() -> None:
+    from api.services.agency_calendar import _escape
+
+    escaped = _escape("標題\rDTSTART:19700101\nX-EVIL:1\x00\x1b")
+    assert "\r" not in escaped and "\n" not in escaped and "\x00" not in escaped
+    assert escaped == "標題\\nDTSTART:19700101\\nX-EVIL:1"
+
+
 async def test_maintainer_google_calendar_url_must_be_public_google_ical(
     db_session, make_user, authed_client_factory
 ) -> None:

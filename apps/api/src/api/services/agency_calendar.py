@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import re
 from datetime import UTC, date, datetime, timedelta
 from urllib.parse import quote
 
@@ -15,6 +17,7 @@ from api.services import survey as survey_svc
 from api.services.google_calendar_feed import FeedEvent, load_feed
 
 _SURVEY_LIMIT = 100
+logger = logging.getLogger(__name__)
 
 
 def _local_day(value: datetime) -> date:
@@ -87,10 +90,13 @@ async def _google_events(db: AsyncSession, start: date, end: date) -> list[Calen
     )
     events: list[CalendarEventOut] = []
     for agency in agencies.all():
-        for event in await load_feed(agency.google_calendar_ics_url or ""):
-            item = _feed_event(agency, event)
-            if start <= item.date <= end:
-                events.append(item)
+        try:
+            for event in await load_feed(agency.google_calendar_ics_url or ""):
+                item = _feed_event(agency, event)
+                if start <= item.date <= end:
+                    events.append(item)
+        except Exception:  # 單一機關日曆異常不影響整個行事曆
+            logger.warning("略過機關 Google 日曆：%s", agency.slug, exc_info=True)
     return events
 
 
@@ -137,14 +143,13 @@ async def list_calendar(db: AsyncSession, start: date, end: date) -> list[Calend
 # ── iCal 訂閱 ────────────────────────────────────────────────────────────────
 
 
+_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+
 def _escape(value: str) -> str:
-    return (
-        value.replace("\\", "\\\\")
-        .replace(";", r"\;")
-        .replace(",", "\\,")
-        .replace("\r\n", "\\n")
-        .replace("\n", "\\n")
-    )
+    # 先統一換行並移除控制字元，避免標題等內容插入額外的 iCal 欄位。
+    value = _CONTROL_CHARS.sub("", value.replace("\r\n", "\n").replace("\r", "\n"))
+    return value.replace("\\", "\\\\").replace(";", r"\;").replace(",", "\\,").replace("\n", "\\n")
 
 
 def _fold(line: str) -> list[str]:

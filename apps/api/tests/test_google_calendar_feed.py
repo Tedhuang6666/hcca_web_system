@@ -169,3 +169,60 @@ async def test_load_feed_caches_results_and_tolerates_failures(monkeypatch) -> N
     monkeypatch.setattr(feed, "_download", broken)
     assert await feed.load_feed(PUBLIC_URL) == []
     assert list(store.values()) == [[]]
+
+
+def _vevents(*events: str) -> str:
+    return "\r\n".join(["BEGIN:VCALENDAR", *events, "END:VCALENDAR"])
+
+
+def test_dense_rules_are_not_expanded_and_total_work_is_bounded() -> None:
+    hourly = _vevents(
+        "BEGIN:VEVENT\r\nUID:h\r\nDTSTART:20261201T000000Z\r\nRRULE:FREQ=HOURLY\r\n"
+        "SUMMARY:每小時\r\nEND:VEVENT"
+    )
+    assert [event.title for event in _parse(hourly)] == ["每小時"]
+
+    many = _vevents(
+        *(
+            f"BEGIN:VEVENT\r\nUID:d{i}\r\nDTSTART;VALUE=DATE:19000101\r\nRRULE:FREQ=DAILY\r\n"
+            f"SUMMARY:舊規則 {i}\r\nEND:VEVENT"
+            for i in range(200)
+        )
+    )
+    started = time.monotonic()
+    _parse(many)
+    assert time.monotonic() - started < 5
+
+
+def test_malformed_event_is_skipped_without_breaking_feed() -> None:
+    text = _vevents(
+        "BEGIN:VEVENT\r\nUID:mixed\r\nDTSTART;VALUE=DATE:20261210\r\n"
+        "DTEND:20261210T120000Z\r\nSUMMARY:型別混用\r\nEND:VEVENT",
+        "BEGIN:VEVENT\r\nUID:ok\r\nDTSTART;VALUE=DATE:20261211\r\nSUMMARY:正常\r\nEND:VEVENT",
+    )
+    events = {event.title: event for event in _parse(text)}
+    assert events["型別混用"].end is None
+    assert "正常" in events
+
+
+async def test_load_feed_contains_unexpected_parser_errors(monkeypatch) -> None:
+    store: dict[str, object] = {}
+
+    async def cache_get(key: str):
+        return store.get(key)
+
+    async def cache_set(key: str, value, ttl: int = 60) -> None:
+        store[key] = value
+
+    async def download(url: str) -> str:
+        return SAMPLE
+
+    def explode(*args):
+        raise RuntimeError("unexpected")
+
+    monkeypatch.setattr(feed, "cache_get", cache_get)
+    monkeypatch.setattr(feed, "cache_set", cache_set)
+    monkeypatch.setattr(feed, "_download", download)
+    monkeypatch.setattr(feed, "parse_ics", explode)
+    assert await feed.load_feed(PUBLIC_URL) == []
+    assert list(store.values()) == [[]]

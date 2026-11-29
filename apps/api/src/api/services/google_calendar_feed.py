@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import re
@@ -27,6 +28,11 @@ _MAX_BYTES = 2 * 1024 * 1024
 _MAX_OCCURRENCES = 500
 # 過密的規則（例如每分鐘）在逐一展開時的上限，防止解析耗盡 CPU。
 _MAX_ITERATIONS = 20_000
+# 整份日曆的總展開次數與事件數上限，避免多個重複規則疊加耗盡 CPU。
+_MAX_TOTAL_ITERATIONS = 50_000
+_MAX_EVENTS = 2_000
+_DENSE_FREQUENCIES = ("FREQ=SECONDLY", "FREQ=MINUTELY", "FREQ=HOURLY")
+_PARSE_TIMEOUT = 5.0
 _CACHE_TTL = 900
 _FAILURE_TTL = 300
 # 快取一個較寬的區間，請求時再依查詢範圍篩選。
@@ -97,8 +103,16 @@ def _key(value: date | datetime) -> str:
 
 
 def _occurrences(
-    start: date | datetime, rule: str, exdates: set[str], window_start: date, window_end: date
+    start: date | datetime,
+    rule: str,
+    exdates: set[str],
+    window_start: date,
+    window_end: date,
+    budget: list[int],
 ) -> list[date | datetime]:
+    if any(freq in rule.upper() for freq in _DENSE_FREQUENCIES):
+        # 每小時以上的頻率不是行事曆用途，只保留第一次。
+        return [start]
     all_day = not isinstance(start, datetime)
     dtstart = datetime.combine(start, datetime.min.time()) if all_day else start
     try:
@@ -110,7 +124,13 @@ def _occurrences(
     for iteration, occurrence in enumerate(rule_set):
         value = occurrence.date() if all_day else occurrence
         local = _local_date(value)
-        if local > window_end or len(results) >= _MAX_OCCURRENCES or iteration >= _MAX_ITERATIONS:
+        budget[0] -= 1
+        if (
+            local > window_end
+            or len(results) >= _MAX_OCCURRENCES
+            or iteration >= _MAX_ITERATIONS
+            or budget[0] <= 0
+        ):
             break
         if local >= window_start and _key(value) not in exdates:
             results.append(value)
@@ -124,6 +144,8 @@ def parse_ics(text: str, window_start: date, window_end: date) -> list[FeedEvent
     for line in _unfold(text):
         name, params, value = _split(line)
         if name == "BEGIN" and value.upper() == "VEVENT":
+            if len(raw_events) >= _MAX_EVENTS:
+                break
             current = {"exdates": set()}
         elif name == "END" and value.upper() == "VEVENT" and current is not None:
             raw_events.append(current)
@@ -151,34 +173,51 @@ def parse_ics(text: str, window_start: date, window_end: date) -> list[FeedEvent
         if "RECURRENCE-ID" in item
     }
     events: list[FeedEvent] = []
+    budget = [_MAX_TOTAL_ITERATIONS]
     for item in raw_events:
-        start = item.get("DTSTART")
-        if start is None or item.get("invalid") or item.get("STATUS", "").upper() == "CANCELLED":
+        try:
+            events.extend(_expand(item, overridden, window_start, window_end, budget))
+        except (TypeError, ValueError, OverflowError, KeyError):
+            # 單一格式錯誤的活動略過，不影響同一份日曆的其他活動。
             continue
-        end = item.get("DTEND")
-        duration = (end - start) if end is not None else None
-        uid = item.get("UID", "")
-        if "RRULE" in item and "RECURRENCE-ID" not in item:
-            skipped = item["exdates"] | {key for owner, key in overridden if owner == uid}
-            starts = _occurrences(start, item["RRULE"], skipped, window_start, window_end)
-        else:
-            starts = [start]
-        for occurrence in starts:
-            if not window_start <= _local_date(occurrence) <= window_end:
-                continue
-            events.append(
-                FeedEvent(
-                    uid=f"{uid}:{_key(occurrence)}",
-                    title=item.get("SUMMARY") or "（未命名活動）",
-                    start=occurrence,
-                    end=occurrence + duration if duration is not None else None,
-                    all_day=not isinstance(occurrence, datetime),
-                    description=item.get("DESCRIPTION") or None,
-                    location=item.get("LOCATION") or None,
-                )
-            )
+        if len(events) >= _MAX_EVENTS:
+            break
     events.sort(key=lambda event: _key(event.start))
     return events
+
+
+def _expand(
+    item: dict,
+    overridden: set[tuple[str | None, str]],
+    window_start: date,
+    window_end: date,
+    budget: list[int],
+) -> list[FeedEvent]:
+    start = item.get("DTSTART")
+    if start is None or item.get("invalid") or item.get("STATUS", "").upper() == "CANCELLED":
+        return []
+    end = item.get("DTEND")
+    # DTSTART 與 DTEND 型別不一致（日期對時間）時忽略結束時間。
+    duration = end - start if end is not None and type(end) is type(start) else None
+    uid = item.get("UID", "")
+    if "RRULE" in item and "RECURRENCE-ID" not in item:
+        skipped = item["exdates"] | {key for owner, key in overridden if owner == uid}
+        starts = _occurrences(start, item["RRULE"], skipped, window_start, window_end, budget)
+    else:
+        starts = [start]
+    return [
+        FeedEvent(
+            uid=f"{uid}:{_key(occurrence)}",
+            title=item.get("SUMMARY") or "（未命名活動）",
+            start=occurrence,
+            end=occurrence + duration if duration is not None else None,
+            all_day=not isinstance(occurrence, datetime),
+            description=item.get("DESCRIPTION") or None,
+            location=item.get("LOCATION") or None,
+        )
+        for occurrence in starts
+        if window_start <= _local_date(occurrence) <= window_end
+    ]
 
 
 def _serialize(event: FeedEvent) -> dict:
@@ -233,12 +272,20 @@ async def load_feed(url: str) -> list[FeedEvent]:
     key = f"agency:gcal:{hashlib.sha256(url.encode()).hexdigest()}"
     cached = await cache_get(key)
     if cached is not None:
-        return [_deserialize(item) for item in cached]
+        try:
+            return [_deserialize(item) for item in cached]
+        except (KeyError, TypeError, ValueError):
+            return []
     today = local_today()
     try:
         text = await _download(url)
-        events = parse_ics(text, today - _WINDOW_BEFORE, today + _WINDOW_AFTER)
-    except (httpx.HTTPError, ValueError) as exc:
+        # 解析是 CPU 工作，放到 worker thread 避免卡住 event loop；逾時後執行緒無法中止，
+        # 實際工作量由 _MAX_TOTAL_ITERATIONS／_MAX_EVENTS 限制。
+        events = await asyncio.wait_for(
+            asyncio.to_thread(parse_ics, text, today - _WINDOW_BEFORE, today + _WINDOW_AFTER),
+            timeout=_PARSE_TIMEOUT,
+        )
+    except Exception as exc:  # 外部內容不可信：任何失敗都只讓這份日曆暫時不顯示
         logger.warning("讀取機關 Google 日曆失敗：%s", type(exc).__name__)
         await cache_set(key, [], ttl=_FAILURE_TTL)
         return []
