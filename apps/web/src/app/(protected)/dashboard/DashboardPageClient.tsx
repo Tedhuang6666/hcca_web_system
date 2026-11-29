@@ -125,6 +125,13 @@ export type DashboardPageInitialData = {
   announcements: AnnouncementListItem[] | null;
 };
 
+const DATELINE = new Intl.DateTimeFormat("zh-TW", {
+  timeZone: "Asia/Taipei",
+  month: "long",
+  day: "numeric",
+  weekday: "long",
+});
+
 export default function DashboardPageClient({
   initialData,
 }: {
@@ -301,9 +308,12 @@ export default function DashboardPageClient({
     <div className="dashboard-page max-w-7xl mx-auto space-y-5">
       <section className="dashboard-hero">
         <div className="dashboard-hero-content">
-          <h1 className="dashboard-title min-w-0">
-            {greeting}，{userName || "使用者"}
-          </h1>
+          <div className="min-w-0">
+            <h1 className="dashboard-title">
+              {greeting}，{userName || "使用者"}
+            </h1>
+            <p className="dashboard-date" suppressHydrationWarning>{DATELINE.format(new Date())}</p>
+          </div>
           {primaryAction && (
             <div className="dashboard-hero-actions">
               <Link href={primaryAction.href} className="dashboard-primary-action">

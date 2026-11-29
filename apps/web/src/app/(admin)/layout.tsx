@@ -6,6 +6,7 @@ import NavigationProgress from "@/components/layout/NavigationProgress";
 import AccessBlockGuard from "@/components/security/AccessBlockGuard";
 import { getServerImportantAnnouncement, getServerSession } from "@/lib/server/session";
 import "../design-system.css";
+import "../workspace-print.css";
 
 // 管理頁面同樣使用 per-request CSP nonce，必須避免靜態 HTML 快取造成 nonce 不一致。
 export const dynamic = "force-dynamic";

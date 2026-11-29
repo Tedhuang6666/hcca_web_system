@@ -1,0 +1,199 @@
+/*
+ * 登入後介面的印刷層：沿用公開網站的 2px 墨色粗線與標題字級，讓後台與公開站同一套語言。
+ * 只調整結構與字級；動態僅在站內換頁時讓標題落版，減少動態偏好下全部停用。
+ */
+
+/* 2px 墨色粗線以背景繪製，換頁時只有線由左畫出，內容不被遮住。 */
+:root {
+  --workspace-rule: linear-gradient(var(--text-primary), var(--text-primary)) left top / 100% 2px no-repeat;
+}
+
+/* 頁面主標題：全站統一字級與字重，不再依頁面各自 text-lg～text-3xl。 */
+.app-main h1:not(.dashboard-title) {
+  color: var(--text-primary);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 639px) {
+  .app-main h1:not(.dashboard-title) {
+    font-size: 1.5rem;
+  }
+}
+
+/* 表格表頭：墨色字、細墨線收邊，不用底色塊。 */
+.table-header {
+  background: transparent;
+}
+
+.table-header th {
+  border-bottom: 1px solid var(--text-primary);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* 側欄報頭：會徽與名稱下方一條墨色粗線，和公開首頁報頭相同。 */
+.sidebar-masthead {
+  border-bottom: 2px solid var(--text-primary);
+}
+
+[data-theme="dark"] .sidebar-masthead {
+  border-bottom-color: var(--sidebar-border);
+}
+
+.sidebar-section-label {
+  color: var(--text-primary);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* ── 平台首頁：日期報頭＋兩欄報紙式章節 ───────────────────────────────── */
+.dashboard-hero {
+  border-bottom: 0;
+  padding-bottom: 0.5rem;
+}
+
+.dashboard-title {
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.dashboard-date {
+  margin-top: 0.375rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-focus-main,
+.dashboard-actions-panel {
+  border: 0;
+  border-radius: 0;
+  background: var(--workspace-rule);
+  padding: 1rem 0 0;
+}
+
+.dashboard-main-column {
+  gap: 2.5rem;
+}
+
+.dashboard-section-heading h2 {
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+}
+
+.dashboard-task-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.dashboard-task-due,
+.dashboard-announcement-date {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 639px) {
+  .dashboard-title {
+    font-size: 1.75rem;
+  }
+}
+
+/* ── 管理中心：數字列＋分組入口 ───────────────────────────────────────── */
+.admin-hub {
+  display: grid;
+  gap: 2.5rem;
+}
+
+.admin-hub-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  background: var(--workspace-rule);
+  padding-top: 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-hub-figures a {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.875rem 1rem 1rem;
+  color: var(--text-primary);
+  text-decoration: none;
+  transition: background-color var(--transition);
+}
+
+.admin-hub-figures a + a {
+  border-left: 1px solid var(--border);
+}
+
+.admin-hub-figures a:first-child {
+  padding-left: 0;
+}
+
+.admin-hub-figures a:hover {
+  background: var(--bg-hover);
+}
+
+.admin-hub-figures span {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.admin-hub-figures strong {
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-hub-figures strong[data-warn] {
+  color: var(--danger);
+}
+
+.admin-hub-section h2 {
+  margin-bottom: 0.25rem;
+  background: var(--workspace-rule);
+  padding-top: 0.75rem;
+  color: var(--text-primary);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+@media (max-width: 639px) {
+  .admin-hub-figures a {
+    padding-inline: 0.75rem;
+  }
+
+  .admin-hub-figures strong {
+    font-size: 1.75rem;
+  }
+}
+
+/* ── 換頁：標題從行底落版（同公開頁開頁動態，縮短為工作節奏） ───────────── */
+@media (prefers-reduced-motion: no-preference) {
+  .page-sheet-transition h1 {
+    animation: workspace-title-set 420ms cubic-bezier(0.16, 1, 0.3, 1) 40ms backwards;
+  }
+
+  .page-sheet-transition :is(.dashboard-focus-main, .dashboard-actions-panel, .admin-hub-figures, .admin-hub-section h2) {
+    animation: workspace-rule-draw 560ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+}
+
+@keyframes workspace-title-set {
+  from {
+    clip-path: inset(0 0 100% 0);
+    translate: 0 0.4em;
+  }
+}
+
+@keyframes workspace-rule-draw {
+  from {
+    background-size: 0% 2px;
+  }
+}

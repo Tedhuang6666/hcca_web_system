@@ -7,6 +7,7 @@ import AccessBlockGuard from "@/components/security/AccessBlockGuard";
 import PerformanceProvider from "@/components/providers/PerformanceProvider";
 import { getServerImportantAnnouncement, getServerSession } from "@/lib/server/session";
 import "../design-system.css";
+import "../workspace-print.css";
 
 // 受保護頁面使用 per-request CSP nonce；禁止 Next 將含有 inline bootstrap
 // script 的 HTML 預先渲染並長期快取，否則回應 header 的 nonce 會與 HTML 不一致。

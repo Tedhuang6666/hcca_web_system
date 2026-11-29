@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, BookUser, ChevronRight, Puzzle, Users } from "lucide-react";
+import { AlertTriangle, ChevronRight } from "lucide-react";
 import { adminApi, auditLogsApi, systemApi, type ModuleStatus } from "@/lib/api";
 import { usePermissions } from "@/hooks/usePermissions";
 import type { AuditLogOut } from "@/lib/types";
@@ -14,41 +14,11 @@ import NavIcon from "@/components/layout/NavIcon";
 
 /* ── 小元件 ──────────────────────────────────────────────────────────────── */
 
-function Panel({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+function Figure({ label, value, warn, href }: { label: string; value: number | null; warn?: boolean; href: string }) {
   return (
-    <section className={`rounded-md ${className}`} style={{ border: "1px solid var(--border)" }}>
-      {children}
-    </section>
-  );
-}
-
-function StatCard({
-  icon,
-  label,
-  value,
-  warn,
-  href,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: number | null;
-  warn?: boolean;
-  href: string;
-}) {
-  return (
-    <Link href={href} style={{ textDecoration: "none" }}>
-      <Panel className="p-4 flex flex-col gap-1 transition-colors hover:bg-[var(--bg-hover)]">
-        <div className="flex items-center gap-1.5 text-xs" style={{ color: warn && value ? "var(--danger)" : "var(--text-muted)" }}>
-          {icon}
-          <span>{label}</span>
-        </div>
-        <p
-          className="text-2xl font-semibold"
-          style={{ color: warn && value ? "var(--danger)" : "var(--text-primary)" }}
-        >
-          {value === null ? "—" : value}
-        </p>
-      </Panel>
+    <Link href={href}>
+      <span>{label}</span>
+      <strong data-warn={warn && value ? "" : undefined}>{value === null ? "—" : value.toLocaleString("zh-TW")}</strong>
     </Link>
   );
 }
@@ -147,7 +117,7 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <div className="p-5 md:p-6 max-w-5xl mx-auto space-y-6">
+    <div className="admin-hub p-5 md:p-6 max-w-5xl mx-auto">
 
       {/* 維護模式警示 */}
       {maintenance?.enabled && (
@@ -181,31 +151,17 @@ export default function AdminDashboardPage() {
         管理中心
       </h1>
 
-      {canAccessAdmin && <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-        <StatCard
-          href="/admin/people"
-          icon={<Users size={13} />}
-          label="活躍人員"
-          value={loading ? null : userCount}
-        />
-        <StatCard
-          href="/admin/modules"
-          icon={<Puzzle size={13} />}
-          label="關閉模組"
-          value={loading ? null : downModules}
-          warn
-        />
-        <StatCard
-          href="/admin/people?section=organization"
-          icon={<BookUser size={13} />}
-          label="組織職位"
-          value={loading ? null : positionCount}
-        />
-      </div>}
+      {canAccessAdmin && (
+        <div className="admin-hub-figures">
+          <Figure href="/admin/people" label="活躍人員" value={loading ? null : userCount} />
+          <Figure href="/admin/modules" label="關閉模組" value={loading ? null : downModules} warn />
+          <Figure href="/admin/people?section=organization" label="組織職位" value={loading ? null : positionCount} />
+        </div>
+      )}
 
       {toolSections.map((section) => (
-        <section key={section.id} aria-labelledby={`${section.id}-heading`}>
-          <h2 id={`${section.id}-heading`} className="mb-2 text-sm font-semibold" style={{ color: "var(--text-secondary)" }}>
+        <section key={section.id} className="admin-hub-section" aria-labelledby={`${section.id}-heading`}>
+          <h2 id={`${section.id}-heading`}>
             {section.heading}
           </h2>
           <ul className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -228,25 +184,16 @@ export default function AdminDashboardPage() {
 
       {/* 最近稽核紀錄 */}
       {canAccessAdmin && recentLogs.length > 0 && (
-        <Panel>
-          <div
-            className="flex items-center justify-between px-4 py-3"
-            style={{ borderBottom: "1px solid var(--border)" }}
-          >
-            <h2 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-              最近操作紀錄
-            </h2>
-            <Link
-              href="/audit-logs"
-              className="text-xs"
-              style={{ color: "var(--primary-text)", textDecoration: "none" }}
-            >
-              查看全部 →
+        <section className="admin-hub-section" aria-labelledby="admin-recent-logs-heading">
+          <h2 id="admin-recent-logs-heading" className="flex items-center justify-between gap-4">
+            最近操作紀錄
+            <Link href="/audit-logs" className="text-sm font-medium" style={{ color: "var(--primary-text)", textDecoration: "none" }}>
+              查看全部
             </Link>
-          </div>
+          </h2>
           <ul className="divide-y" style={{ borderColor: "var(--border)" }}>
             {recentLogs.map((log) => (
-              <li key={log.id} className="flex items-start gap-3 px-4 py-2.5">
+              <li key={log.id} className="flex items-start gap-3 py-2.5">
                 <div
                   className="mt-0.5 w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-semibold"
                   style={{
@@ -271,7 +218,7 @@ export default function AdminDashboardPage() {
               </li>
             ))}
           </ul>
-        </Panel>
+        </section>
       )}
 
     </div>

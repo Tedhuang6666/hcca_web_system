@@ -114,10 +114,10 @@
 #campus-news-title { scroll-margin-top: 6.5rem; }
 .campus-section-heading h2 {
   margin: 0;
-  font-size: clamp(1.5rem, 2.3vw, 2rem);
+  font-size: clamp(1.75rem, 3.4vw, 3rem);
   font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
 }
 .campus-section-heading > a {
   display: inline-flex;
@@ -144,9 +144,9 @@
 .campus-status { color: var(--public-accent-text); font-weight: 700; }
 .campus-news-lead h3 {
   margin: 0.875rem 0 0;
-  font-size: clamp(1.5rem, 2.6vw, 2.25rem);
+  font-size: clamp(1.75rem, 3.3vw, 2.75rem);
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 1.3;
   letter-spacing: -0.015em;
   line-break: strict;
   overflow-wrap: anywhere;
@@ -156,10 +156,12 @@
 .campus-news-lead h3 a:hover { color: var(--public-accent-text); text-decoration-thickness: 2px; }
 .campus-news-list { margin: 0; padding: 0; border-top: var(--home-hairline); list-style: none; }
 .campus-news-list li { border-bottom: var(--home-hairline); }
-.campus-news-list a { display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: baseline; gap: 1rem; min-height: 56px; padding-block: 0.875rem; color: var(--public-text); text-decoration: none; }
+.campus-news-list a { display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: baseline; gap: 0.125rem 1rem; min-height: 56px; padding-block: 0.875rem; color: var(--public-text); text-decoration: none; }
 .campus-news-list time { color: var(--public-muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
-.campus-news-list a > span { font-weight: 600; line-height: 1.65; text-wrap: pretty; }
-.campus-news-list a:hover > span { color: var(--public-accent-text); }
+.campus-news-list a > span { grid-column: 2; font-weight: 600; line-height: 1.65; text-wrap: pretty; }
+/* 發布機關是條目的副標，排在標題上方的同一欄，不另佔一欄。 */
+.campus-news-list a > span:not(:last-child) { color: var(--public-muted); font-size: 0.8125rem; font-weight: 400; line-height: 1.5; }
+.campus-news-list a:hover > span:last-child { color: var(--public-accent-text); }
 .campus-participation { display: grid; margin-top: 1.5rem; }
 .campus-survey { display: grid; gap: 0.375rem; border-top: 1px solid var(--public-text); padding-block: 0.875rem 1rem; color: var(--public-text); text-decoration: none; }
 .campus-survey .campus-meta { color: var(--public-accent-text); font-weight: 600; }
@@ -200,7 +202,7 @@
 .campus-story-media img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
 .campus-story + .campus-story { border-top: var(--home-hairline); }
 .campus-story h3 { margin: 0.5rem 0 0; font-size: 1.125rem; font-weight: 600; line-height: 1.6; text-wrap: pretty; }
-.campus-story-lead h3 { max-width: 24ch; font-size: clamp(1.5rem, 2.6vw, 2.25rem); font-weight: 700; line-height: 1.35; letter-spacing: -0.015em; text-wrap: balance; }
+.campus-story-lead h3 { max-width: 24ch; font-size: clamp(1.75rem, 3.3vw, 2.75rem); font-weight: 700; line-height: 1.3; letter-spacing: -0.015em; text-wrap: balance; }
 .campus-story h3 a { color: inherit; text-decoration: none; }
 .campus-story h3 a:hover { color: var(--public-accent-text); }
 .campus-story p { max-width: 40rem; margin: 0.875rem 0 0; color: var(--public-secondary); line-height: 1.85; }
@@ -302,19 +304,19 @@
 }
 
 /* 底線不突然出現，而是從字下方收攏到位。 */
-:is(.campus-news-list a > span, .campus-survey strong, .campus-story h3 a, .campus-news-lead h3 a, .campus-product strong) {
+:is(.campus-news-list a > span:last-child, .campus-survey strong, .campus-story h3 a, .campus-news-lead h3 a, .campus-product strong) {
   text-decoration: underline;
   text-decoration-color: transparent;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.6em;
 }
-:is(.campus-news-list a:hover > span, .campus-survey:hover strong, .campus-story h3 a:hover, .campus-news-lead h3 a:hover, .campus-product:hover strong) {
+:is(.campus-news-list a:hover > span:last-child, .campus-survey:hover strong, .campus-story h3 a:hover, .campus-news-lead h3 a:hover, .campus-product:hover strong) {
   text-decoration-color: currentColor;
   text-underline-offset: 0.25em;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :is(.campus-news-list a > span, .campus-survey strong, .campus-story h3 a, .campus-news-lead h3 a, .campus-product strong) {
+  :is(.campus-news-list a > span:last-child, .campus-survey strong, .campus-story h3 a, .campus-news-lead h3 a, .campus-product strong) {
     transition: color 200ms var(--home-ease-out), text-decoration-color 200ms var(--home-ease-out), text-underline-offset 320ms var(--home-ease-out);
   }
   .campus-services a::before { transition: clip-path 460ms var(--home-ease-out); }

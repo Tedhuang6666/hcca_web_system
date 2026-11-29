@@ -368,8 +368,8 @@ export default function Sidebar() {
 
       {/* Logo */}
       <div
-        className="flex items-center gap-3 px-5 flex-shrink-0"
-        style={{ height: "60px", borderBottom: "1px solid var(--sidebar-border)" }}>
+        className="sidebar-masthead flex items-center gap-3 px-5 flex-shrink-0"
+        style={{ height: "56px" }}>
         <Link
           href={isLoggedIn ? "/dashboard" : "/"}
           className="flex items-center gap-3 min-w-0"
