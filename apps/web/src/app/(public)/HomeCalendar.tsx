@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { CalendarPlus, ChevronLeft, ChevronRight } from "lucide-react";
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import PublicLoadFailure from "@/components/site/PublicLoadFailure";
 import { agenciesApi } from "@/lib/api";
@@ -44,9 +44,39 @@ export default function HomeCalendar({ events, firstMonth }: {
   firstMonth: string;
 }) {
   const [month, setMonth] = useState(firstMonth);
+  const [additionalEvents, setAdditionalEvents] = useState<CalendarEventOut[]>([]);
+  const [loadingMonth, setLoadingMonth] = useState<string | null>(null);
+  const [failedMonth, setFailedMonth] = useState<string | null>(null);
+  const loadedMonths = useRef(new Set(
+    Array.from({ length: MONTHS_SHOWN }, (_, index) => shiftMonth(firstMonth, index)),
+  ));
   const [origin, setOrigin] = useState(`https://${BRANDING.domain}`);
   const [memberAgencyIds, setMemberAgencyIds] = useState<Set<string>>(() => new Set());
   useEffect(() => { setOrigin(window.location.origin); }, []);
+  useEffect(() => {
+    setLoadingMonth(null);
+    setFailedMonth(null);
+    if (events === null || loadedMonths.current.has(month)) return;
+
+    let active = true;
+    setLoadingMonth(month);
+    const endDate = new Date(`${shiftMonth(month, 1)}-01T00:00:00Z`);
+    endDate.setUTCDate(0);
+    agenciesApi.calendar(`${month}-01`, endDate.toISOString().slice(0, 10))
+      .then((monthEvents) => {
+        if (!active) return;
+        loadedMonths.current.add(month);
+        setAdditionalEvents((current) => {
+          const combined = new Map(current.map((event) => [event.id, event]));
+          monthEvents.forEach((event) => combined.set(event.id, event));
+          return [...combined.values()];
+        });
+      })
+      .catch(() => { if (active) setFailedMonth(month); })
+      .finally(() => { if (active) setLoadingMonth(null); });
+
+    return () => { active = false; };
+  }, [events, month]);
   useEffect(() => {
     let active = true;
     agenciesApi.calendarAudience()
@@ -59,10 +89,15 @@ export default function HomeCalendar({ events, firstMonth }: {
     || (event.emphasis_audience === "agency_members" && Boolean(event.agency_id && memberAgencyIds.has(event.agency_id)));
 
   const today = taipeiDate(new Date());
-  const lastMonth = shiftMonth(firstMonth, MONTHS_SHOWN - 1);
-  const byDay = useMemo(() => eventsByDay(events ?? [], `${month}-01`, `${shiftMonth(month, 1)}-01`), [events, month]);
-  const monthEvents = useMemo(() => (events ?? []).filter((event) =>
-    event.date < `${shiftMonth(month, 1)}-01` && (event.end_date ?? event.date) >= `${month}-01`), [events, month]);
+  const calendarEvents = useMemo(() => {
+    if (events === null) return null;
+    const combined = new Map(events.map((event) => [event.id, event]));
+    additionalEvents.forEach((event) => combined.set(event.id, event));
+    return [...combined.values()];
+  }, [additionalEvents, events]);
+  const byDay = useMemo(() => eventsByDay(calendarEvents ?? [], `${month}-01`, `${shiftMonth(month, 1)}-01`), [calendarEvents, month]);
+  const monthEvents = useMemo(() => (calendarEvents ?? []).filter((event) =>
+    event.date < `${shiftMonth(month, 1)}-01` && (event.end_date ?? event.date) >= `${month}-01`), [calendarEvents, month]);
   const weekSegments = useMemo(() => calendarWeekSegments(month, monthEvents
     .filter((event) => (event.end_date ?? event.date) > event.date)
     .map((event) => ({ key: event.id, start: event.date, end: event.end_date ?? event.date, value: event }))), [month, monthEvents]);
@@ -87,11 +122,11 @@ export default function HomeCalendar({ events, firstMonth }: {
         <div className="campus-calendar-layout">
           <div className="campus-calendar-month">
             <div className="campus-calendar-nav">
-              <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} disabled={month <= firstMonth} aria-label="上個月">
+              <button type="button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="上個月">
                 <ChevronLeft size={18} aria-hidden />
               </button>
               <strong aria-live="polite">{year} 年 {monthNumber} 月</strong>
-              <button type="button" onClick={() => setMonth(shiftMonth(month, 1))} disabled={month >= lastMonth} aria-label="下個月">
+              <button type="button" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="下個月">
                 <ChevronRight size={18} aria-hidden />
               </button>
             </div>
@@ -160,7 +195,11 @@ export default function HomeCalendar({ events, firstMonth }: {
           </div>
 
           <div className="campus-calendar-list">
-            {monthEvents.length === 0 ? (
+            {loadingMonth === month ? (
+              <p className="campus-empty" role="status">載入行事曆中…</p>
+            ) : failedMonth === month ? (
+              <p className="campus-empty" role="alert">無法取得行事曆，請切換月份後再返回重試。</p>
+            ) : monthEvents.length === 0 ? (
               <p className="campus-empty">這個月沒有排定的日程</p>
             ) : (
               <ul>

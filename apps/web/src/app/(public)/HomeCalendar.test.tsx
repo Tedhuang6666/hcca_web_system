@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CalendarEventOut } from "@/lib/types";
@@ -6,7 +6,8 @@ import type { CalendarEventOut } from "@/lib/types";
 import HomeCalendar from "./HomeCalendar";
 
 const calendarAudience = vi.hoisted(() => vi.fn(() => Promise.resolve([] as string[])));
-vi.mock("@/lib/api", () => ({ agenciesApi: { calendarAudience } }));
+const calendar = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api", () => ({ agenciesApi: { calendar, calendarAudience } }));
 
 function event(overrides: Partial<CalendarEventOut>): CalendarEventOut {
   return {
@@ -18,7 +19,11 @@ function event(overrides: Partial<CalendarEventOut>): CalendarEventOut {
 }
 
 describe("HomeCalendar", () => {
-  beforeEach(() => { calendarAudience.mockResolvedValue([]); });
+  beforeEach(() => {
+    calendarAudience.mockResolvedValue([]);
+    calendar.mockReset();
+    calendar.mockResolvedValue([]);
+  });
 
   it("lists the month's events with Google Calendar actions and switches months", () => {
     render(
@@ -47,13 +52,47 @@ describe("HomeCalendar", () => {
     expect(within(list).getAllByRole("link", { name: "加到 Google 日曆" })).toHaveLength(1);
     expect(screen.queryByText("期末大會")).toBeNull();
 
-    expect(screen.getByRole("button", { name: "上個月" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "上個月" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "下個月" }));
     expect(screen.getByText("2027 年 1 月")).toBeInTheDocument();
     expect(screen.getAllByText("期末大會").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "下個月" }));
     expect(screen.getByText("這個月沒有排定的日程")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "下個月" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "下個月" })).toBeEnabled();
+  });
+
+  it("loads events while navigating both earlier and later than the initial months", async () => {
+    calendar
+      .mockResolvedValueOnce([event({ id: "agency:previous", date: "2026-11-09", title: "校慶" })])
+      .mockResolvedValueOnce([event({ id: "agency:future", date: "2027-03-12", title: "春季大會" })]);
+
+    render(<HomeCalendar firstMonth="2026-12" events={[event({})]} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "上個月" }));
+    expect(await screen.findByRole("link", { name: "校慶" })).toBeInTheDocument();
+    expect(calendar).toHaveBeenNthCalledWith(1, "2026-11-01", "2026-11-30");
+
+    for (let index = 0; index < 4; index += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "下個月" }));
+    }
+
+    expect(await screen.findByRole("link", { name: "春季大會" })).toBeInTheDocument();
+    expect(calendar).toHaveBeenNthCalledWith(2, "2027-03-01", "2027-03-31");
+  });
+
+  it("shows a loading state and recovery guidance when another month fails to load", async () => {
+    let rejectRequest: (reason?: unknown) => void = () => undefined;
+    calendar.mockImplementationOnce(() => new Promise((_resolve, reject) => {
+      rejectRequest = reject;
+    }));
+
+    render(<HomeCalendar firstMonth="2026-12" events={[event({})]} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "上個月" }));
+    expect(screen.getByRole("status")).toHaveTextContent("載入行事曆中");
+    await act(async () => { rejectRequest(new Error("network unavailable")); });
+    expect(await screen.findByRole("alert")).toHaveTextContent("無法取得行事曆");
+    expect(screen.getByRole("alert")).toHaveTextContent("切換月份後再返回重試");
   });
 
   it("shows a load failure instead of an empty calendar when the API fails", () => {
