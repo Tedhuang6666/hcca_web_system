@@ -306,9 +306,6 @@ export default function LiveElectionBoard({
               <h1 className={`${vertical ? "text-5xl" : "text-3xl sm:text-4xl lg:text-5xl"} mt-3 font-semibold leading-tight`}>
                 {summary.title}
               </h1>
-              <p className="mt-3 text-sm leading-6 text-[#aebeca]">
-                {isClosed ? "開票作業已完成，以下為最終結果。" : "票數由現場開票事件即時計算，頁面會自動更新。"}
-              </p>
             </div>
             <div className="flex flex-wrap items-center gap-3 lg:justify-end">
               <span className={`inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold ${state.tone}`}>

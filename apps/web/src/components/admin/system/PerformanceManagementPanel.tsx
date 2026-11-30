@@ -202,9 +202,9 @@ export default function PerformanceManagementPanel() {
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="公文效率摘要">
         {[
-          ["平均處理時間", fmtHours(efficiency?.avg_processing_hours ?? null), "已完成公文送審到結案的平均時間"],
-          ["公文總量", String(efficiency?.total_documents ?? 0), "符合目前篩選條件的公文數"],
-          ["已結案", String(efficiency?.completed_documents ?? 0), "已有 completed_at 的公文"],
+          ["平均處理時間", fmtHours(efficiency?.avg_processing_hours ?? null), ""],
+          ["公文總量", String(efficiency?.total_documents ?? 0), ""],
+          ["已結案", String(efficiency?.completed_documents ?? 0), ""],
           ["逾期率", overdueRate, `${efficiency?.overdue_count ?? 0} 件目前逾期未完成`],
         ].map(([label, value, desc]) => (
           <div key={label} className="card p-5">
@@ -212,7 +212,7 @@ export default function PerformanceManagementPanel() {
             <p className="mt-2 text-3xl font-bold leading-none text-fg-primary!">
               {loading ? "..." : value}
             </p>
-            <p className="mt-2 text-xs text-fg-muted!">{desc}</p>
+            {desc && <p className="mt-2 text-xs text-fg-muted!">{desc}</p>}
           </div>
         ))}
       </section>
@@ -687,14 +687,14 @@ function ProductAnalyticsSection({
 
       <div className="grid gap-3 sm:grid-cols-3" aria-label="平台使用摘要">
         {[
-          ["期間新增帳號", number.format(data?.total_users ?? 0), "依帳號建立時間統計"],
-          ["頁面總瀏覽", number.format(data?.total_page_views ?? 0), "已登入使用者的頁面瀏覽"],
-          ["活躍頁面", number.format(data?.active_pages ?? 0), "期間內有瀏覽紀錄的頁面"],
+          ["期間新增帳號", number.format(data?.total_users ?? 0), ""],
+          ["頁面總瀏覽", number.format(data?.total_page_views ?? 0), ""],
+          ["活躍頁面", number.format(data?.active_pages ?? 0), ""],
         ].map(([label, value, description]) => (
           <div key={label} className="border-t pt-3 border-border-strong!">
             <p className="text-xs text-fg-muted!">{label}</p>
             <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
-            <p className="mt-1 text-xs text-fg-muted!">{description}</p>
+            {description && <p className="mt-1 text-xs text-fg-muted!">{description}</p>}
           </div>
         ))}
       </div>

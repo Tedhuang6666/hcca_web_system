@@ -671,9 +671,6 @@ export default function NewSurveyPage() {
                 <p className="text-xs font-medium text-fg-secondary!" >
                   公告設定（選填）
                 </p>
-                <p className="mt-1 text-xs text-fg-muted!" >
-                  儲存後同步至公告。
-                </p>
               </div>
               <div>
                 <Label>公告標題</Label>

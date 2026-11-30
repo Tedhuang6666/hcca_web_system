@@ -207,7 +207,7 @@ export default function ShopTargetPicker({ label, value, onChange, productId = n
           setBulk({ key: next.join("\n"), text: event.target.value });
           onChange(next);
         }} />
-      <p id={`${id}-bulk-help`} className="mt-2 text-sm" style={{ color: "var(--text-secondary)" }}>貼上後會自動核對並顯示姓名與班級，重複資料只保留一筆。最多 {max.toLocaleString()} 人；姓名請用上方搜尋後選取。</p>
+      <p id={`${id}-bulk-help`} className="mt-2 text-sm" style={{ color: "var(--text-secondary)" }}>最多 {max.toLocaleString()} 人；姓名請用上方搜尋選取。</p>
     </details>
     {(invalid.length > 0 || value.length > max) && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>
       {value.length > max ? `名單超過 ${max.toLocaleString()} 人，請刪減後再儲存。` : `「${invalid.slice(0, 3).join("、")}」不是學號或 Email，姓名請用上方搜尋後選取。`}

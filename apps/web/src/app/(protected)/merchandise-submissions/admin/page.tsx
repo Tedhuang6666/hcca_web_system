@@ -341,7 +341,7 @@ export default function MerchandiseSubmissionsAdminPage() {
                   })
                 }
                 className="input min-h-24 w-full py-2"
-                placeholder="儲存後會自動發布到公告模組，支援 Markdown。"
+                placeholder="支援 Markdown。"
               />
             </label>
             <label className="sm:col-span-2 xl:col-span-3">

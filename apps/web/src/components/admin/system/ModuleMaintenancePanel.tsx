@@ -236,14 +236,9 @@ export default function ModuleMaintenancePanel() {
         </div>
       </div>
 
-      <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-4 text-xs text-[var(--text-muted)] leading-relaxed">
-        可將單一功能模組設為<strong className="text-[var(--text-secondary)]">維護</strong>或直接
-        <strong className="text-[var(--text-secondary)]">關閉</strong>。
-        關閉時會隱藏相關導覽，直接連結也只顯示「系統關閉中」；
-        維護時只有該模組的 API 與頁面停用，平台其他功能不受影響。
-        模組大量錯誤時會自動進入維護（自動，冷卻時間指數退避），冷卻後 half-open 探測通過自動恢復；
-        1h 內累計跳閘 3–7 次（依嚴重度）會升級為手動維護，需「嘗試恢復」或「重啟」介入。
-      </div>
+      <p className="text-xs text-[var(--text-muted)]">
+        維護或關閉僅影響該模組；關閉時相關頁面與導覽會停用。
+      </p>
 
       {modules.length === 0 ? (
         <EmptyRow text={loading ? "載入中…" : "沒有可管理的模組。"} />

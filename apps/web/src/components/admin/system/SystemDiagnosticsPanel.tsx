@@ -152,7 +152,6 @@ export default function SystemDiagnosticsPanel() {
                 <p className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)]">
                   <GitCommitHorizontal size={15} aria-hidden /> 版本與部署狀態
                 </p>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">大版本・主版本・實版本・功能版本・commit 次數</p>
               </div>
               {version && <VersionStatus status={version.sync_status} />}
             </div>

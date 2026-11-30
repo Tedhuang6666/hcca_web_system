@@ -250,8 +250,8 @@ export default function NavigationSettingsPage() {
             <h2 className="text-sm font-semibold">導覽項目</h2>
             <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
               {surface === "mobile"
-                ? `固定 ${MOBILE_NAV_MIN_ITEMS} 個入口；點擊方格更換功能，拖曳可交換排序`
-                : `目前顯示 ${visibleCount} 個可用項目；拖曳可排序`}
+                ? `固定 ${MOBILE_NAV_MIN_ITEMS} 個入口`
+                : `目前顯示 ${visibleCount} 個可用項目`}
             </p>
           </div>
           <div className="inline-flex rounded-md p-1" style={{ border: "1px solid var(--border)" }}>
