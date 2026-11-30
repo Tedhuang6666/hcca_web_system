@@ -66,10 +66,10 @@ export default async function NewsPage() {
           {remaining.map((item) => (
             <li key={item.id}>
               <Link href={`/news/${item.id}`}>
-                <time dateTime={item.published_at ?? item.created_at}>
+                <time className="public-news-row-date" dateTime={item.published_at ?? item.created_at}>
                   {dateFormatter.format(new Date(item.published_at ?? item.created_at))}
                 </time>
-                <span>{item.org_name || "全站公告"}</span>
+                <span className="public-news-row-category">{item.org_name || "全站公告"}</span>
                 <span className="public-news-row-copy">
                   <span className="public-news-row-heading">
                     <h2>{item.title}</h2>
@@ -83,7 +83,7 @@ export default async function NewsPage() {
                     </span>
                   )}
                 </span>
-                <ArrowRight size={18} aria-hidden />
+                <ArrowRight className="public-news-row-arrow" size={18} aria-hidden />
               </Link>
             </li>
           ))}
