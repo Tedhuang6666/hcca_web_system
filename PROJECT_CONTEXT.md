@@ -33,7 +33,7 @@ apps/api/src/api/
   core/                 config、database、security、celery_app、cache、module_registry
   dependencies/         auth 與 router 權限注入
   routers/              HTTP 路由與參數；查入口先來這裡
-  services/             業務邏輯；document/、governance/、shop/ 已是套件，其他依實際模組檔案維護
+  services/             業務邏輯；document/、shop/ 已是套件，其他依實際模組檔案維護
   models/               SQLAlchemy 定義
   schemas/              請求與回應 Pydantic 型別
   email/                模板與 renderer；node_modules/、compiled/ 按需處理

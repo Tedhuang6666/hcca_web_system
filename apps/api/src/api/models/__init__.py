@@ -121,26 +121,6 @@ from api.models.finance import (  # noqa: F401
     JournalStatus,
 )
 from api.models.gallery_sync import GalleryDriveSync  # noqa: F401
-from api.models.governance import (  # noqa: F401
-    AutomationRule,
-    AutomationRuleStatus,
-    CaseStatus,
-    Decision,
-    DecisionStatus,
-    EntityRelation,
-    GovernanceCase,
-    GovernanceDiscordEventRoute,
-    GovernanceDiscordWorkspace,
-    GovernanceEventType,
-    Matter,
-    MatterPriority,
-    MatterResource,
-    MatterResourceType,
-    MatterStatus,
-    MatterType,
-    MatterVisibility,
-    TimelineEvent,
-)
 from api.models.judicial_petition import (  # noqa: F401
     JudicialPetition,
     JudicialPetitionStatus,

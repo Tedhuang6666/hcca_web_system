@@ -16,8 +16,6 @@ from sqlalchemy import DateTime, Uuid, create_engine, inspect, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.schema import MetaData
 
-from api.models.governance import GovernanceCase, Matter
-
 API_ROOT = Path(__file__).resolve().parents[2] / "apps/api"
 
 
@@ -64,18 +62,21 @@ class MigrationBaselineTests(unittest.TestCase):
             matter_id, case_id, program_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
             with engines[1].begin() as connection:
                 connection.execute(
-                    Matter.__table__.insert().values(
-                        id=matter_id,
-                        title="保留的現行事情",
-                        matter_type="administration",
-                    )
+                    text(
+                        "INSERT INTO matters (id, title, matter_type, priority, visibility, status, "
+                        "progress_percent, meta, is_active, created_at, updated_at) VALUES "
+                        "(:id, '退役事情', 'administration', 'normal', 'internal', 'active', "
+                        "0, '{}', true, now(), now())"
+                    ),
+                    {"id": matter_id},
                 )
                 connection.execute(
-                    GovernanceCase.__table__.insert().values(
-                        id=case_id,
-                        matter_id=matter_id,
-                        title="保留的現行案件",
-                    )
+                    text(
+                        "INSERT INTO governance_cases (id, matter_id, title, case_type, status, "
+                        "meta, is_active, created_at, updated_at) VALUES "
+                        "(:id, :matter_id, '退役案件', 'general', 'todo', '{}', true, now(), now())"
+                    ),
+                    {"id": case_id, "matter_id": matter_id},
                 )
                 connection.execute(
                     text(
@@ -90,24 +91,8 @@ class MigrationBaselineTests(unittest.TestCase):
                 )
             migrate(engines[1])
             with engines[1].begin() as connection:
-                self.assertEqual(
-                    connection.scalar(select(Matter.title).where(Matter.id == matter_id)),
-                    "保留的現行事情",
-                )
-                self.assertEqual(
-                    connection.scalar(
-                        select(GovernanceCase.matter_id).where(GovernanceCase.id == case_id)
-                    ),
-                    matter_id,
-                )
-                self.assertNotIn(
-                    "program_id",
-                    {c["name"] for c in inspect(connection).get_columns("governance_cases")},
-                )
-                connection.execute(
-                    GovernanceCase.__table__.delete().where(GovernanceCase.id == case_id)
-                )
-                connection.execute(Matter.__table__.delete().where(Matter.id == matter_id))
+                tables = set(inspect(connection).get_table_names())
+                self.assertFalse({"matters", "governance_cases", "programs"} & tables)
             with engines[1].begin() as connection:
                 self.assertEqual(connection.scalar(text("SELECT value FROM baseline_probe")), 42)
                 connection.exec_driver_sql("DROP TABLE baseline_probe")

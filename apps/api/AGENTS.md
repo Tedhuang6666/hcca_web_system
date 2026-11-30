@@ -2,7 +2,7 @@
 
 繼承根目錄 [AGENTS.md](../../AGENTS.md)。下列命令從 repository 根目錄執行。
 
-- 已拆成 service 套件的領域目前為 `document/`、`governance/`、`shop/`；其他 service 先依實際來源檔判斷，並追 re-export 到實作。
+- 已拆成 service 套件的領域目前為 `document/`、`shop/`；其他 service 先依實際來源檔判斷，並追 re-export 到實作。
 - 修改依賴看 `apps/api/pyproject.toml`，lint／pytest／coverage／mypy gate 的共同設定在根 `pyproject.toml`。
 - `uv run --project` 不切換 cwd。Alembic 必須用 `uv run --locked --directory apps/api alembic ...`。
 - PostgreSQL fixture 由正式 migration 基線建立隔離 schema，再清空種子列供案例自行建資料。

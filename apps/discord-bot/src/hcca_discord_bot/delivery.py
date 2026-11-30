@@ -371,82 +371,6 @@ async def _activity_workspace_sync(
     }
 
 
-async def _governance_workspace_sync(
-    client: discord.Client, payload: dict[str, Any]
-) -> dict[str, Any]:
-    guild = client.get_guild(int(payload["guild_id"]))
-    if guild is None:
-        raise LookupError(f"Discord guild {payload['guild_id']} is unavailable")
-    if payload.get("mode") == "existing":
-        if not payload.get("discussion_channel_id"):
-            raise ValueError("Existing governance workspace requires discussion_channel_id")
-        return {
-            "category_id": payload.get("category_id"),
-            "discussion_channel_id": payload.get("discussion_channel_id"),
-            "announcement_channel_id": payload.get("announcement_channel_id"),
-            "staff_channel_id": payload.get("staff_channel_id"),
-        }
-
-    roles = [
-        role
-        for role_id in payload.get("org_role_ids", [])
-        if (role := guild.get_role(int(role_id))) is not None
-    ]
-    if payload.get("mention_role_id"):
-        mention_role = guild.get_role(int(payload["mention_role_id"]))
-        if mention_role is not None and mention_role not in roles:
-            roles.append(mention_role)
-    overwrites: dict[discord.Role | discord.Member, discord.PermissionOverwrite] = {
-        guild.default_role: discord.PermissionOverwrite(view_channel=False),
-    }
-    for role in roles:
-        overwrites[role] = discord.PermissionOverwrite(
-            view_channel=True,
-            send_messages=True,
-            read_message_history=True,
-        )
-    category = None
-    if payload.get("category_id"):
-        candidate = guild.get_channel(int(payload["category_id"]))
-        if isinstance(candidate, discord.CategoryChannel):
-            category = candidate
-    name = str(payload.get("matter_name") or "治理事項")
-    if category is None:
-        category = await guild.create_category(
-            name[:100],
-            overwrites=overwrites,
-            reason="HCCA governance workspace sync",
-        )
-    else:
-        await category.edit(
-            name=name[:100],
-            overwrites=overwrites,
-            reason="HCCA governance workspace sync",
-        )
-
-    async def ensure(channel_id: str | None, channel_name: str) -> discord.TextChannel:
-        channel = guild.get_channel(int(channel_id)) if channel_id else None
-        if not isinstance(channel, discord.TextChannel):
-            return await guild.create_text_channel(
-                channel_name,
-                category=category,
-                overwrites=overwrites,
-                reason="HCCA governance workspace sync",
-            )
-        await channel.edit(category=category, overwrites=overwrites)
-        return channel
-
-    discussion = await ensure(payload.get("discussion_channel_id"), "事項討論")
-    announcement = await ensure(payload.get("announcement_channel_id"), "事項公告")
-    staff = await ensure(payload.get("staff_channel_id"), "核心工作區")
-    return {
-        "category_id": str(category.id),
-        "discussion_channel_id": str(discussion.id),
-        "announcement_channel_id": str(announcement.id),
-        "staff_channel_id": str(staff.id),
-    }
-
-
 async def dispatch(
     client: discord.Client,
     event_type: str,
@@ -462,8 +386,6 @@ async def dispatch(
         return await _create_petition_channel(client, payload)
     elif event_type == "discord.activity_workspace_sync":
         return await _activity_workspace_sync(client, payload)
-    elif event_type == "discord.governance_workspace_sync":
-        return await _governance_workspace_sync(client, payload)
     else:
         raise ValueError(f"Unsupported Discord event type: {event_type}")
     return {}

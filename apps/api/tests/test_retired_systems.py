@@ -12,7 +12,6 @@ from api.models.document import (
     DocumentStatus,
     DocumentVisibility,
 )
-from api.models.governance import EntityRelation, Matter
 from api.models.org import Org
 from api.models.petition import PetitionCase, PetitionPublicStatus, PetitionStatus, PetitionType
 from api.models.regulation import Regulation, RegulationCategory
@@ -49,9 +48,8 @@ async def test_context_omits_retired_matter_destinations(db_session, member_user
     org = Org(name="脈絡回歸組織")
     db_session.add(org)
     await db_session.flush()
-    matter = Matter(title="脈絡回歸事項", matter_type="administration")
     petition_type = PetitionType(name="脈絡回歸類型", responsible_org_id=org.id)
-    db_session.add_all([matter, petition_type])
+    db_session.add(petition_type)
     await db_session.flush()
     document = Document(
         serial_number=f"CTX-{uuid.uuid4().hex[:12]}",
@@ -77,18 +75,6 @@ async def test_context_omits_retired_matter_destinations(db_session, member_user
     )
     db_session.add_all([document, petition, regulation])
     await db_session.flush()
-    db_session.add(
-        EntityRelation(
-            matter_id=matter.id,
-            source_type="matter",
-            source_id=matter.id,
-            target_type="document",
-            target_id=document.id,
-            relation="source",
-            title="已退役的事項頁面",
-            href=f"/matters/{matter.id}",
-        )
-    )
     await db_session.flush()
 
     document_context = await document_approval_context(db_session, document.id)

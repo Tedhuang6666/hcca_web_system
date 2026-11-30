@@ -583,8 +583,6 @@ async def _create_petition_response(
         link=f"/petitions/manage?case={case_obj.id}",
         exclude_user_ids=(current_user.id,) if current_user else (),
     )
-    # 治理匯流：陳情建立經 audit_svc.record() 統一橋接進治理中樞（governance_events 登錄表），
-    # 不再於此手寫 ingest，避免雙重時間軸。
 
     _ph = get_posthog_client()
     if _ph:
