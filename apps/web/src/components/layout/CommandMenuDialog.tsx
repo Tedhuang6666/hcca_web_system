@@ -16,6 +16,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useRecentItems } from "@/hooks/useRecentItems";
 import { useModuleStatus } from "@/contexts/ModuleStatusContext";
 import { NAV_ID_TO_MODULE } from "@/lib/modules";
+import { visibleQuickActions } from "@/lib/quick-actions";
 import NavIcon from "./NavIcon";
 
 const ACTION_GROUPS = [
@@ -103,6 +104,8 @@ export default function CommandMenuDialog({ query, setQuery, onClose }: {
     return allNavActions.filter((item) => item.label.toLowerCase().includes(q));
   }, [query, allNavActions]);
 
+  const quickActions = useMemo(() => visibleQuickActions(can, query), [can, query]);
+
   const displayedGroups = query.trim()
     ? [{ heading: "符合的服務", items: filteredActions }]
     : actionGroups;
@@ -159,6 +162,24 @@ export default function CommandMenuDialog({ query, setQuery, onClose }: {
                       {kindLabel(item.kind)}
                     </span>
                   </span>
+                </Command.Item>
+              ))}
+            </Command.Group>
+          )}
+
+          {quickActions.length > 0 && (
+            <Command.Group heading="快速動作" className="mb-3">
+              {quickActions.map((action) => (
+                <Command.Item
+                  key={action.id}
+                  value={`quick-${action.label} ${action.keywords}`}
+                  onSelect={() => go(action.href)}
+                  className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm"
+                >
+                  <span className="flex flex-shrink-0" style={{ color: "var(--text-muted)" }}>
+                    <NavIcon iconKey={action.iconKey} size={16} />
+                  </span>
+                  <span>{action.label}</span>
                 </Command.Item>
               ))}
             </Command.Group>

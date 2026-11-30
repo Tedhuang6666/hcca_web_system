@@ -24,6 +24,10 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { PetitionLinkSelector, type PetitionLinkOption } from "@/components/documents/PetitionLinkSelector";
 
 const DeferredPanel = () => <div className="card min-h-24 animate-pulse" aria-hidden="true" />;
+const DocumentFollowUpActions = dynamic(
+  () => import("@/components/documents/DocumentFollowUpActions").then((module) => module.DocumentFollowUpActions),
+  { ssr: false },
+);
 const ApprovalPanel = dynamic(
   () => import("@/components/documents/ApprovalPanel").then((module) => module.ApprovalPanel),
   { loading: () => <DeferredPanel />, ssr: false },
@@ -694,6 +698,9 @@ export default function DocumentDetailPageClient({
               </svg>
               {resendEmailBusy ? "寄送中…" : "重寄 Email"}
             </button>
+          )}
+          {doc.status === "approved" && canEditSummary && (
+            <DocumentFollowUpActions doc={doc} canEmail={can("email:send")} canCalendar />
           )}
           {doc.status === "archived" && isCreator && can("document:archive") && (
             <button onClick={async () => { await documentsApi.unarchive(id); fetchDoc(); }}

@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Lock, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Lock, Mail, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Field, Select, TextArea, TextInput, Toggle } from "@/components/site/PublicSiteAdminFields";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
 import { usePermissions } from "@/hooks/usePermissions";
-import { agenciesApi, apiErrorMessage, orgsApi } from "@/lib/api";
+import { agenciesApi, apiErrorMessage, emailApi, orgsApi } from "@/lib/api";
+import { useRouter } from "next/navigation";
+import { buildEntryEmailDraft } from "@/components/documents/documentFollowUp";
 import {
   BRANCH_KINDS,
   BRANCH_META,
@@ -411,6 +413,22 @@ function EntriesPanel({ agency, canManageSurveys }: { agency: AgencyManageOut; c
   };
   const calendarBusy = Boolean(editing || choice || surveyEdit || googleEdit);
 
+  const router = useRouter();
+  const { canAny } = usePermissions();
+  const canEmail = canAny("email:send", "email:send_bulk");
+  const [emailingId, setEmailingId] = useState<string | null>(null);
+  const emailEntry = async (entry: AgencyEntryOut) => {
+    setEmailingId(entry.id);
+    try {
+      const message = await emailApi.createMessage(buildEntryEmailDraft(entry));
+      toast.success("寄信草稿已建立");
+      router.push(`/email?draft=${encodeURIComponent(message.id)}`);
+    } catch (cause) {
+      toast.error(apiErrorMessage(cause, "建立寄信草稿失敗"));
+      setEmailingId(null);
+    }
+  };
+
   const remove = async (entry: AgencyEntryOut) => {
     const ok = await confirmAction({
       title: `刪除「${entry.title}」？`,
@@ -539,6 +557,11 @@ function EntriesPanel({ agency, canManageSurveys }: { agency: AgencyManageOut; c
                 </p>
               </div>
               <div className="flex gap-1">
+                {canEmail && entry.occurred_on && (
+                  <button type="button" disabled={Boolean(editing) || emailingId !== null} className="btn btn-secondary" onClick={() => void emailEntry(entry)} aria-label={`寄「${entry.title}」活動通知`}>
+                    <Mail size={14} aria-hidden />
+                  </button>
+                )}
                 <button type="button" disabled={Boolean(editing)} className="btn btn-secondary" onClick={() => setEditing(entry)} aria-label={`編輯「${entry.title}」`}>
                   <Pencil size={14} aria-hidden />
                 </button>

@@ -46,6 +46,16 @@ import Combobox from "@/components/ui/Combobox";
 import type { ComboboxOption } from "@/components/ui/Combobox";
 import { SurveyMarkdown } from "@/components/surveys/SurveyMarkdown";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
+import dynamic from "next/dynamic";
+
+const SurveyEmailModal = dynamic(
+  () => import("@/components/surveys/SurveyFollowUpModals").then(module => module.SurveyEmailModal),
+  { ssr: false },
+);
+const SurveyPositionModal = dynamic(
+  () => import("@/components/surveys/SurveyFollowUpModals").then(module => module.SurveyPositionModal),
+  { ssr: false },
+);
 
 const DISPLAY_TYPES = new Set(["section_text", "page_break", "image", "video"]);
 
@@ -922,11 +932,15 @@ function surveyResponseUserKey(response: SurveyResponseAdminItem): string {
 /* ── 統計視圖（管理員） ───────────────────────────────────────────────────── */
 function StatsView({
   surveyId,
+  surveyTitle,
   questions,
 }: {
   surveyId: string;
+  surveyTitle: string;
   questions: SurveyQuestionOut[];
 }) {
+  const { can } = usePermissions();
+  const [followUp, setFollowUp] = useState<"email" | "positions" | null>(null);
   const [stats, setStats] = useState<SurveyStats | null>(null);
   const [responses, setResponses] = useState<SurveyResponseAdminItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1082,6 +1096,22 @@ function StatsView({
 
   return (
     <div className="space-y-4">
+      {followUp === "email" && (
+        <SurveyEmailModal
+          surveyTitle={surveyTitle}
+          questions={questions}
+          responses={responses}
+          onClose={() => setFollowUp(null)}
+        />
+      )}
+      {followUp === "positions" && (
+        <SurveyPositionModal
+          surveyTitle={surveyTitle}
+          questions={questions}
+          responses={responses}
+          onClose={() => setFollowUp(null)}
+        />
+      )}
       <section
         className="rounded-2xl p-4 sm:p-5 bg-elevated! border! border-border!"
         aria-label="問卷後台統計工具"
@@ -1094,6 +1124,16 @@ function StatsView({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {responses.length > 0 && can("email:send") && (
+              <button type="button" className="btn btn-ghost min-h-11 text-xs" onClick={() => setFollowUp("email")}>
+                寄信給填答者
+              </button>
+            )}
+            {responses.length > 0 && can("admin:all") && (
+              <button type="button" className="btn btn-ghost min-h-11 text-xs" onClick={() => setFollowUp("positions")}>
+                依填答指派職位
+              </button>
+            )}
             <AnimatedDownloadButton
               className="btn btn-ghost text-xs"
               request={() => surveysApi.exportSpreadsheet(surveyId)}
@@ -1788,7 +1828,7 @@ export default function SurveyDetailClient({
 
       {/* 統計 / 填答 */}
       {isAdmin && viewStats ? (
-        <StatsView surveyId={id} questions={survey.questions} />
+        <StatsView surveyId={id} surveyTitle={survey.title} questions={survey.questions} />
       ) : submitted ? (
         <section className="survey-response-receipt card space-y-3 p-5 text-center sm:p-8" aria-live="polite">
           <div className="survey-response-receipt-seal" aria-hidden="true">

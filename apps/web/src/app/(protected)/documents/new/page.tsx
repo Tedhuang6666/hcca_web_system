@@ -354,7 +354,10 @@ export default function NewDocumentPage() {
   const [subject, setSubject] = useState("");
   const [summary, setSummary] = useState("");
   const [touched, setTouched] = useState<Record<string, boolean>>({});
-  const [category, setCategory] = useState<DocumentCategory>("letter");
+  const [category, setCategory] = useState<DocumentCategory>(() => {
+    const requested = searchParams.get("category");
+    return CATEGORY_OPTIONS.find(option => option.value === requested)?.value ?? "letter";
+  });
   const isMeetingNotice = category === "meeting_notice";
   const isInspectionNotice = category === "inspection_notice";
   const isNotice = isMeetingNotice || isInspectionNotice;

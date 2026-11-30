@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => ({
   orgs: vi.fn(),
 }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({
     canAny: (...codes: string[]) => codes.some((code) => mocks.perms.has(code)),

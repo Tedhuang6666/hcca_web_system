@@ -12,7 +12,9 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { apiErrorMessage, merchandiseSubmissionsApi, orgsApi } from "@/lib/api";
+import { apiErrorMessage, emailApi, merchandiseSubmissionsApi, orgsApi } from "@/lib/api";
+import { useRouter } from "next/navigation";
+import { buildSurveyEmailDraft } from "@/app/(public)/surveys/[id]/surveyFollowUp";
 import { usePermissions } from "@/hooks/usePermissions";
 import {
   ItemEditor,
@@ -115,6 +117,41 @@ export default function MerchandiseSubmissionsAdminPage() {
       ].some((value) => value.toLocaleLowerCase("zh-TW").includes(query));
     });
   }, [reviewItemId, reviewStatus, reviewUserQuery, submissions]);
+  const router = useRouter();
+  const [emailing, setEmailing] = useState(false);
+  const emailFilteredSubmitters = async () => {
+    const seen = new Set<string>();
+    const recipients = filteredSubmissions.flatMap((submission) => {
+      const email = submission.submitter_email.trim().toLowerCase();
+      if (!email || seen.has(email)) return [];
+      seen.add(email);
+      const sameSubmitter = filteredSubmissions.filter(
+        (item) => item.submitter_email.trim().toLowerCase() === email,
+      );
+      return [{
+        responseId: submission.id,
+        user_id: null,
+        email: submission.submitter_email,
+        name: submission.submitter_name,
+        variables: { 投稿品項: [...new Set(sameSubmitter.map((item) => item.item_name))].join("、") },
+      }];
+    });
+    setEmailing(true);
+    try {
+      const message = await emailApi.createMessage(buildSurveyEmailDraft(
+        "校商投稿",
+        recipients,
+        [],
+        [{ key: "投稿品項", label: "投稿品項" }],
+        "感謝您參與校商投稿。",
+      ));
+      toast.success("寄信草稿已建立");
+      router.push(`/email?draft=${encodeURIComponent(message.id)}`);
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "建立寄信草稿失敗"));
+      setEmailing(false);
+    }
+  };
   const saveSettings = async () => {
     if (!settings) return;
     setSavingSettings(true);
@@ -669,7 +706,7 @@ export default function MerchandiseSubmissionsAdminPage() {
             </div>
           )}
           <div
-            className="mt-5 grid gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-4 sm:grid-cols-2 lg:grid-cols-[minmax(12rem,1fr)_minmax(15rem,1.4fr)_minmax(10rem,0.8fr)_auto]"
+            className="mt-5 grid gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] p-4 sm:grid-cols-2 lg:grid-cols-[minmax(12rem,1fr)_minmax(15rem,1.4fr)_minmax(10rem,0.8fr)_auto_auto]"
           >
             <label>
               <FieldCaption>投稿品項</FieldCaption>
@@ -733,6 +770,18 @@ export default function MerchandiseSubmissionsAdminPage() {
                 清除篩選
               </button>
             </div>
+            {can("email:send") && (
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  className="btn btn-ghost min-h-11 w-full"
+                  disabled={emailing || filteredSubmissions.length === 0}
+                  onClick={() => { void emailFilteredSubmitters(); }}
+                >
+                  {emailing ? "建立中…" : "寄信給篩選結果"}
+                </button>
+              </div>
+            )}
           </div>
           <p
             className="mt-4 text-sm text-[var(--text-secondary)]"
