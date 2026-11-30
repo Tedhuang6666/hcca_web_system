@@ -65,6 +65,10 @@ function ComposeInner() {
   const [activeDraftId, setActiveDraftId] = useState<string | null>(draftId);
   const requestedTemplateId = searchParams.get("template");
   const requestedListId = searchParams.get("list");
+  // 只接受站內路徑，避免被帶到外部網址
+  const rawFrom = searchParams.get("from") ?? "";
+  const returnHref = rawFrom.startsWith("/") && !rawFrom.startsWith("//") ? rawFrom : null;
+  const returnLabel = searchParams.get("from_label")?.slice(0, 80) || "上一頁";
 
   const [subject, setSubject] = useState("");
   const [currentStep, setCurrentStep] = useState(1);
@@ -1190,7 +1194,12 @@ function ComposeInner() {
             <Link href="/email/logs" className="btn btn-ghost btn-sm">寄信紀錄</Link>
           </div>
         </div>
-        {activeDraftId && (
+        {returnHref ? (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted!">
+            <span>這封草稿來自「{returnLabel}」，檢查收件人與內容後再寄出</span>
+            <Link href={returnHref} className="font-medium text-accent-text!">回到「{returnLabel}」</Link>
+          </p>
+        ) : activeDraftId && (
           <p className="text-xs text-fg-muted!">
             正在編輯雲端草稿
           </p>

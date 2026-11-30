@@ -61,6 +61,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "dashboard", href: "/dashboard", iconKey: "dashboard", label: "平台首頁", end: true },
   { id: "tasks", href: "/tasks", iconKey: "tasks", label: "我的待辦" },
   { id: "workItems", href: "/work-items", iconKey: "tasks", label: "我的工作" },
+  { id: "projects", href: "/projects", iconKey: "tasks", label: "活動與事情", perm: "project:manage" },
   { id: "announcements", href: "/announcements", iconKey: "announcement", label: "校內公告" },
   { id: "publicRegulations", href: "/regulations", iconKey: "regulations", label: "法規查詢" },
   { id: "publicDocuments", href: "/documents", iconKey: "documents", label: "公文查詢" },

@@ -1,0 +1,315 @@
+"""活動與事情工作台路由測試（apps/api/src/api/routers/projects.py）。"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime, timedelta
+
+from api.core.clock import local_today
+from api.models.agency import AgencyEntry, AgencyProfile
+from api.models.org import Org, Permission, Position, UserPosition
+from api.models.shop import Order, OrderStatus, ProductCategory
+from api.models.survey import Survey, SurveyResponse
+
+
+async def _grant(db_session, user, code: str) -> None:
+    org = Org(name=f"活動權限-{uuid.uuid4().hex[:6]}")
+    db_session.add(org)
+    await db_session.flush()
+    position = Position(org_id=org.id, name="活動總召")
+    db_session.add(position)
+    await db_session.flush()
+    db_session.add_all(
+        [
+            Permission(position_id=position.id, code=code),
+            UserPosition(
+                user_id=user.id,
+                position_id=position.id,
+                start_date=local_today() - timedelta(days=1),
+            ),
+        ]
+    )
+    await db_session.flush()
+
+
+async def test_projects_require_login(client) -> None:
+    assert (await client.get("/projects")).status_code == 401
+
+
+async def test_member_without_permission_cannot_create(member_user, authed_client_factory) -> None:
+    response = await authed_client_factory(member_user).post(
+        "/projects", json={"title": "聖誕傳情", "project_type": "sale"}
+    )
+    assert response.status_code == 403
+
+
+async def test_create_applies_template_and_reports_next_step(
+    db_session, member_user, authed_client_factory
+) -> None:
+    await _grant(db_session, member_user, "project:manage")
+    ac = authed_client_factory(member_user)
+
+    created = await ac.post("/projects", json={"title": "儲幹招募", "project_type": "recruitment"})
+
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["owner_id"] == str(member_user.id)
+    assert [m["label"] for m in body["milestones"]][:2] == ["報名開始", "報名截止"]
+    assert body["steps"][0]["action"] == "survey"
+    assert body["next"]["step_label"] == "建立報名問卷"
+
+    step_id = body["steps"][0]["id"]
+    done = await ac.patch(f"/projects/{body['id']}/steps/{step_id}", json={"done": True})
+    assert done.status_code == 200
+    assert done.json()["next"]["step_label"] == "發布招募公告"
+
+    listed = await ac.get("/projects")
+    row = next(item for item in listed.json() if item["id"] == body["id"])
+    assert (row["steps_done"], row["steps_total"]) == (1, 6)
+
+
+async def test_other_users_cannot_open_someone_elses_project(
+    db_session, member_user, make_user, authed_client_factory
+) -> None:
+    await _grant(db_session, member_user, "project:manage")
+    created = await authed_client_factory(member_user).post(
+        "/projects", json={"title": "會辦清潔", "project_type": "general"}
+    )
+    outsider = await make_user(email="project-outsider@school.edu")
+    ac = authed_client_factory(outsider)
+
+    assert (await ac.get(f"/projects/{created.json()['id']}")).status_code == 403
+    assert all(row["id"] != created.json()["id"] for row in (await ac.get("/projects")).json())
+
+
+async def test_owner_without_permission_can_work_but_not_reassign(
+    db_session, admin_user, make_user, authed_client_factory
+) -> None:
+    owner = await make_user(email="project-owner@school.edu")
+    created = await authed_client_factory(admin_user).post(
+        "/projects",
+        json={"title": "迎新", "project_type": "registration", "owner_id": str(owner.id)},
+    )
+    project_id = created.json()["id"]
+    ac = authed_client_factory(owner)
+
+    assert (
+        await ac.patch(f"/projects/{project_id}", json={"location": "活動中心"})
+    ).status_code == 200
+    reassign = await ac.patch(f"/projects/{project_id}", json={"owner_id": str(admin_user.id)})
+    assert reassign.status_code == 403
+
+
+async def test_milestones_reject_inverted_ranges_and_keep_rows(
+    admin_user, authed_client_factory
+) -> None:
+    ac = authed_client_factory(admin_user)
+    project = (
+        await ac.post("/projects", json={"title": "幹部會議", "project_type": "meeting"})
+    ).json()
+
+    bad = await ac.put(
+        f"/projects/{project['id']}/milestones",
+        json=[
+            {
+                "label": "開會時間",
+                "starts_at": "2026-12-03T05:00:00Z",
+                "ends_at": "2026-12-03T04:00:00Z",
+            }
+        ],
+    )
+    assert bad.status_code == 422
+
+    good = await ac.put(
+        f"/projects/{project['id']}/milestones",
+        json=[
+            {
+                "id": project["milestones"][0]["id"],
+                "label": "開會",
+                "starts_at": "2030-12-03T04:15:00Z",
+            },
+            {"label": "會後聚餐"},
+        ],
+    )
+    assert good.status_code == 200, good.text
+    milestones = good.json()["milestones"]
+    assert milestones[0]["id"] == project["milestones"][0]["id"]
+    assert [m["label"] for m in milestones] == ["開會", "會後聚餐"]
+    assert good.json()["next"]["milestone_label"] == "開會"
+
+
+async def test_links_report_orders_and_survey_responses(
+    db_session, admin_user, authed_client_factory
+) -> None:
+    category = ProductCategory(name="聖誕傳情", created_by=admin_user.id)
+    other = ProductCategory(name="校慶商品", created_by=admin_user.id)
+    org = Org(name=f"問卷組織-{uuid.uuid4().hex[:6]}")
+    db_session.add(org)
+    await db_session.flush()
+    survey = Survey(title="聖誕傳情預購", created_by=admin_user.id, org_id=org.id)
+    db_session.add_all([category, other, survey])
+    await db_session.flush()
+    db_session.add_all(
+        [
+            Order(
+                serial_number="P-1",
+                user_id=admin_user.id,
+                category_id=category.id,
+                total_price=300,
+                is_paid=True,
+            ),
+            Order(
+                serial_number="P-2", user_id=admin_user.id, category_id=category.id, total_price=200
+            ),
+            Order(
+                serial_number="P-3",
+                user_id=admin_user.id,
+                category_id=category.id,
+                total_price=999,
+                status=OrderStatus.CANCELLED,
+            ),
+            Order(serial_number="P-4", user_id=admin_user.id, category_id=other.id, total_price=50),
+            SurveyResponse(
+                survey_id=survey.id, respondent_id=admin_user.id, submitted_at=datetime.now(UTC)
+            ),
+        ]
+    )
+    await db_session.flush()
+    ac = authed_client_factory(admin_user)
+    project = (
+        await ac.post("/projects", json={"title": "聖誕傳情", "project_type": "sale"})
+    ).json()
+
+    await ac.post(
+        f"/projects/{project['id']}/links",
+        json={"target_type": "product_category", "target_id": str(category.id)},
+    )
+    linked = await ac.post(
+        f"/projects/{project['id']}/links",
+        json={"target_type": "survey", "target_id": str(survey.id)},
+    )
+
+    assert linked.status_code == 200, linked.text
+    assert linked.json()["orders"] == {
+        "order_count": 2,
+        "total_amount": 500,
+        "paid_amount": 300,
+        "unpaid_count": 1,
+        "unpaid_amount": 200,
+    }
+    survey_link = next(link for link in linked.json()["links"] if link["target_type"] == "survey")
+    assert survey_link["detail"] == "1 份回覆"
+
+    second = (
+        await ac.post("/projects", json={"title": "另一個活動", "project_type": "sale"})
+    ).json()
+    conflict = await ac.post(
+        f"/projects/{second['id']}/links",
+        json={"target_type": "product_category", "target_id": str(category.id)},
+    )
+    assert conflict.status_code == 409
+    missing = await ac.post(
+        f"/projects/{second['id']}/links",
+        json={"target_type": "survey", "target_id": str(uuid.uuid4())},
+    )
+    assert missing.status_code == 404
+
+
+async def test_calendar_sync_creates_then_updates_entries(
+    db_session, admin_user, authed_client_factory
+) -> None:
+    agency = AgencyProfile(slug=f"exec-{uuid.uuid4().hex[:6]}", branch="executive", name="行政部門")
+    db_session.add(agency)
+    await db_session.flush()
+    ac = authed_client_factory(admin_user)
+    project = (
+        await ac.post(
+            "/projects",
+            json={
+                "title": "幹部會議",
+                "project_type": "meeting",
+                "agency_id": str(agency.id),
+                "location": "會議室",
+            },
+        )
+    ).json()
+    milestone_id = project["milestones"][0]["id"]
+    await ac.put(
+        f"/projects/{project['id']}/milestones",
+        json=[{"id": milestone_id, "label": "開會時間", "starts_at": "2030-09-03T04:15:00Z"}],
+    )
+
+    first = await ac.post(f"/projects/{project['id']}/calendar-sync")
+    assert first.status_code == 200, first.text
+    assert first.json() == {"created": 1, "updated": 0, "skipped": 0}
+
+    await ac.put(
+        f"/projects/{project['id']}/milestones",
+        json=[{"id": milestone_id, "label": "開會時間", "starts_at": "2030-09-04T04:15:00Z"}],
+    )
+    second = await ac.post(f"/projects/{project['id']}/calendar-sync")
+    assert second.json() == {"created": 0, "updated": 1, "skipped": 0}
+
+    detail = (await ac.get(f"/projects/{project['id']}")).json()
+    entry = await db_session.get(
+        AgencyEntry, uuid.UUID(detail["milestones"][0]["calendar_entry_id"])
+    )
+    await db_session.refresh(entry)
+    assert entry.title == "幹部會議｜開會時間"
+    assert str(entry.occurred_on) == "2030-09-04"
+    assert entry.location == "會議室"
+    assert entry.is_published is False
+
+
+async def test_calendar_sync_requires_agency_permission(
+    db_session, member_user, authed_client_factory
+) -> None:
+    await _grant(db_session, member_user, "project:manage")
+    agency = AgencyProfile(slug=f"leg-{uuid.uuid4().hex[:6]}", branch="executive", name="他機關")
+    db_session.add(agency)
+    await db_session.flush()
+    ac = authed_client_factory(member_user)
+    project = (
+        await ac.post(
+            "/projects",
+            json={"title": "會議", "project_type": "meeting", "agency_id": str(agency.id)},
+        )
+    ).json()
+
+    response = await ac.post(f"/projects/{project['id']}/calendar-sync")
+    assert response.status_code == 403
+
+
+async def test_budget_node_details_sum_children_from_budget_detail(monkeypatch) -> None:
+    from api.services import project as project_svc
+
+    budget_id, parent, child, grandchild = (uuid.uuid4() for _ in range(4))
+
+    class FakeDb:
+        async def get(self, _model, ident):
+            return object() if ident == budget_id else None
+
+    async def fake_detail(_db, _budget):
+        def node(node_id, parent_id, allocated, used):
+            return {
+                "id": node_id,
+                "parent_id": parent_id,
+                "allocated_amount": allocated,
+                "used_amount": used,
+            }
+
+        return {
+            "nodes": [
+                node(parent, None, 0, 0),
+                node(child, parent, 3000, 1000),
+                node(grandchild, child, 2000, 200),
+            ]
+        }
+
+    monkeypatch.setattr(project_svc.finance_budget_svc, "budget_detail", fake_detail)
+
+    details = await project_svc._budget_node_details(
+        FakeDb(), {parent: ("聖誕傳情", budget_id), uuid.uuid4(): ("遺失", uuid.uuid4())}
+    )
+
+    assert details == {parent: "核定 NT$5,000・已用 NT$1,200"}

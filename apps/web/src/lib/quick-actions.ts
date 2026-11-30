@@ -10,6 +10,7 @@ export type QuickAction = {
 
 /** 指令面板的「直接做事」項目；權限只決定是否顯示，實際檢查仍在後端。 */
 export const QUICK_ACTIONS: QuickAction[] = [
+  { id: "newProject", label: "新增活動或事情", keywords: "活動 事情 專案 販售 報名 招募 會議", href: "/projects", iconKey: "tasks", perms: ["project:manage"] },
   { id: "newDocument", label: "擬公文", keywords: "公文 發文 函 咨", href: "/documents/new", iconKey: "documents", perms: ["document:draft", "document:create"] },
   { id: "newMeetingNotice", label: "發開會通知", keywords: "會議 開會 通知單", href: "/documents/new?category=meeting_notice", iconKey: "documents", perms: ["document:draft", "document:create"] },
   { id: "newEmail", label: "寄信", keywords: "email 郵件 通知 信件", href: "/email", iconKey: "email", perms: ["email:send", "email:send_bulk"] },

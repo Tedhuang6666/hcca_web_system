@@ -20,7 +20,7 @@ import { visibleQuickActions } from "@/lib/quick-actions";
 import NavIcon from "./NavIcon";
 
 const ACTION_GROUPS = [
-  { heading: "工作", ids: ["dashboard", "tasks", "workItems", "announcements"] },
+  { heading: "工作", ids: ["dashboard", "tasks", "workItems", "projects", "announcements"] },
   {
     heading: "治理與公開",
     ids: ["documents", "regulations", "councilProposals", "petitions", "judicialPetitions"],

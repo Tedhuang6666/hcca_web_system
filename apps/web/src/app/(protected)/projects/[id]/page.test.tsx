@@ -1,0 +1,107 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import ProjectDetailPage from "./page";
+
+const mocks = vi.hoisted(() => ({
+  push: vi.fn(),
+  get: vi.fn(),
+  addLink: vi.fn(),
+  setStepDone: vi.fn(),
+  createMessage: vi.fn(),
+  categories: vi.fn(),
+  surveys: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useParams: () => ({ id: "p1" }),
+  useRouter: () => ({ push: mocks.push }),
+}));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock("@/lib/api", () => ({
+  apiErrorMessage: (_error: unknown, fallback: string) => fallback,
+  projectsApi: {
+    get: mocks.get,
+    addLink: mocks.addLink,
+    setStepDone: mocks.setStepDone,
+    update: vi.fn(),
+    setMilestones: vi.fn(),
+    setSteps: vi.fn(),
+    removeLink: vi.fn(),
+    syncCalendar: vi.fn(),
+    remove: vi.fn(),
+  },
+  emailApi: { createMessage: mocks.createMessage },
+  agenciesApi: { manageable: vi.fn().mockResolvedValue([]) },
+  surveysApi: { get: vi.fn(), responses: vi.fn(), list: mocks.surveys },
+  documentsApi: { get: vi.fn(), list: vi.fn().mockResolvedValue([]) },
+  shopApi: { listCategories: mocks.categories },
+  announcementsApi: { list: vi.fn().mockResolvedValue([]) },
+  financeApi: { listLedgers: vi.fn().mockResolvedValue([]) },
+}));
+
+const project = {
+  id: "p1",
+  title: "迎新",
+  project_type: "registration",
+  status: "active",
+  description: "請穿運動服",
+  location: "活動中心",
+  org_id: null,
+  owner_id: "u1",
+  owner_name: "總召",
+  agency_id: null,
+  milestones: [
+    { id: "m1", label: "活動當天", starts_at: "2099-11-08T01:00:00Z", ends_at: null, location: null, calendar_entry_id: null },
+    { id: "m2", label: "報名截止", starts_at: null, ends_at: null, location: null, calendar_entry_id: null },
+  ],
+  steps: [
+    { id: "s1", label: "活動前提醒", action: "calendar_email", done_at: null },
+    { id: "s2", label: "活動成果紀錄", action: null, done_at: null },
+  ],
+  links: [],
+  orders: null,
+  next: { milestone_label: "活動當天", milestone_at: "2099-11-08T01:00:00Z", step_label: "活動前提醒", step_action: "calendar_email" },
+  created_at: "2026-11-01T00:00:00Z",
+  updated_at: "2026-11-01T00:00:00Z",
+};
+
+beforeEach(() => {
+  mocks.push.mockReset();
+  mocks.get.mockReset().mockResolvedValue(project);
+  mocks.addLink.mockReset().mockResolvedValue(project);
+  mocks.setStepDone.mockReset().mockResolvedValue(project);
+  mocks.createMessage.mockReset().mockResolvedValue({ id: "msg1" });
+  mocks.categories.mockReset().mockResolvedValue([{ id: "c1", name: "迎新" }, { id: "c2", name: "校慶商品" }]);
+  mocks.surveys.mockReset().mockResolvedValue([{ id: "sv1", title: "迎新報名表單" }]);
+});
+
+describe("活動頁", () => {
+  it("shows what to do next and which dates are still missing", async () => {
+    render(<ProjectDetailPage />);
+    const now = await screen.findByRole("region", { name: "現在要做的事" });
+    expect(now).toHaveTextContent("活動前提醒");
+    expect(now).toHaveTextContent("1 個時程還沒填日期");
+  });
+
+  it("suggests same-name records and links them in one click", async () => {
+    render(<ProjectDetailPage />);
+    const suggestion = await screen.findByRole("button", { name: /問卷：迎新報名表單/ });
+    expect(screen.queryByRole("button", { name: /校慶商品/ })).not.toBeInTheDocument();
+    fireEvent.click(suggestion);
+    await waitFor(() => expect(mocks.addLink).toHaveBeenCalledWith("p1", { target_type: "survey", target_id: "sv1" }));
+  });
+
+  it("creates a reminder draft from the next milestone and records it on the project", async () => {
+    render(<ProjectDetailPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "產生提醒信" }));
+
+    await waitFor(() => expect(mocks.push).toHaveBeenCalled());
+    const draft = mocks.createMessage.mock.calls[0][0];
+    expect(draft.subject).toBe("【活動通知】迎新｜活動當天");
+    expect(draft.card_rows).toContainEqual({ label: "地點", value: "活動中心" });
+    expect(mocks.addLink).toHaveBeenCalledWith("p1", { target_type: "email_message", target_id: "msg1" });
+    expect(mocks.setStepDone).toHaveBeenCalledWith("p1", "s1", true);
+    expect(mocks.push.mock.calls[0][0]).toBe("/email?draft=msg1&from=%2Fprojects%2Fp1&from_label=%E8%BF%8E%E6%96%B0");
+  });
+});

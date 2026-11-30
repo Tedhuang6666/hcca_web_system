@@ -64,6 +64,8 @@ class PermissionCode(StrEnum):
     REGULATION_COUNCIL_APPROVE = "regulation:council_approve"
     REGULATION_PRESIDENT_PUBLISH = "regulation:president_publish"
 
+    PROJECT_MANAGE = "project:manage"
+
     SURVEY_CREATE = "survey:create"
     SURVEY_MANAGE = "survey:manage"
     SURVEY_VIEW_ALL = "survey:view_all"
@@ -462,6 +464,12 @@ ALL_PERMISSION_CODES: list[dict[str, str]] = [
         "code": PermissionCode.REGULATION_PRESIDENT_PUBLISH,
         "label": "主席公布",
         "desc": "主席正式公布法規",
+    },
+    {
+        "group": "活動與事情",
+        "code": PermissionCode.PROJECT_MANAGE,
+        "label": "管理活動與事情",
+        "desc": "建立活動與事情，管理所有時程、步驟與連結",
     },
     {
         "group": "問卷系統",
@@ -900,6 +908,7 @@ PERMISSION_CATEGORY_BY_GROUP: dict[str, str] = {
     "議事系統": "治理與法規",
     "評議委員會": "治理與法規",
     "即時開票": "治理與法規",
+    "活動與事情": "校園營運",
     "商品系統": "校園營運",
     "校商投稿": "校園營運",
     "財務系統": "校園營運",

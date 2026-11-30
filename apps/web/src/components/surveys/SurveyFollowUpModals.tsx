@@ -16,7 +16,14 @@ import {
   type SurveyAnswerFilter,
 } from "@/app/(public)/surveys/[id]/surveyFollowUp";
 
-type FollowUpProps = {
+export type DraftContext = {
+  /** 草稿建立後、跳轉前執行，例如把信件記錄到活動並完成步驟。 */
+  onDraftCreated?: (messageId: string) => Promise<void> | void;
+  /** 寄信頁顯示「回到…」用。 */
+  returnTo?: { href: string; label: string };
+};
+
+type FollowUpProps = DraftContext & {
   surveyTitle: string;
   questions: SurveyQuestionOut[];
   responses: SurveyResponseAdminItem[];
@@ -30,15 +37,25 @@ function todayIso(): string {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 }
 
-function useCreateDraft() {
+export function emailDraftHref(messageId: string, returnTo?: DraftContext["returnTo"]): string {
+  const params = new URLSearchParams({ draft: messageId });
+  if (returnTo) {
+    params.set("from", returnTo.href);
+    params.set("from_label", returnTo.label);
+  }
+  return `/email?${params.toString()}`;
+}
+
+export function useCreateDraft({ onDraftCreated, returnTo }: DraftContext = {}) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
   const create = async (draft: Parameters<typeof emailApi.createMessage>[0]) => {
     setCreating(true);
     try {
       const message = await emailApi.createMessage(draft);
-      toast.success("寄信草稿已建立");
-      router.push(`/email?draft=${encodeURIComponent(message.id)}`);
+      await onDraftCreated?.(message.id);
+      toast.success("草稿已建立，檢查內容後再寄出");
+      router.push(emailDraftHref(message.id, returnTo));
     } catch (error) {
       toast.error(apiErrorMessage(error, "建立寄信草稿失敗"));
       setCreating(false);
@@ -47,7 +64,33 @@ function useCreateDraft() {
   return { creating, create };
 }
 
-export function SurveyEmailModal({ surveyTitle, questions, responses, onClose }: FollowUpProps) {
+function RecipientPreview({ recipients }: { recipients: FollowUpRecipient[] }) {
+  if (recipients.length === 0) return null;
+  const unverified = recipients.filter(recipient => !recipient.user_id).length;
+  const shown = recipients.slice(0, 3);
+  return (
+    <section aria-label="收件人預覽" className="space-y-2 rounded-lg border border-border! bg-surface! p-3">
+      <p className="text-sm font-medium text-fg-primary!">
+        {recipients.length} 位收件人
+        {unverified > 0 && <span className="ml-2 text-xs text-warning!">{unverified} 位用填答 email，未經帳號驗證</span>}
+      </p>
+      <ul className="space-y-1.5">
+        {shown.map(recipient => (
+          <li key={recipient.responseId} className="text-xs text-fg-secondary!">
+            <span className="font-medium text-fg-primary!">{recipient.name || recipient.email || "填答者"}</span>
+            {!recipient.user_id && recipient.email && <span className="ml-1 text-fg-muted!">{recipient.email}</span>}
+            {Object.entries(recipient.variables ?? {}).map(([key, value]) => (
+              <span key={key} className="ml-2">{key}：{value.replace(/\\(.)/g, "$1") || "（空白）"}</span>
+            ))}
+          </li>
+        ))}
+        {recipients.length > shown.length && <li className="text-xs text-fg-muted!">還有 {recipients.length - shown.length} 位</li>}
+      </ul>
+    </section>
+  );
+}
+
+export function SurveyEmailModal({ surveyTitle, questions, responses, onClose, onDraftCreated, returnTo }: FollowUpProps) {
   const variables = useMemo(() => surveyVariables(questions), [questions]);
   const filterQuestions = useMemo(
     () => answerableQuestions(questions).filter(question => OPTION_TYPES.has(question.question_type)),
@@ -56,7 +99,7 @@ export function SurveyEmailModal({ surveyTitle, questions, responses, onClose }:
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const [filterQuestionId, setFilterQuestionId] = useState("");
   const [filterValue, setFilterValue] = useState("");
-  const { creating, create } = useCreateDraft();
+  const { creating, create } = useCreateDraft({ onDraftCreated, returnTo });
 
   const selected = useMemo(
     () => variables.filter(variable => selectedKeys.has(variable.key)),
@@ -85,7 +128,7 @@ export function SurveyEmailModal({ surveyTitle, questions, responses, onClose }:
       footer={(
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="mr-auto text-xs text-fg-muted!" aria-live="polite">
-            {recipients.length} 位收件人{unreachable > 0 ? `，${unreachable} 份沒有聯絡方式` : ""}
+            {unreachable > 0 ? `${unreachable} 份填答沒有聯絡方式，不會收到信` : ""}
           </span>
           <button type="button" className="btn btn-ghost min-h-11" onClick={onClose}>取消</button>
           <button
@@ -146,12 +189,13 @@ export function SurveyEmailModal({ surveyTitle, questions, responses, onClose }:
             ))}
           </div>
         </fieldset>
+        <RecipientPreview recipients={recipients} />
       </div>
     </Modal>
   );
 }
 
-export function SurveyPositionModal({ surveyTitle, questions, responses, onClose }: FollowUpProps) {
+export function SurveyPositionModal({ surveyTitle, questions, responses, onClose, onDraftCreated, returnTo }: FollowUpProps) {
   const sourceQuestions = useMemo(() => answerableQuestions(questions), [questions]);
   const [positions, setPositions] = useState<PositionSummary[] | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -162,7 +206,7 @@ export function SurveyPositionModal({ surveyTitle, questions, responses, onClose
   const [rows, setRows] = useState<PositionAssignmentRow[]>([]);
   const [saving, setSaving] = useState(false);
   const [assigned, setAssigned] = useState<FollowUpRecipient[] | null>(null);
-  const { creating, create } = useCreateDraft();
+  const { creating, create } = useCreateDraft({ onDraftCreated, returnTo });
 
   useEffect(() => {
     adminApi.listPositions()

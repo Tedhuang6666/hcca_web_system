@@ -85,6 +85,14 @@ function matchesFilter(response: SurveyResponseAdminItem, filter: SurveyAnswerFi
   return (answer.answer_options ?? []).includes(filter.value) || answer.answer_text?.trim() === filter.value;
 }
 
+/**
+ * 填答內容由外部填寫：寄信時會先代入再轉 Markdown，因此跳脫能組成連結、
+ * 圖片或 HTML 的字元，讓「[點我](網址)」只會顯示成文字。
+ */
+export function plainText(value: string): string {
+  return value.replace(/[\\`[\]<>]/g, char => `\\${char}`);
+}
+
 function contactEmail(response: SurveyResponseAdminItem, emailQuestionIds: Set<string>): string | null {
   if (response.respondent_email) return response.respondent_email;
   for (const answer of response.answers ?? []) {
@@ -122,7 +130,7 @@ export function buildFollowUpRecipients(
     const answers = new Map((response.answers ?? []).map(answer => [answer.question_id, answer]));
     const variables = Object.fromEntries(selected.map(variable => [
       variable.key,
-      variableValue(variable, questionsById.get(variable.questionId), answers.get(variable.questionId)),
+      plainText(variableValue(variable, questionsById.get(variable.questionId), answers.get(variable.questionId))),
     ]));
     recipients.push({
       responseId: response.id,

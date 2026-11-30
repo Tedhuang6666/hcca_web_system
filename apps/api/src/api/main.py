@@ -92,6 +92,7 @@ from api.routers import (
     policies,
     positions,
     privacy,
+    projects,
     public_api,
     publications,
     raffles,
@@ -476,6 +477,7 @@ def create_app() -> FastAPI:
     app.include_router(tasks.router)
     app.include_router(recommended_vendors.router)
     app.include_router(raffles.router)
+    app.include_router(projects.router)
     app.include_router(work_items.router)
     app.include_router(user_google_tasks.router)
     app.include_router(line_webhook.router)

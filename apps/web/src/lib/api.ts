@@ -27,6 +27,7 @@ export * from "./api/google-tasks";
 export * from "./api/orgs";
 export * from "./api/finance";
 export * from "./api/publications";
+export * from "./api/projects";
 export * from "./api/admin";
 export * from "./api/navigation-profiles";
 export * from "./api/audit-logs";

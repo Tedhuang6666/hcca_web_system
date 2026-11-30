@@ -21,7 +21,7 @@ export const MODULE_MANIFEST = {
   finance: { label: "財務與收款", routePrefixes: ["/finance"], navIds: ["finance"], navigationGroup: "發布與營運" },
   publications: { label: "發布中心", routePrefixes: ["/publications"], navIds: ["publications"], navigationGroup: "發布與營運" },
   email: { label: "電子郵件", routePrefixes: ["/email"], navIds: ["email"], navigationGroup: "發布與營運" },
-  operations: { label: "營運中心", routePrefixes: ["/operations", "/tasks", "/work-items"], navIds: ["workItems"], navigationGroup: "我的工作" },
+  operations: { label: "營運中心", routePrefixes: ["/operations", "/tasks", "/work-items", "/projects"], navIds: ["workItems", "projects"], navigationGroup: "我的工作" },
 } as const;
 
 export const MODULE_IDS = Object.keys(MODULE_MANIFEST) as Array<keyof typeof MODULE_MANIFEST>;
@@ -47,7 +47,7 @@ export const PUBLIC_ROUTE_MANIFEST = {
 } as const;
 
 export const ROUTE_MANIFEST = [
-  { group: "我的工作", routePrefixes: ["/dashboard", "/tasks", "/work-items"], public: false, shell: true },
+  { group: "我的工作", routePrefixes: ["/dashboard", "/tasks", "/work-items", "/projects"], public: false, shell: true },
   { group: "治理事務", routePrefixes: ["/documents", "/regulations", "/council-proposals", "/judicial-petitions", "/petitions"], public: false, shell: true },
   { group: "校園服務", routePrefixes: ["/shop", "/surveys", "/partner-map", "/recommended-vendors", "/exam-papers", "/credential"], public: false, shell: true },
   { group: "發布與營運", routePrefixes: ["/announcements", "/publications", "/email", "/finance", "/operations"], public: false, shell: true },

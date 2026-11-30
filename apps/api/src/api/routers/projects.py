@@ -1,0 +1,261 @@
+"""活動與事情工作台 API。"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from api.core.database import get_db
+from api.core.permission_codes import PermissionCode
+from api.dependencies.auth import get_current_active_user
+from api.models.project import Project
+from api.models.user import User
+from api.schemas.project import (
+    ProjectCalendarSyncOut,
+    ProjectCreate,
+    ProjectLinkCreate,
+    ProjectListItem,
+    ProjectMilestoneIn,
+    ProjectOut,
+    ProjectStepIn,
+    ProjectStepPatch,
+    ProjectTemplateOut,
+    ProjectUpdate,
+)
+from api.services import agency as agency_svc
+from api.services import audit as audit_svc
+from api.services import project as project_svc
+from api.services.permission import get_user_permission_codes
+
+router = APIRouter(prefix="/projects", tags=["活動與事情"])
+
+DbDep = Annotated[AsyncSession, Depends(get_db)]
+CurrentUser = Annotated[User, Depends(get_current_active_user)]
+
+
+async def _can_manage_all(db: AsyncSession, user: User) -> bool:
+    if user.is_superuser:
+        return True
+    codes = await get_user_permission_codes(db, user.id)
+    return PermissionCode.PROJECT_MANAGE in codes or PermissionCode.ADMIN_ALL in codes
+
+
+async def _project_for(db: AsyncSession, user: User, project_id: uuid.UUID) -> Project:
+    project = await project_svc.get_project(db, project_id)
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="找不到這個活動或事情")
+    if project.owner_id != user.id and not await _can_manage_all(db, user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="只有負責人或活動管理者可以操作"
+        )
+    return project
+
+
+async def _out(db: AsyncSession, project: Project) -> ProjectOut:
+    categories = [
+        link.target_id for link in project.links if link.target_type == "product_category"
+    ]
+    return ProjectOut(
+        id=project.id,
+        title=project.title,
+        project_type=project.project_type,
+        status=project.status,
+        description=project.description,
+        location=project.location,
+        org_id=project.org_id,
+        owner_id=project.owner_id,
+        owner_name=project.owner.display_name if project.owner else None,
+        agency_id=project.agency_id,
+        milestones=project.milestones,  # type: ignore[arg-type]
+        steps=project.steps,  # type: ignore[arg-type]
+        links=await project_svc.describe_links(db, project),
+        orders=await project_svc.order_stats(db, categories),
+        next=project_svc.next_up(project),
+        created_at=project.created_at,
+        updated_at=project.updated_at,
+    )
+
+
+async def _audit(db: AsyncSession, user: User, project: Project, action: str, summary: str) -> None:
+    await audit_svc.record(
+        db,
+        entity_type="project",
+        entity_id=str(project.id),
+        action=f"project.{action}",
+        actor_id=str(user.id),
+        actor_email=user.email,
+        summary=summary,
+    )
+
+
+@router.get("/templates", response_model=list[ProjectTemplateOut], summary="各類型的預設時程與步驟")
+async def list_templates(_: CurrentUser) -> list[ProjectTemplateOut]:
+    return [
+        ProjectTemplateOut(
+            project_type=project_type,
+            label=label,
+            milestones=milestones,
+            steps=[ProjectStepIn(label=step, action=action) for step, action in steps],
+        )
+        for project_type, (label, milestones, steps) in project_svc.TEMPLATES.items()
+    ]
+
+
+@router.get("", response_model=list[ProjectListItem], summary="列出活動與事情")
+async def list_projects(
+    db: DbDep,
+    user: CurrentUser,
+    include_closed: bool = Query(False, description="包含已完成與取消"),
+) -> list[ProjectListItem]:
+    rows = await project_svc.list_projects(db, include_closed=include_closed)
+    if not await _can_manage_all(db, user):
+        rows = [row for row in rows if row.owner_id == user.id]
+    return [
+        ProjectListItem(
+            id=row.id,
+            title=row.title,
+            project_type=row.project_type,
+            status=row.status,
+            owner_name=row.owner.display_name if row.owner else None,
+            steps_done=sum(step.done_at is not None for step in row.steps),
+            steps_total=len(row.steps),
+            next=project_svc.next_up(row),
+            updated_at=row.updated_at,
+        )
+        for row in rows
+    ]
+
+
+@router.post(
+    "", response_model=ProjectOut, status_code=status.HTTP_201_CREATED, summary="新增活動或事情"
+)
+async def create_project(body: ProjectCreate, db: DbDep, user: CurrentUser) -> ProjectOut:
+    if not await _can_manage_all(db, user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="需要權限：project:manage"
+        )
+    project = await project_svc.create_project(db, body, user.id)
+    await _audit(db, user, project, "create", f"新增活動「{project.title}」")
+    return await _out(db, project)
+
+
+@router.get("/{project_id}", response_model=ProjectOut, summary="活動或事情詳情")
+async def get_project(project_id: uuid.UUID, db: DbDep, user: CurrentUser) -> ProjectOut:
+    return await _out(db, await _project_for(db, user, project_id))
+
+
+@router.patch("/{project_id}", response_model=ProjectOut, summary="更新基本資料")
+async def update_project(
+    project_id: uuid.UUID, body: ProjectUpdate, db: DbDep, user: CurrentUser
+) -> ProjectOut:
+    project = await _project_for(db, user, project_id)
+    changes = body.model_dump(exclude_unset=True)
+    if "owner_id" in changes and not await _can_manage_all(db, user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="只有活動管理者可以更換負責人"
+        )
+    for key, value in changes.items():
+        setattr(project, key, value)
+    await db.flush()
+    await _audit(db, user, project, "update", f"更新活動「{project.title}」")
+    return await _out(db, await project_svc.reload(db, project.id))
+
+
+@router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT, summary="移除活動或事情")
+async def delete_project(project_id: uuid.UUID, db: DbDep, user: CurrentUser) -> None:
+    project = await _project_for(db, user, project_id)
+    project.is_active = False
+    await _audit(db, user, project, "delete", f"移除活動「{project.title}」")
+
+
+@router.put("/{project_id}/milestones", response_model=ProjectOut, summary="設定時程")
+async def put_milestones(
+    project_id: uuid.UUID, body: list[ProjectMilestoneIn], db: DbDep, user: CurrentUser
+) -> ProjectOut:
+    project = await _project_for(db, user, project_id)
+    project = await project_svc.replace_milestones(db, project, body[:30])
+    await _audit(db, user, project, "milestones", f"更新「{project.title}」時程")
+    return await _out(db, project)
+
+
+@router.put("/{project_id}/steps", response_model=ProjectOut, summary="設定步驟清單")
+async def put_steps(
+    project_id: uuid.UUID, body: list[ProjectStepIn], db: DbDep, user: CurrentUser
+) -> ProjectOut:
+    project = await _project_for(db, user, project_id)
+    project = await project_svc.replace_steps(db, project, body[:50], user.id)
+    return await _out(db, project)
+
+
+@router.patch("/{project_id}/steps/{step_id}", response_model=ProjectOut, summary="完成或重開步驟")
+async def patch_step(
+    project_id: uuid.UUID, step_id: uuid.UUID, body: ProjectStepPatch, db: DbDep, user: CurrentUser
+) -> ProjectOut:
+    project = await _project_for(db, user, project_id)
+    try:
+        project = await project_svc.set_step_done(db, project, step_id, body.done, user.id)
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return await _out(db, project)
+
+
+@router.post("/{project_id}/links", response_model=ProjectOut, summary="連結其他模組資料")
+async def add_link(
+    project_id: uuid.UUID, body: ProjectLinkCreate, db: DbDep, user: CurrentUser
+) -> ProjectOut:
+    project = await _project_for(db, user, project_id)
+    try:
+        project = await project_svc.add_link(db, project, body.target_type, body.target_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except project_svc.ProjectError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    return await _out(db, project)
+
+
+@router.delete("/{project_id}/links/{link_id}", response_model=ProjectOut, summary="取消連結")
+async def remove_link(
+    project_id: uuid.UUID, link_id: uuid.UUID, db: DbDep, user: CurrentUser
+) -> ProjectOut:
+    project = await _project_for(db, user, project_id)
+    try:
+        project = await project_svc.remove_link(db, project, link_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return await _out(db, project)
+
+
+@router.post(
+    "/{project_id}/calendar-sync",
+    response_model=ProjectCalendarSyncOut,
+    summary="把有日期的里程碑同步到機關行事曆",
+)
+async def sync_calendar(
+    project_id: uuid.UUID,
+    db: DbDep,
+    user: CurrentUser,
+    publish: bool = Query(False, description="同步後直接公開"),
+) -> ProjectCalendarSyncOut:
+    project = await _project_for(db, user, project_id)
+    if project.agency_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="請先選擇要同步的機關行事曆"
+        )
+    agency = await agency_svc.get_profile(db, project.agency_id)
+    if agency is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="機關不存在")
+    if not await agency_svc.can_manage(db, user, agency):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="需要該機關行事曆的維護權限"
+        )
+    try:
+        result = await project_svc.sync_calendar(db, project, agency, publish=publish)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
+    await _audit(db, user, project, "calendar_sync", f"同步「{project.title}」時程到行事曆")
+    return result

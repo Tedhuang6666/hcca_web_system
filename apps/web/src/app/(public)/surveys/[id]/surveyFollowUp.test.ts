@@ -119,3 +119,12 @@ describe("suggestPositionAssignments", () => {
     ]);
   });
 });
+
+describe("plainText", () => {
+  it("neutralises links, images and HTML from respondents", async () => {
+    const { plainText } = await import("./surveyFollowUp");
+    expect(plainText("[點我](https://evil.example)")).toBe("\\[點我\\](https://evil.example)");
+    expect(plainText("![x](y) <b>hi</b>")).toBe("!\\[x\\](y) \\<b\\>hi\\</b\\>");
+    expect(plainText("219（高二）")).toBe("219（高二）");
+  });
+});
