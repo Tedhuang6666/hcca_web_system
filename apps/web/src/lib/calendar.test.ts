@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   eventsByDay,
+  calendarDateRange,
+  calendarWeekSegments,
   googleEventUrl,
   googleSubscribeUrl,
   monthGrid,
@@ -36,6 +38,22 @@ describe("calendar helpers", () => {
   it("spreads multi-day events across each day", () => {
     const map = eventsByDay([event({ date: "2026-12-05", end_date: "2026-12-06" })]);
     expect([...map.keys()]).toEqual(["2026-12-05", "2026-12-06"]);
+  });
+
+  it("joins multi-day events into weekly segments and separates overlaps", () => {
+    const weeks = calendarWeekSegments("2026-12", [
+      { key: "range", start: "2026-12-29", end: "2027-01-02", value: "跨月日程" },
+      { key: "overlap", start: "2026-12-30", end: "2026-12-31", value: "重疊日程" },
+    ]);
+    expect(weeks[4]).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: "range", startColumn: 1, endColumn: 3, lane: 0, continuesAfter: true }),
+      expect.objectContaining({ key: "overlap", startColumn: 2, endColumn: 3, lane: 1 }),
+    ]));
+  });
+
+  it("formats single dates and date ranges", () => {
+    expect(calendarDateRange("2026-12-03")).toBe("12/03");
+    expect(calendarDateRange("2026-12-03", "2026-12-05")).toBe("12/03–12/05");
   });
 
   it("creates Google Calendar template links for all-day and timed events", () => {

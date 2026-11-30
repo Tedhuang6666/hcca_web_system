@@ -52,13 +52,16 @@ it("lists only upcoming calendar events in the ticker, never announcements", () 
   const event = (id: string, date: string, title: string) =>
     ({ id, date, end_date: null, title, source: "agency", source_name: "學生議會", url: null }) as CalendarEventOut;
   const internal = { ...event("internal", "2999-01-01", "幹部會議"), show_in_ticker: false };
+  const ranged = { ...event("range", "2999-01-05", "校慶活動"), end_date: "2999-01-08" };
   render(<HomeContent {...props} announcements={[urgent]} calendarEvents={[
-    event("past", "2000-01-01", "已結束的常會"), event("next", "2999-01-02", "下一次常會"), internal,
+    event("past", "2000-01-01", "已結束的常會"), event("next", "2999-01-02", "下一次常會"), ranged, internal,
   ]} />);
   const ticker = screen.getByRole("region", { name: "近期日程" });
   expect(within(ticker).getAllByText("下一次常會").length).toBeGreaterThan(0);
   expect(within(ticker).queryByText("已結束的常會")).not.toBeInTheDocument();
   expect(within(ticker).queryByText("幹部會議")).not.toBeInTheDocument();
+  expect(within(ticker).getAllByText("01/05–01/08").length).toBeGreaterThan(0);
+  expect(within(ticker).getAllByText("校慶活動").length).toBeGreaterThan(0);
   expect(within(ticker).queryByText(urgent.title)).not.toBeInTheDocument();
 });
 

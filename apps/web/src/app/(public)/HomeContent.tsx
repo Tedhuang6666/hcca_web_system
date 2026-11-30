@@ -4,7 +4,7 @@ import { ArrowRight, ShoppingBag } from "lucide-react";
 import PublicLoadFailure from "@/components/site/PublicLoadFailure";
 import HomeCalendar from "./HomeCalendar";
 import HomeTicker, { type HomeTickerItem } from "./HomeTicker";
-import { taipeiDate } from "@/lib/calendar";
+import { calendarDateRange, taipeiDate } from "@/lib/calendar";
 import ShopImage from "@/components/shop/ShopImage";
 import { uploadUrl } from "@/lib/config";
 import { isAnnouncementCutOff, isAnnouncementExpired } from "@/lib/announcement-expiration";
@@ -110,7 +110,7 @@ export default function HomeContent({
       .slice(0, 8)
       .map((event) => ({
         key: `event-${event.id}`,
-        date: `${event.date.slice(5, 7)}/${event.date.slice(8, 10)}`,
+        date: calendarDateRange(event.date, event.end_date ?? event.date),
         label: event.title,
         href: event.url ?? undefined,
       })),

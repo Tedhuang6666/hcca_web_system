@@ -194,6 +194,31 @@ describe("機關專頁維護", () => {
     expect(details).toHaveAttribute("open");
   });
 
+  it("shows the selected organization's dated entries even when they are not on the public calendar", async () => {
+    const today = taipeiDate(new Date());
+    mocks.entries.mockResolvedValue([{ id: "internal", agency_id: "a1", kind: "event", title: "幹部會議",
+      occurred_on: today, end_on: null, repeat_rule: null, excluded_dates: [], show_on_calendar: false,
+      is_published: false, updated_at: "2026-11-28T00:00:00Z" }]);
+    render(<AgencyAdminPage />);
+
+    const calendar = await screen.findByRole("table", { name: "日程月曆" });
+    const edit = within(calendar).getByRole("button", { name: "編輯「幹部會議」" });
+    fireEvent.click(edit);
+    expect(await screen.findByLabelText("日期")).toHaveValue(today);
+  });
+
+  it("lets the user add a dated event when existing entries fail to load", async () => {
+    const today = taipeiDate(new Date());
+    mocks.entries.mockRejectedValue(new Error("network"));
+    render(<AgencyAdminPage />);
+
+    const calendar = await screen.findByRole("table", { name: "日程月曆" });
+    const add = within(calendar).getByRole("button", { name: `${today} 新增日程` });
+    expect(add).not.toBeDisabled();
+    fireEvent.click(add);
+    expect(await screen.findByLabelText("日期")).toHaveValue(today);
+  });
+
   it("blocks users without agency or site permission before loading data", () => {
     mocks.perms = new Set();
     render(<AgencyAdminPage />);

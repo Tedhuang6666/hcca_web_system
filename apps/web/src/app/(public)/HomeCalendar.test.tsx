@@ -62,6 +62,17 @@ describe("HomeCalendar", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
+  it("renders a multi-day event as a continuous bar and shows its full range", () => {
+    const { container } = render(<HomeCalendar firstMonth="2026-12" events={[
+      event({ id: "range", date: "2026-12-07", end_date: "2026-12-09", title: "跨日活動" }),
+    ]} />);
+
+    const bar = container.querySelector(".campus-calendar-span");
+    expect(bar).toHaveTextContent("跨日活動");
+    expect(bar?.parentElement).toHaveAttribute("colspan", "3");
+    expect(screen.getByText("12/07–12/09")).toBeInTheDocument();
+  });
+
   it("emphasizes an agency event only for signed-in members of that agency", async () => {
     calendarAudience.mockResolvedValue(["agency-member"]);
     render(<HomeCalendar firstMonth="2026-12" events={[
@@ -72,6 +83,11 @@ describe("HomeCalendar", () => {
     await waitFor(() => {
       expect(screen.getByRole("link", { name: "議會會議" }).closest("li")).toHaveAttribute("data-prominence", "primary");
     });
-    expect(screen.getByRole("link", { name: "其他機關會議" }).closest("li")).toHaveAttribute("data-prominence", "secondary");
+    const primary = screen.getByRole("link", { name: "議會會議" }).closest("li");
+    const secondary = screen.getByRole("link", { name: "其他機關會議" }).closest("li");
+    expect(primary).toHaveAttribute("data-prominence", "primary");
+    expect(within(primary!).getByText("重點")).toBeInTheDocument();
+    expect(secondary).toHaveAttribute("data-prominence", "secondary");
+    expect(within(secondary!).queryByText("重點")).not.toBeInTheDocument();
   });
 });

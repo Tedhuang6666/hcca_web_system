@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, Lock, Mail, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -21,7 +21,7 @@ import {
   type AgencyEntryKind,
 } from "@/lib/agency-meta";
 import type { AgencyBranch, AgencyCalendarTopicOut, AgencyEntryCreate, AgencyEntryOut, AgencyManageOut, CalendarEventOut } from "@/lib/types";
-import { monthGrid, shiftMonth, taipeiDate } from "@/lib/calendar";
+import { calendarDateRange, calendarWeekSegments, monthGrid, shiftMonth, taipeiDate } from "@/lib/calendar";
 import { apiUrl } from "@/lib/config";
 import { calendarOccurrences, entryAtOccurrence } from "@/lib/agency-calendar";
 import CalendarTopics from "./CalendarTopics";
@@ -30,6 +30,13 @@ import GoogleCalendarEditor from "./GoogleCalendarEditor";
 import EntryForm from "./EntryForm";
 
 type OrgOption = { id: string; name: string; parent_id?: string | null };
+type CalendarDisplayItem = {
+  key: string;
+  day: string;
+  end: string;
+  entry: AgencyEntryOut | null;
+  event: CalendarEventOut | null;
+};
 
 const nullable = (value: string) => (value.trim() ? value : null);
 
@@ -395,13 +402,17 @@ function EntriesPanel({ agency, canManageSurveys }: { agency: AgencyManageOut; c
     return map;
   }, [entries]);
   const visible = entries.filter((entry) => entry.kind === kind);
-  const calendarItems = useMemo(() => entries.flatMap((entry) => entry.show_on_calendar
-    ? calendarOccurrences(entry, month).map((item) => ({ ...item, entry })) : []), [entries, month]);
+  const calendarItems = useMemo(() => entries.flatMap((entry) => calendarOccurrences(entry, month)
+    .map((item) => ({ key: `entry:${entry.id}:${item.day}`, ...item, entry, event: null }))), [entries, month]);
   const monthEnd = `${shiftMonth(month, 1)}-01`;
-  const mobileItems = [
-    ...calendarItems.filter((item) => item.day < monthEnd && item.end >= `${month}-01`).map((item) => ({ date: item.day, entry: item.entry, event: null as CalendarEventOut | null })),
-    ...externalEvents.map((event) => ({ date: event.date, entry: null as AgencyEntryOut | null, event })),
-  ].sort((left, right) => left.date.localeCompare(right.date));
+  const allCalendarItems: CalendarDisplayItem[] = [
+    ...calendarItems,
+    ...externalEvents.map((event) => ({ key: event.id, day: event.date, end: event.end_date ?? event.date, entry: null, event })),
+  ].filter((item) => item.day < monthEnd && item.end >= `${month}-01`);
+  const mobileItems = allCalendarItems.slice().sort((left, right) => left.day.localeCompare(right.day));
+  const weekSegments = calendarWeekSegments(month, allCalendarItems.map((item) => ({
+    key: item.key, start: item.day, end: item.end, value: item,
+  })));
   const chooseEntry = (entry: AgencyEntryOut, day: string) => {
     setKind(entry.kind);
     if (entry.repeat_rule) setChoice({ entry, day });
@@ -412,6 +423,26 @@ function EntriesPanel({ agency, canManageSurveys }: { agency: AgencyManageOut; c
     else if (item.source === "google" && item.agency_id === agency.id) setGoogleEdit(item);
   };
   const calendarBusy = Boolean(editing || choice || surveyEdit || googleEdit);
+  const renderCalendarItem = (item: CalendarDisplayItem, className: string) => {
+    if (item.entry) return (
+      <button type="button" key={item.key} disabled={calendarBusy}
+        className={className} onClick={() => chooseEntry(item.entry!, item.day)}
+        aria-label={`編輯「${item.entry.title}」`} title={item.entry.title}>
+        {item.entry.title}{item.entry.is_published ? "" : "（未公開）"}
+      </button>
+    );
+    if (!item.event) return null;
+    const canEdit = (item.event.source === "survey" && canManageSurveys)
+      || (item.event.source === "google" && item.event.agency_id === agency.id);
+    if (!canEdit) return <span key={item.key} className={className} title={item.event.title}>{item.event.title}</span>;
+    return (
+      <button type="button" key={item.key} disabled={calendarBusy} className={className}
+        onClick={() => chooseExternal(item.event!)} title={item.event.title}
+        aria-label={item.event.source === "survey" ? `編輯問卷時間「${item.event.title}」` : `編輯 Google 日程「${item.event.title}」`}>
+        {item.event.title}
+      </button>
+    );
+  };
 
   const router = useRouter();
   const { canAny } = usePermissions();
@@ -460,33 +491,57 @@ function EntriesPanel({ agency, canManageSurveys }: { agency: AgencyManageOut; c
       <div className="overflow-x-auto">
         <table className="w-full table-fixed border-collapse text-sm" aria-label="日程月曆">
           <thead><tr>{["一", "二", "三", "四", "五", "六", "日"].map((day) => <th key={day} scope="col" className="p-2 text-left text-[var(--text-muted)]">{day}</th>)}</tr></thead>
-          <tbody>{monthGrid(month).map((week, row) => (
-            <tr key={row}>{week.map((day, column) => (
-              <td key={day ?? column} className="h-16 align-top border border-[var(--border)] p-0.5 md:h-24 md:p-1">
-                {day && <>
-                  <button type="button" disabled={loading || Boolean(error) || calendarBusy} className="min-h-11 w-full rounded hover:bg-[var(--primary-dim)] focus-visible:outline focus-visible:outline-2 disabled:opacity-50" aria-label={`${day} 新增日程`} onClick={() => { setKind("event"); setNewDate(day); setOccurrence(null); setEditing("new"); }}>{Number(day.slice(8))}</button>
-                  {(calendarItems.filter((item) => item.day <= day && item.end >= day).length + externalEvents.filter((item) => item.date <= day && (item.end_date ?? item.date) >= day).length) > 0 && <span className="block text-center text-xs text-[var(--primary-text)] md:hidden">{calendarItems.filter((item) => item.day <= day && item.end >= day).length + externalEvents.filter((item) => item.date <= day && (item.end_date ?? item.date) >= day).length} 項</span>}
-                  {calendarItems.filter((item) => item.day <= day && item.end >= day).map(({ entry, day: occurrenceDay }) => (
-                    <button type="button" key={`${entry.id}:${occurrenceDay}`} disabled={calendarBusy} className="hidden min-h-11 w-full truncate rounded px-1 py-1 text-left text-[var(--primary-text)] hover:bg-[var(--primary-dim)] focus-visible:outline focus-visible:outline-2 disabled:opacity-50 md:block" onClick={() => chooseEntry(entry, occurrenceDay)} aria-label={`編輯「${entry.title}」`}>{entry.title}{entry.is_published ? "" : "（未公開）"}</button>
-                  ))}
-                  {externalEvents.filter((item) => item.date <= day && (item.end_date ?? item.date) >= day).map((item) => item.source === "survey" && canManageSurveys ? (
-                    <button type="button" key={item.id} disabled={calendarBusy} className="hidden min-h-11 w-full truncate rounded px-1 text-left text-[var(--primary-text)] hover:bg-[var(--primary-dim)] md:block" onClick={() => chooseExternal(item)} aria-label={`編輯問卷時間「${item.title}」`}>{item.title}</button>
-                  ) : item.source === "google" && item.agency_id === agency.id ? (
-                    <button type="button" key={item.id} disabled={calendarBusy} className="hidden min-h-11 w-full truncate rounded px-1 text-left text-[var(--primary-text)] hover:bg-[var(--primary-dim)] md:block" onClick={() => chooseExternal(item)} aria-label={`編輯 Google 日程「${item.title}」`}>{item.title}</button>
-                  ) : <span key={item.id} className="hidden truncate px-1 py-1 text-xs text-[var(--text-secondary)] md:block">{item.title}</span>)}
-                </>}
-              </td>
-            ))}</tr>
-          ))}</tbody>
+          <tbody>{monthGrid(month).map((week, row) => {
+            const segments = weekSegments[row] ?? [];
+            const laneCount = segments.length ? Math.max(...segments.map((segment) => segment.lane)) + 1 : 0;
+            return (
+              <Fragment key={row}>
+                <tr>{week.map((day, column) => {
+                  const dayItems = day ? allCalendarItems.filter((item) => item.day === day && item.end === day) : [];
+                  return (
+                    <td key={day ?? column} className="h-16 align-top border border-[var(--border)] p-0.5 md:h-24 md:p-1">
+                      {day && <>
+                        <button type="button" disabled={calendarBusy}
+                          className="flex min-h-11 w-full items-center justify-between rounded px-1 hover:bg-[var(--primary-dim)] focus-visible:outline focus-visible:outline-2 disabled:opacity-50"
+                          aria-label={`${day} 新增日程`}
+                          onClick={() => { setKind("event"); setNewDate(day); setOccurrence(null); setEditing("new"); }}>
+                          <span>{Number(day.slice(8))}</span><Plus size={12} className="text-[var(--text-muted)] md:hidden" aria-hidden />
+                        </button>
+                        {dayItems.length > 0 && <span className="block text-center text-xs text-[var(--primary-text)] md:hidden">{dayItems.length} 項</span>}
+                        {dayItems.map((item) => renderCalendarItem(item,
+                          "hidden min-h-9 w-full whitespace-normal break-words rounded px-1 py-1 text-left text-[var(--primary-text)] hover:bg-[var(--primary-dim)] focus-visible:outline focus-visible:outline-2 disabled:opacity-50 md:block"))}
+                      </>}
+                    </td>
+                  );
+                })}</tr>
+                {Array.from({ length: laneCount }, (_, lane) => {
+                  const cells: ReactNode[] = [];
+                  let column = 0;
+                  while (column < 7) {
+                    const segment = segments.find((item) => item.lane === lane && item.startColumn === column);
+                    if (!segment) {
+                      cells.push(<td key={`gap-${column}`} aria-hidden="true" />);
+                      column += 1;
+                      continue;
+                    }
+                    cells.push(<td key={segment.key} colSpan={segment.endColumn - segment.startColumn + 1} className="border-x border-b border-[var(--border)] p-0.5">
+                      {renderCalendarItem(segment.value,
+                        "block min-h-9 w-full whitespace-normal break-words rounded px-1 py-1 text-left text-[var(--primary-text)] hover:bg-[var(--primary-dim)] focus-visible:outline focus-visible:outline-2 disabled:opacity-50")}
+                    </td>);
+                    column = segment.endColumn + 1;
+                  }
+                  return <tr key={`span-${lane}`}>{cells}</tr>;
+                })}
+              </Fragment>
+            );
+          })}</tbody>
         </table>
       </div>
       <section className="md:hidden" aria-label="本月日程">
         <h3 className="font-semibold">本月日程</h3>
-        {mobileItems.length === 0 ? <p className="py-2 text-sm text-[var(--text-muted)]">這個月沒有日程</p> : <ul className="divide-y divide-[var(--border)]">{mobileItems.map((item) => <li key={`${item.entry?.id ?? item.event?.id}:${item.date}`} className="flex items-center gap-3 py-2">
-          <time className="shrink-0 text-sm text-[var(--text-muted)]" dateTime={item.date}>{Number(item.date.slice(5, 7))}/{Number(item.date.slice(8))}</time>
-          {item.entry ? <button type="button" className="min-h-11 flex-1 text-left text-[var(--primary-text)]" disabled={calendarBusy} onClick={() => chooseEntry(item.entry!, item.date)} aria-label={`編輯「${item.entry.title}」`}>{item.entry.title}{item.entry.is_published ? "" : "（未公開）"}</button>
-            : item.event && ((item.event.source === "survey" && canManageSurveys) || (item.event.source === "google" && item.event.agency_id === agency.id)) ? <button type="button" className="min-h-11 flex-1 text-left text-[var(--primary-text)]" disabled={calendarBusy} onClick={() => chooseExternal(item.event!)} aria-label={item.event.source === "survey" ? `編輯問卷時間「${item.event.title}」` : `編輯 Google 日程「${item.event.title}」`}>{item.event.title}</button>
-            : <span className="min-h-11 flex-1 py-2 text-sm text-[var(--text-secondary)]">{item.event?.title}</span>}
+        {mobileItems.length === 0 ? <p className="py-2 text-sm text-[var(--text-muted)]">這個月沒有日程，可點選上方日期新增</p> : <ul className="divide-y divide-[var(--border)]">{mobileItems.map((item) => <li key={item.key} className="flex items-start gap-3 py-2">
+          <time className="shrink-0 pt-2 text-sm text-[var(--text-muted)]" dateTime={item.day}>{calendarDateRange(item.day, item.end)}</time>
+          {renderCalendarItem(item, "min-h-11 min-w-0 flex-1 whitespace-normal break-words py-2 text-left text-[var(--primary-text)]")}
         </li>)}</ul>}
       </section>
       {(surveyEdit || googleEdit || choice) && <div ref={calendarActionRef} tabIndex={-1}>

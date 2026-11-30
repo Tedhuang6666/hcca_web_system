@@ -41,6 +41,58 @@ export function monthGrid(month: string): (string | null)[][] {
   return Array.from({ length: cells.length / 7 }, (_, row) => cells.slice(row * 7, row * 7 + 7));
 }
 
+export type CalendarDateRange<T> = { key: string; start: string; end: string; value: T };
+export type CalendarWeekSegment<T> = CalendarDateRange<T> & {
+  startColumn: number;
+  endColumn: number;
+  lane: number;
+  continuesBefore: boolean;
+  continuesAfter: boolean;
+};
+
+/** 將跨日活動切成週內連續區段，重疊活動會放在不同列。 */
+export function calendarWeekSegments<T>(month: string, ranges: CalendarDateRange<T>[]): CalendarWeekSegment<T>[][] {
+  return monthGrid(month).map((week) => {
+    const dates = week.filter((day): day is string => day !== null);
+    if (dates.length === 0) return [];
+    const first = dates[0];
+    const last = dates[dates.length - 1];
+    const segments = ranges.flatMap((range) => {
+      const end = range.end < range.start ? range.start : range.end;
+      if (end <= range.start || range.start > last || end < first) return [];
+      const covered = week.flatMap((day, column) =>
+        day && day >= range.start && day <= end ? [column] : [],
+      );
+      if (covered.length === 0) return [];
+      return [{
+        ...range,
+        end,
+        startColumn: covered[0],
+        endColumn: covered[covered.length - 1],
+        lane: 0,
+        continuesBefore: range.start < first,
+        continuesAfter: end > last,
+      }];
+    }).sort((left, right) => left.startColumn - right.startColumn
+      || right.endColumn - left.endColumn || left.key.localeCompare(right.key));
+
+    const laneEnds: number[] = [];
+    for (const segment of segments) {
+      let lane = laneEnds.findIndex((endColumn) => endColumn < segment.startColumn);
+      if (lane < 0) lane = laneEnds.length;
+      laneEnds[lane] = segment.endColumn;
+      segment.lane = lane;
+    }
+    return segments;
+  });
+}
+
+/** 月／日格式；跨日活動同時顯示起訖日。 */
+export function calendarDateRange(start: string, end = start): string {
+  const label = (day: string) => `${day.slice(5, 7)}/${day.slice(8, 10)}`;
+  return start === end ? label(start) : `${label(start)}–${label(end)}`;
+}
+
 /** 依日期分組；跨日活動在每一天都會出現。 */
 export function eventsByDay(events: CalendarEventOut[], firstDay?: string, lastDay?: string): Map<string, CalendarEventOut[]> {
   const map = new Map<string, CalendarEventOut[]>();

@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { CalendarPlus, ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import PublicLoadFailure from "@/components/site/PublicLoadFailure";
 import { agenciesApi } from "@/lib/api";
 import { BRANDING } from "@/lib/branding";
 import {
+  calendarDateRange,
+  calendarWeekSegments,
   eventsByDay,
   googleEventUrl,
   googleSubscribeUrl,
@@ -59,8 +61,11 @@ export default function HomeCalendar({ events, firstMonth }: {
   const today = taipeiDate(new Date());
   const lastMonth = shiftMonth(firstMonth, MONTHS_SHOWN - 1);
   const byDay = useMemo(() => eventsByDay(events ?? [], `${month}-01`, `${shiftMonth(month, 1)}-01`), [events, month]);
-  const monthEvents = (events ?? []).filter((event) =>
-    event.date < `${shiftMonth(month, 1)}-01` && (event.end_date ?? event.date) >= `${month}-01`);
+  const monthEvents = useMemo(() => (events ?? []).filter((event) =>
+    event.date < `${shiftMonth(month, 1)}-01` && (event.end_date ?? event.date) >= `${month}-01`), [events, month]);
+  const weekSegments = useMemo(() => calendarWeekSegments(month, monthEvents
+    .filter((event) => (event.end_date ?? event.date) > event.date)
+    .map((event) => ({ key: event.id, start: event.date, end: event.end_date ?? event.date, value: event }))), [month, monthEvents]);
   const icsUrl = new URL(apiUrl("/agencies/calendar.ics"), origin).toString();
   const [year, monthNumber] = month.split("-").map(Number);
 
@@ -95,27 +100,61 @@ export default function HomeCalendar({ events, firstMonth }: {
                 <tr>{WEEKDAYS.map((day) => <th key={day} scope="col">{day}</th>)}</tr>
               </thead>
               <tbody key={month}>
-                {monthGrid(month).map((week, row) => (
-                  <tr key={row}>
-                    {week.map((day, column) => {
-                      const items = day ? byDay.get(day) ?? [] : [];
-                      return (
-                        <td key={day ?? `blank-${row}-${column}`} data-today={day === today || undefined} data-has-events={items.length > 0 || undefined}>
-                          {day && (
-                            <>
-                              <span className="campus-calendar-day">{Number(day.slice(8))}</span>
-                              {items.slice(0, 2).map((item) => (
-                                <span key={item.id} className="campus-calendar-chip" data-source={item.source}
-                                  data-prominence={isPrimary(item) ? "primary" : "secondary"}>{item.title}</span>
-                              ))}
-                              {items.length > 2 && <span className="campus-calendar-more">另 {items.length - 2} 項</span>}
-                            </>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
+                {monthGrid(month).map((week, row) => {
+                  const segments = weekSegments[row] ?? [];
+                  const laneCount = segments.length ? Math.max(...segments.map((segment) => segment.lane)) + 1 : 0;
+                  return (
+                    <Fragment key={row}>
+                      <tr>
+                        {week.map((day, column) => {
+                          const items = day ? byDay.get(day) ?? [] : [];
+                          const singleDayItems = items.filter((item) => (item.end_date ?? item.date) === item.date);
+                          return (
+                            <td key={day ?? `blank-${row}-${column}`} data-today={day === today || undefined} data-has-events={items.length > 0 || undefined}>
+                              {day && (
+                                <>
+                                  <span className="campus-calendar-day">{Number(day.slice(8))}</span>
+                                  {singleDayItems.slice(0, 2).map((item) => (
+                                    <span key={item.id} className="campus-calendar-chip" data-source={item.source}
+                                      data-prominence={isPrimary(item) ? "primary" : "secondary"}>{item.title}</span>
+                                  ))}
+                                  {items.length > 0 && <span className="campus-calendar-count" aria-label={`${items.length} 項日程`}>{items.length}</span>}
+                                  {singleDayItems.length > 2 && <span className="campus-calendar-more">另 {singleDayItems.length - 2} 項</span>}
+                                </>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                      {Array.from({ length: laneCount }, (_, lane) => {
+                        const cells: ReactNode[] = [];
+                        let column = 0;
+                        while (column < 7) {
+                          const segment = segments.find((item) => item.lane === lane && item.startColumn === column);
+                          if (!segment) {
+                            cells.push(<td key={`gap-${column}`} aria-hidden="true" />);
+                            column += 1;
+                            continue;
+                          }
+                          const event = segment.value;
+                          cells.push(
+                            <td key={segment.key} colSpan={segment.endColumn - segment.startColumn + 1}>
+                              <span className="campus-calendar-span" data-prominence={isPrimary(event) ? "primary" : "secondary"}
+                                data-continues-before={segment.continuesBefore || undefined}
+                                data-continues-after={segment.continuesAfter || undefined} title={event.title}>
+                                {segment.continuesBefore && <span aria-hidden="true">↤ </span>}
+                                {event.title}
+                                {segment.continuesAfter && <span aria-hidden="true"> ↦</span>}
+                              </span>
+                            </td>,
+                          );
+                          column = segment.endColumn + 1;
+                        }
+                        return <tr key={`span-${lane}`} className="campus-calendar-span-row">{cells}</tr>;
+                      })}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -127,7 +166,9 @@ export default function HomeCalendar({ events, firstMonth }: {
               <ul>
                 {monthEvents.map((event) => (
                   <li key={event.id} data-prominence={isPrimary(event) ? "primary" : "secondary"}>
-                    <time dateTime={event.date}>{dayLabel(event.date)}</time>
+                    <time dateTime={event.date} aria-label={`${dayLabel(event.date)}${event.end_date && event.end_date !== event.date ? ` 至 ${dayLabel(event.end_date)}` : ""}`}>
+                      {calendarDateRange(event.date, event.end_date ?? event.date)}
+                    </time>
                     <div>
                       <p className="campus-meta">
                         <span>{event.source_name}</span>
@@ -135,6 +176,7 @@ export default function HomeCalendar({ events, firstMonth }: {
                         <EventTime event={event} />
                         {event.location && <span>{event.location}</span>}
                       </p>
+                      {isPrimary(event) && <span className="campus-calendar-priority">重點</span>}
                       {event.url ? <Link href={event.url}>{event.title}</Link> : <strong>{event.title}</strong>}
                       {event.related_links && event.related_links.length > 0 && (
                         <div className="campus-calendar-subscribe">
