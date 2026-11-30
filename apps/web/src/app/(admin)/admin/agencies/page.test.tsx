@@ -202,7 +202,7 @@ describe("機關專頁維護", () => {
     render(<AgencyAdminPage />);
 
     const calendar = await screen.findByRole("table", { name: "日程月曆" });
-    const edit = within(calendar).getByRole("button", { name: "編輯「幹部會議」" });
+    const edit = await within(calendar).findByRole("button", { name: "編輯「幹部會議」" });
     fireEvent.click(edit);
     expect(await screen.findByLabelText("日期")).toHaveValue(today);
   });

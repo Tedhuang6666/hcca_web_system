@@ -246,10 +246,14 @@ _LINK_PERMISSIONS: dict[str, frozenset[str]] = {
 
 
 async def can_link(db: AsyncSession, user: User, target_type: str, target: object) -> bool:
+    if target_type == ProjectLinkType.DOCUMENT:
+        if not isinstance(target, Document):
+            return False
+        if user.is_superuser:
+            return True
+        return await check_document_access(db, target, user.id)
     if user.is_superuser:
         return True
-    if target_type == ProjectLinkType.DOCUMENT:
-        return await check_document_access(db, target, user.id)  # type: ignore[arg-type]
     owned = {
         ProjectLinkType.SURVEY: getattr(target, "created_by", None),
         ProjectLinkType.ANNOUNCEMENT: getattr(target, "author_id", None),

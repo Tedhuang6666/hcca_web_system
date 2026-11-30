@@ -19,8 +19,10 @@ from api.schemas.project import (
     ProjectLinkCreate,
     ProjectListItem,
     ProjectMilestoneIn,
+    ProjectMilestoneOut,
     ProjectOut,
     ProjectStepIn,
+    ProjectStepOut,
     ProjectStepPatch,
     ProjectTemplateOut,
     ProjectUpdate,
@@ -69,8 +71,8 @@ async def _out(db: AsyncSession, project: Project) -> ProjectOut:
         owner_id=project.owner_id,
         owner_name=project.owner.display_name if project.owner else None,
         agency_id=project.agency_id,
-        milestones=project.milestones,  # type: ignore[arg-type]
-        steps=project.steps,  # type: ignore[arg-type]
+        milestones=[ProjectMilestoneOut.model_validate(item) for item in project.milestones],
+        steps=[ProjectStepOut.model_validate(item) for item in project.steps],
         links=await project_svc.describe_links(db, project),
         orders=await project_svc.order_stats(db, categories),
         next=project_svc.next_up(project),
