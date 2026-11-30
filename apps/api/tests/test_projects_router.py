@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 from api.core.clock import local_today
 from api.models.agency import AgencyEntry, AgencyProfile
+from api.models.announcement import Announcement
 from api.models.org import Org, Permission, Position, UserPosition
 from api.models.shop import Order, OrderStatus, ProductCategory
 from api.models.survey import Survey, SurveyResponse
@@ -137,6 +138,47 @@ async def test_milestones_reject_inverted_ranges_and_keep_rows(
     assert [m["label"] for m in milestones] == ["開會", "會後聚餐"]
     assert good.json()["next"]["milestone_label"] == "開會"
 
+    repeated_bad = await ac.put(
+        f"/projects/{project['id']}/milestones",
+        json=[
+            {
+                "label": "跨日活動",
+                "starts_at": "2030-12-03T08:00:00Z",
+                "ends_at": "2030-12-04T07:00:00Z",
+                "repeat_daily": True,
+            }
+        ],
+    )
+    assert repeated_bad.status_code == 422
+
+    repeated = await ac.put(
+        f"/projects/{project['id']}/milestones",
+        json=[
+            {
+                "label": "跨日活動",
+                "starts_at": "2030-12-03T08:00:00Z",
+                "ends_at": "2030-12-04T09:00:00Z",
+                "repeat_daily": True,
+            }
+        ],
+    )
+    assert repeated.status_code == 200, repeated.text
+    assert repeated.json()["milestones"][0]["repeat_daily"] is True
+
+    legacy_update = await ac.put(
+        f"/projects/{project['id']}/milestones",
+        json=[
+            {
+                "id": repeated.json()["milestones"][0]["id"],
+                "label": "跨日活動更新",
+                "starts_at": "2030-12-03T08:00:00Z",
+                "ends_at": "2030-12-04T09:00:00Z",
+            }
+        ],
+    )
+    assert legacy_update.status_code == 200, legacy_update.text
+    assert legacy_update.json()["milestones"][0]["repeat_daily"] is True
+
 
 async def test_links_report_orders_and_survey_responses(
     db_session, admin_user, authed_client_factory
@@ -198,7 +240,7 @@ async def test_links_report_orders_and_survey_responses(
         "unpaid_amount": 200,
     }
     survey_link = next(link for link in linked.json()["links"] if link["target_type"] == "survey")
-    assert survey_link["detail"] == "1 份回覆"
+    assert survey_link["detail"] == "草稿・1 份回覆"
 
     second = (
         await ac.post("/projects", json={"title": "另一個活動", "project_type": "sale"})
@@ -236,7 +278,15 @@ async def test_calendar_sync_creates_then_updates_entries(
     milestone_id = project["milestones"][0]["id"]
     await ac.put(
         f"/projects/{project['id']}/milestones",
-        json=[{"id": milestone_id, "label": "開會時間", "starts_at": "2030-09-03T04:15:00Z"}],
+        json=[
+            {
+                "id": milestone_id,
+                "label": "開會時間",
+                "starts_at": "2030-09-03T08:00:00Z",
+                "ends_at": "2030-09-04T09:00:00Z",
+                "repeat_daily": True,
+            }
+        ],
     )
 
     first = await ac.post(f"/projects/{project['id']}/calendar-sync")
@@ -245,7 +295,15 @@ async def test_calendar_sync_creates_then_updates_entries(
 
     await ac.put(
         f"/projects/{project['id']}/milestones",
-        json=[{"id": milestone_id, "label": "開會時間", "starts_at": "2030-09-04T04:15:00Z"}],
+        json=[
+            {
+                "id": milestone_id,
+                "label": "開會時間",
+                "starts_at": "2030-09-04T08:00:00Z",
+                "ends_at": "2030-09-05T09:00:00Z",
+                "repeat_daily": True,
+            }
+        ],
     )
     second = await ac.post(f"/projects/{project['id']}/calendar-sync")
     assert second.json() == {"created": 0, "updated": 1, "skipped": 0}
@@ -257,6 +315,8 @@ async def test_calendar_sync_creates_then_updates_entries(
     await db_session.refresh(entry)
     assert entry.title == "幹部會議｜開會時間"
     assert str(entry.occurred_on) == "2030-09-04"
+    assert str(entry.end_on) == "2030-09-05"
+    assert entry.time_slots == [{"start_time": "16:00", "end_time": "17:00"}]
     assert entry.location == "會議室"
     assert entry.is_published is False
 
@@ -374,3 +434,96 @@ async def test_removed_project_releases_its_categories(
 
     assert (await ac.delete(f"/projects/{first['id']}")).status_code == 204
     assert (await ac.post(f"/projects/{second['id']}/links", json=link)).status_code == 200
+
+
+async def _school_festival_records(db_session, admin_user) -> dict:
+    org = Org(name=f"校慶-{uuid.uuid4().hex[:6]}")
+    agency = AgencyProfile(slug=f"fest-{uuid.uuid4().hex[:6]}", branch="executive", name="行政部門")
+    db_session.add_all([org, agency])
+    await db_session.flush()
+    closes = datetime(2099, 9, 24, 15, 59, tzinfo=UTC)
+    records = {
+        "survey": Survey(
+            title="第104屆校慶商品投稿票選",
+            created_by=admin_user.id,
+            org_id=org.id,
+            closes_at=closes,
+        ),
+        "announcement": Announcement(
+            title="校慶商品徵稿開始",
+            content={},
+            author_id=admin_user.id,
+            is_published=True,
+            published_at=datetime(2099, 7, 19, tzinfo=UTC),
+        ),
+        "product_category": ProductCategory(name="校慶商品", created_by=admin_user.id),
+        "agency_entry": AgencyEntry(
+            agency_id=agency.id,
+            kind="event",
+            title="校慶商品發下",
+            starts_at=datetime(2099, 12, 9, 4, tzinfo=UTC),
+            is_published=True,
+        ),
+        "unrelated": Survey(title="學生餐廳滿意度調查", created_by=admin_user.id, org_id=org.id),
+    }
+    db_session.add_all(records.values())
+    await db_session.flush()
+    return records
+
+
+async def test_create_links_same_name_records_and_fills_dates(
+    db_session, admin_user, authed_client_factory
+) -> None:
+    records = await _school_festival_records(db_session, admin_user)
+    ac = authed_client_factory(admin_user)
+
+    created = await ac.post("/projects", json={"title": "校慶商品", "project_type": "sale"})
+
+    assert created.status_code == 201, created.text
+    body = created.json()
+    linked = {(link["target_type"], link["target_id"]) for link in body["links"]}
+    for kind in ("survey", "announcement", "product_category", "agency_entry"):
+        assert (kind, str(records[kind].id)) in linked, kind
+    assert all(target != str(records["unrelated"].id) for _, target in linked)
+
+    labels = [item["label"] for item in body["timeline"]]
+    assert "第104屆校慶商品投稿票選 截止" in labels
+    assert "校慶商品發下" in labels
+    assert "公告：校慶商品徵稿開始" in labels
+
+    auto = {step["action"]: step["auto_done"] for step in body["steps"]}
+    assert auto["link_category"] is True
+    assert auto["announcement"] is True
+    assert auto["payment_reminder"] is False
+    assert body["next"]["step_label"] == "催繳款項"
+
+    again = await ac.post(f"/projects/{body['id']}/discover")
+    assert again.status_code == 200
+    assert len(again.json()["links"]) == len(body["links"])
+
+    row = next(item for item in (await ac.get("/projects")).json() if item["id"] == body["id"])
+    assert row["steps_done"] == 2
+
+
+async def test_discover_skips_closed_modules_and_unpermitted_records(
+    db_session, admin_user, member_user, authed_client_factory, monkeypatch
+) -> None:
+    from api.services import project as project_svc
+
+    records = await _school_festival_records(db_session, admin_user)
+
+    async def surveys_closed() -> set[str]:
+        return {"survey"}
+
+    monkeypatch.setattr(project_svc, "closed_modules", surveys_closed)
+    await _grant(db_session, member_user, "project:manage")
+    body = (
+        await authed_client_factory(member_user).post(
+            "/projects", json={"title": "校慶商品", "project_type": "sale"}
+        )
+    ).json()
+
+    linked = {link["target_type"] for link in body["links"]}
+    # 問卷模組關閉；分類需要商品權限；已發布的公告與行事曆任何人都能連
+    assert linked == {"announcement", "agency_entry"}
+    assert records["survey"].id not in {link["target_id"] for link in body["links"]}

@@ -5,6 +5,7 @@ from datetime import datetime
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from api.core.clock import TAIPEI
 from api.models.project import ProjectLinkType, ProjectStatus, ProjectType
 
 
@@ -35,6 +36,7 @@ class ProjectMilestoneIn(BaseModel):
     label: str = Field(min_length=1, max_length=100)
     starts_at: AwareDatetime | None = None
     ends_at: AwareDatetime | None = None
+    repeat_daily: bool | None = None
     location: str | None = Field(None, max_length=300)
 
     @model_validator(mode="after")
@@ -43,6 +45,15 @@ class ProjectMilestoneIn(BaseModel):
             raise ValueError("設定結束時間前需先設定開始時間")
         if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
             raise ValueError("結束時間必須晚於開始時間")
+        if self.repeat_daily:
+            if self.starts_at is None or self.ends_at is None:
+                raise ValueError("每天相同時段需設定開始與結束時間")
+            start_local = self.starts_at.astimezone(TAIPEI)
+            end_local = self.ends_at.astimezone(TAIPEI)
+            if end_local.date() < start_local.date():
+                raise ValueError("結束日期不可早於開始日期")
+            if end_local.time() <= start_local.time():
+                raise ValueError("每天的結束時間必須晚於開始時間")
         return self
 
 
@@ -69,6 +80,7 @@ class ProjectMilestoneOut(BaseModel):
     label: str
     starts_at: datetime | None
     ends_at: datetime | None
+    repeat_daily: bool
     location: str | None
     calendar_entry_id: uuid.UUID | None
 
@@ -80,6 +92,8 @@ class ProjectStepOut(BaseModel):
     label: str
     action: str | None
     done_at: datetime | None
+    # 依連結資料的實際狀態判定已完成（例如公告已發布、款項收齊）
+    auto_done: bool = False
 
 
 class ProjectLinkOut(BaseModel):
@@ -90,6 +104,16 @@ class ProjectLinkOut(BaseModel):
     href: str | None
     # 摘要數字，例如「32 份回覆」「已發布」
     detail: str | None = None
+
+
+class ProjectTimelineItem(BaseModel):
+    """由連結資料帶出的日期，例如問卷截止、公告發布、行事曆項目。"""
+
+    label: str
+    starts_at: datetime
+    ends_at: datetime | None = None
+    source_type: str
+    href: str | None = None
 
 
 class ProjectOrderStats(BaseModel):
@@ -133,6 +157,7 @@ class ProjectOut(BaseModel):
     milestones: list[ProjectMilestoneOut]
     steps: list[ProjectStepOut]
     links: list[ProjectLinkOut]
+    timeline: list[ProjectTimelineItem] = []
     orders: ProjectOrderStats | None
     next: ProjectNext
     created_at: datetime

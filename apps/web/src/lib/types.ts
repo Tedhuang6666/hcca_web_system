@@ -606,6 +606,7 @@ export type {
   ProjectStepOut,
   ProjectStepPatch,
   ProjectTemplateOut,
+  ProjectTimelineItem,
   ProjectType,
   ProjectUpdate,
   PreviewBody,

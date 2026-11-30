@@ -39,10 +39,11 @@ export type SurveySubmitBody = {
 };
 
 export const surveysApi = {
-  list: (params?: { status?: string; org_id?: string }) => {
+  list: (params?: { status?: string; org_id?: string; limit?: number }) => {
     const q = new URLSearchParams();
     if (params?.status) q.set("status", params.status);
     if (params?.org_id) q.set("org_id", params.org_id);
+    if (params?.limit) q.set("limit", String(params.limit));
     const qs = q.toString();
     return get<SurveyListItem[]>(`/surveys${qs ? `?${qs}` : ""}`);
   },

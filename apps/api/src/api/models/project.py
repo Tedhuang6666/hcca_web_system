@@ -40,6 +40,7 @@ class ProjectLinkType(enum.StrEnum):
     DOCUMENT = "document"
     BUDGET_NODE = "budget_node"
     EMAIL_MESSAGE = "email_message"
+    AGENCY_ENTRY = "agency_entry"
 
 
 class Project(Base, TimestampMixin):
@@ -106,6 +107,9 @@ class ProjectMilestone(Base, TimestampMixin):
     label: Mapped[str] = mapped_column(String(100), nullable=False)
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    repeat_daily: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     location: Mapped[str | None] = mapped_column(String(300), nullable=True)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     calendar_entry_id: Mapped[uuid.UUID | None] = mapped_column(

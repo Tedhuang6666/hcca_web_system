@@ -9117,6 +9117,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 依名稱找出並連結相關資料 */
+        post: operations["discover_links_projects__project_id__discover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/links": {
         parameters: {
             query?: never;
@@ -27005,7 +27022,7 @@ export interface components {
          * ProjectLinkType
          * @enum {string}
          */
-        ProjectLinkType: "product_category" | "survey" | "announcement" | "document" | "budget_node" | "email_message";
+        ProjectLinkType: "product_category" | "survey" | "announcement" | "document" | "budget_node" | "email_message" | "agency_entry";
         /** ProjectListItem */
         ProjectListItem: {
             /**
@@ -27042,6 +27059,8 @@ export interface components {
             label: string;
             /** Location */
             location?: string | null;
+            /** Repeat Daily */
+            repeat_daily?: boolean | null;
             /** Starts At */
             starts_at?: string | null;
         };
@@ -27060,6 +27079,8 @@ export interface components {
             label: string;
             /** Location */
             location: string | null;
+            /** Repeat Daily */
+            repeat_daily: boolean;
             /** Starts At */
             starts_at: string | null;
         };
@@ -27123,6 +27144,11 @@ export interface components {
             status: string;
             /** Steps */
             steps: components["schemas"]["ProjectStepOut"][];
+            /**
+             * Timeline
+             * @default []
+             */
+            timeline: components["schemas"]["ProjectTimelineItem"][];
             /** Title */
             title: string;
             /**
@@ -27154,6 +27180,11 @@ export interface components {
         ProjectStepOut: {
             /** Action */
             action: string | null;
+            /**
+             * Auto Done
+             * @default false
+             */
+            auto_done: boolean;
             /** Done At */
             done_at: string | null;
             /**
@@ -27179,6 +27210,25 @@ export interface components {
             project_type: string;
             /** Steps */
             steps: components["schemas"]["ProjectStepIn"][];
+        };
+        /**
+         * ProjectTimelineItem
+         * @description 由連結資料帶出的日期，例如問卷截止、公告發布、行事曆項目。
+         */
+        ProjectTimelineItem: {
+            /** Ends At */
+            ends_at?: string | null;
+            /** Href */
+            href?: string | null;
+            /** Label */
+            label: string;
+            /** Source Type */
+            source_type: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
         };
         /**
          * ProjectType
@@ -53944,6 +53994,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectCalendarSyncOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discover_links_projects__project_id__discover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
                 };
             };
             /** @description Validation Error */

@@ -5,17 +5,18 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, CalendarCheck, Check, Link2, Loader2, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, CalendarCheck, Check, Link2, Loader2, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { agenciesApi, apiErrorMessage, documentsApi, emailApi, projectsApi, surveysApi } from "@/lib/api";
 import type {
-  AgencyManageOut, ProjectLinkCreate, ProjectMilestoneIn, ProjectOut, ProjectStepOut, ProjectUpdate, SurveyOut,
+  AgencyManageOut, ProjectLinkCreate, ProjectLinkOut, ProjectMilestoneIn, ProjectOut, ProjectStepOut, ProjectUpdate, SurveyOut,
   SurveyResponseAdminItem,
 } from "@/lib/types";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
+import Toggle from "@/components/ui/Toggle";
 import { emailDraftHref } from "@/components/surveys/SurveyFollowUpModals";
 import { buildDocumentEmailDraft, buildEntryEmailDraft } from "@/components/documents/documentFollowUp";
 import {
-  LINK_META, STATUS_META, TYPE_META, formatDateTime, fromLocalInput, linkedIds, nameMatches, relativeTime, toLocalInput,
+  LINK_META, STATUS_META, TYPE_META, formatDateTime, fromLocalInput, linkedIds, nameMatches, relativeTime, stepDone, toLocalInput,
 } from "@/components/projects/projectMeta";
 import { useLinkCandidates } from "@/components/projects/useLinkCandidates";
 
@@ -28,7 +29,7 @@ const SurveyPositionModal = dynamic(
   { ssr: false },
 );
 
-type SurveyFlow = { kind: "email" | "positions"; stepId: string; survey: SurveyOut; responses: SurveyResponseAdminItem[] };
+type SurveyFlow = { kind: "email" | "positions"; stepId?: string; survey: SurveyOut; responses: SurveyResponseAdminItem[] };
 
 export default function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -48,20 +49,69 @@ export default function ProjectDetailPage() {
   const returnTo = project ? { href: `/projects/${project.id}`, label: project.title } : undefined;
 
   /** 草稿建立後：記錄到活動、完成步驟，再到寄信頁檢查。 */
-  const afterDraft = useCallback(async (stepId: string, messageId: string) => {
+  const afterDraft = useCallback(async (stepId: string | undefined, messageId: string) => {
     if (!project) return;
     await projectsApi.addLink(project.id, { target_type: "email_message", target_id: messageId }).catch(() => null);
-    await projectsApi.setStepDone(project.id, stepId, true).catch(() => null);
+    if (stepId) await projectsApi.setStepDone(project.id, stepId, true).catch(() => null);
   }, [project]);
 
-  const createDraftForStep = async (step: ProjectStepOut, draft: Parameters<typeof emailApi.createMessage>[0]) => {
+  const createDraft = async (stepId: string | undefined, draft: Parameters<typeof emailApi.createMessage>[0]) => {
     const message = await emailApi.createMessage(draft);
-    await afterDraft(step.id, message.id);
+    await afterDraft(stepId, message.id);
     toast.success("草稿已建立，檢查內容後再寄出");
     router.push(emailDraftHref(message.id, returnTo));
   };
 
   const linked = (type: string) => project?.links.filter(link => link.target_type === type) ?? [];
+
+  const openSurveyFlow = async (kind: SurveyFlow["kind"], surveyId: string, stepId?: string) => {
+    const [detail, responses] = await Promise.all([
+      surveysApi.get(surveyId),
+      surveysApi.responses(surveyId, { limit: 1000 }),
+    ]);
+    if (responses.length === 0) {
+      toast.info("問卷還沒有人填答");
+      return;
+    }
+    setSurveyFlow({ kind, stepId, survey: detail, responses });
+  };
+
+  const documentDraft = async (documentId: string, stepId?: string) => {
+    const detail = await documentsApi.get(documentId);
+    await createDraft(stepId, buildDocumentEmailDraft(detail, `${window.location.origin}/documents/${detail.id}`));
+  };
+
+  const reminderDraft = async (label: string, startsAt: string, location: string | null, stepId?: string) => {
+    await createDraft(stepId, buildEntryEmailDraft({
+      title: label.startsWith(project?.title ?? "") ? label : `${project?.title}｜${label}`,
+      summary: project?.description ?? null,
+      occurred_on: null,
+      end_on: null,
+      starts_at: startsAt,
+      location: location ?? project?.location ?? null,
+      link_url: null,
+    }));
+  };
+
+  /** 相關資料每一列的快捷操作。 */
+  const runLinkAction = async (link: ProjectLinkOut) => {
+    if (!project) return;
+    setBusyStep(link.id);
+    try {
+      if (link.target_type === "survey") return await openSurveyFlow("email", link.target_id);
+      if (link.target_type === "document") return await documentDraft(link.target_id);
+      if (link.target_type === "product_category") return router.push("/shop/council-orders");
+      if (link.target_type === "agency_entry") {
+        const item = project.timeline.find(entry => entry.source_type === "agency_entry" && entry.label === link.title);
+        if (!item) return void toast.info("這個行事曆項目沒有日期");
+        return await reminderDraft(item.label, item.starts_at, null);
+      }
+    } catch (cause) {
+      toast.error(apiErrorMessage(cause, "操作失敗"));
+    } finally {
+      setBusyStep(null);
+    }
+  };
 
   const requireLink = (type: string, message: string) => {
     toast.info(message);
@@ -94,40 +144,25 @@ export default function ProjectDetailPage() {
         case "survey_positions": {
           const survey = linked("survey")[0];
           if (!survey) return requireLink("survey", "先連結報名問卷");
-          const [detail, responses] = await Promise.all([
-            surveysApi.get(survey.target_id),
-            surveysApi.responses(survey.target_id, { limit: 1000 }),
-          ]);
-          if (responses.length === 0) {
-            toast.info("問卷還沒有人填答");
-            return;
-          }
-          setSurveyFlow({ kind: step.action === "survey_email" ? "email" : "positions", stepId: step.id, survey: detail, responses });
-          return;
+          return await openSurveyFlow(step.action === "survey_email" ? "email" : "positions", survey.target_id, step.id);
         }
         case "document_email": {
           const document = linked("document")[0];
           if (!document) return requireLink("document", "先連結開會通知公文");
-          const detail = await documentsApi.get(document.target_id);
-          return await createDraftForStep(step, buildDocumentEmailDraft(detail, `${window.location.origin}/documents/${detail.id}`));
+          return await documentDraft(document.target_id, step.id);
         }
         case "calendar_email": {
           const now = Date.now();
-          const milestone = project.milestones.find(item => item.starts_at && new Date(item.starts_at).getTime() >= now)
-            ?? project.milestones.find(item => item.starts_at);
-          if (!milestone?.starts_at) {
+          const dated = [
+            ...project.milestones.flatMap(item => item.starts_at ? [{ label: item.label, at: item.starts_at, location: item.location }] : []),
+            ...project.timeline.map(item => ({ label: item.label, at: item.starts_at, location: null })),
+          ].sort((a, b) => a.at.localeCompare(b.at));
+          const target = dated.find(item => new Date(item.at).getTime() >= now) ?? dated.at(-1);
+          if (!target) {
             toast.info("先在時程填上日期");
             return;
           }
-          return await createDraftForStep(step, buildEntryEmailDraft({
-            title: `${project.title}｜${milestone.label}`,
-            summary: project.description ?? null,
-            occurred_on: null,
-            end_on: null,
-            starts_at: milestone.starts_at,
-            location: milestone.location ?? project.location ?? null,
-            link_url: null,
-          }));
+          return await reminderDraft(target.label, target.at, target.location ?? null, step.id);
         }
         default:
           return;
@@ -174,7 +209,8 @@ export default function ProjectDetailPage() {
       {project.orders && <OrdersCard project={project} />}
       <Milestones project={project} onChange={setProject} onSync={() => void syncCalendar().catch(cause => toast.error(apiErrorMessage(cause, "同步失敗")))} />
       <Steps project={project} busyStep={busyStep} onChange={setProject} onRun={step => void runStep(step)} />
-      <Links ref={linksRef} project={project} onChange={setProject} pickerType={pickerType} setPickerType={setPickerType} />
+      <Links ref={linksRef} project={project} onChange={setProject} pickerType={pickerType} setPickerType={setPickerType}
+        busyId={busyStep} onAction={link => void runLinkAction(link)} />
 
       {surveyFlow?.kind === "email" && (
         <SurveyEmailModal
@@ -276,11 +312,11 @@ const ACTION_LABEL: Record<string, string> = {
 };
 
 function NowPanel({ project, busyStep, onRun }: { project: ProjectOut; busyStep: string | null; onRun: (step: ProjectStepOut) => void }) {
-  const step = project.steps.find(item => !item.done_at);
+  const step = project.steps.find(item => !stepDone(item));
   const now = Date.now();
   const overdue = project.milestones.filter(item => item.starts_at && new Date(item.ends_at ?? item.starts_at).getTime() < now);
   const upcoming = project.next.milestone_label && project.next.milestone_at;
-  const missingDates = project.milestones.filter(item => !item.starts_at).length;
+  const missingDates = project.timeline.length ? 0 : project.milestones.filter(item => !item.starts_at).length;
   return (
     <section aria-label="現在要做的事" className="rounded-[var(--radius-lg)] border border-[var(--info-border)] bg-accent-soft! p-4">
       {step ? (
@@ -334,10 +370,12 @@ type MilestoneDraft = ProjectMilestoneIn & { key: string };
 
 function Milestones({ project, onChange, onSync }: { project: ProjectOut; onChange: (p: ProjectOut) => void; onSync: () => void }) {
   const toDrafts = (source: ProjectOut) => source.milestones.map(item => ({
-    key: item.id, id: item.id, label: item.label, starts_at: item.starts_at, ends_at: item.ends_at, location: item.location,
+    key: item.id, id: item.id, label: item.label, starts_at: item.starts_at, ends_at: item.ends_at,
+    repeat_daily: item.repeat_daily, location: item.location,
   }));
   const [rows, setRows] = useState<MilestoneDraft[]>(() => toDrafts(project));
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(() => !project.milestones.some(item => item.starts_at) && project.timeline.length === 0);
   const [agencies, setAgencies] = useState<AgencyManageOut[] | null>(null);
   const milestonesKey = JSON.stringify(project.milestones);
   // 只在時程本身變動時重設，勾選步驟等其他更新不會清掉尚未儲存的時程
@@ -353,8 +391,12 @@ function Milestones({ project, onChange, onSync }: { project: ProjectOut; onChan
   const save = async () => {
     setSaving(true);
     try {
-      const saved = await projectsApi.setMilestones(project.id, rows.map(row => ({ id: row.id, label: row.label, starts_at: row.starts_at, ends_at: row.ends_at, location: row.location })));
+      const saved = await projectsApi.setMilestones(project.id, rows.map(row => ({
+        id: row.id, label: row.label, starts_at: row.starts_at, ends_at: row.ends_at,
+        repeat_daily: row.repeat_daily, location: row.location,
+      })));
       onChange(saved);
+      setEditing(false);
       if (saved.agency_id) onSync();
       else toast.success("時程已儲存");
     } catch (cause) {
@@ -375,15 +417,27 @@ function Milestones({ project, onChange, onSync }: { project: ProjectOut; onChan
 
   return (
     <section aria-label="時程" className="space-y-3 rounded-[var(--radius-lg)] border border-border! bg-surface! p-4">
-      <h2 className="text-base font-semibold text-fg-primary!">時程</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-base font-semibold text-fg-primary!">時程</h2>
+        {!editing && (
+          <button type="button" className="btn btn-ghost min-h-11" onClick={() => setEditing(true)}>
+            <Pencil size={14} aria-hidden /> 編輯時程
+          </button>
+        )}
+      </div>
+      {!editing && <Timeline project={project} onEdit={() => setEditing(true)} />}
+      {editing && <>
       <ul className="space-y-2">
         {rows.map(row => (
-          <li key={row.key} className="grid gap-2 rounded-lg border border-border! p-2 sm:grid-cols-[9rem_1fr_1fr_1fr_auto] sm:items-center">
+          <li key={row.key} className="grid gap-2 rounded-lg border border-border! p-2 lg:grid-cols-[9rem_1fr_1fr_10rem_1fr_auto] lg:items-center">
             <input aria-label="名稱" maxLength={100} className="input min-h-11" value={row.label} onChange={event => update(row.key, { label: event.target.value })} />
             <input aria-label={`${row.label} 開始`} type="datetime-local" className="input min-h-11" value={toLocalInput(row.starts_at)}
               onChange={event => update(row.key, { starts_at: fromLocalInput(event.target.value) })} />
             <input aria-label={`${row.label} 結束（選填）`} type="datetime-local" className="input min-h-11" value={toLocalInput(row.ends_at)}
               disabled={!row.starts_at} onChange={event => update(row.key, { ends_at: fromLocalInput(event.target.value) })} />
+            <Toggle label="每天相同時段" ariaLabel={`${row.label} 每天相同時段`}
+              checked={Boolean(row.repeat_daily)} disabled={!row.starts_at || !row.ends_at}
+              onChange={repeat_daily => update(row.key, { repeat_daily })} />
             <input aria-label={`${row.label} 地點`} maxLength={300} className="input min-h-11" placeholder="地點" value={row.location ?? ""}
               onChange={event => update(row.key, { location: event.target.value || null })} />
             <button type="button" className="btn btn-ghost min-h-11" aria-label={`刪除 ${row.label}`}
@@ -395,13 +449,17 @@ function Milestones({ project, onChange, onSync }: { project: ProjectOut; onChan
       </ul>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" className="btn btn-ghost min-h-11"
-          onClick={() => setRows(current => [...current, { key: crypto.randomUUID(), label: "新時程", starts_at: null, ends_at: null, location: null }])}>
+          onClick={() => setRows(current => [...current, { key: crypto.randomUUID(), label: "新時程", starts_at: null, ends_at: null, repeat_daily: false, location: null }])}>
           <Plus size={14} aria-hidden /> 新增時程
         </button>
-        <button type="button" className="btn btn-primary min-h-11" disabled={!dirty || saving || rows.some(row => !row.label.trim())} onClick={() => void save()}>
-          {saving ? "儲存中…" : "儲存時程"}
-        </button>
+        <div className="flex gap-2">
+          <button type="button" className="btn btn-ghost min-h-11" onClick={() => { setRows(toDrafts(project)); setEditing(false); }}>取消</button>
+          <button type="button" className="btn btn-primary min-h-11" disabled={!dirty || saving || rows.some(row => !row.label.trim())} onClick={() => void save()}>
+            {saving ? "儲存中…" : "儲存時程"}
+          </button>
+        </div>
       </div>
+      </>}
       <div className="flex flex-wrap items-end gap-2 border-t border-border! pt-3">
         <label className="space-y-1 text-xs text-fg-muted!">
           <span>同步到行事曆</span>
@@ -417,6 +475,52 @@ function Milestones({ project, onChange, onSync }: { project: ProjectOut; onChan
         )}
       </div>
     </section>
+  );
+}
+
+/** 自訂時程與連結資料的日期排在同一條時間線，過去的淡化。 */
+function Timeline({ project, onEdit }: { project: ProjectOut; onEdit: () => void }) {
+  const now = Date.now();
+  const entries = [
+    ...project.milestones.flatMap(item => item.starts_at ? [{
+      key: item.id, label: item.label, at: item.starts_at, end: item.ends_at,
+      repeatDaily: item.repeat_daily, source: null as string | null, href: null as string | null,
+    }] : []),
+    ...project.timeline.map((item, index) => ({
+      key: `auto-${index}`, label: item.label, at: item.starts_at, end: item.ends_at ?? null,
+      repeatDaily: false, source: item.source_type, href: item.href ?? null,
+    })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  const undated = project.milestones.filter(item => !item.starts_at);
+  return (
+    <div className="space-y-2">
+      {entries.length === 0 ? (
+        <p className="text-sm text-fg-muted!">還沒有任何日期</p>
+      ) : (
+        <ol className="space-y-1">
+          {entries.map(entry => {
+            const past = new Date(entry.end ?? entry.at).getTime() < now;
+            return (
+              <li key={entry.key} className={`flex flex-wrap items-baseline gap-x-3 gap-y-0.5 rounded-lg px-1 py-1.5 text-sm ${past ? "text-fg-muted!" : "text-fg-primary!"}`}>
+                <time dateTime={entry.at} className={`shrink-0 tabular-nums ${entry.repeatDaily ? "max-w-full" : "w-28"}`}>
+                  {entry.repeatDaily && entry.end
+                    ? `${formatDateTime(entry.at)}–${formatDateTime(entry.end)}（每日）`
+                    : formatDateTime(entry.at)}
+                </time>
+                {entry.href ? <Link href={entry.href} className="min-w-0 flex-1">{entry.label}</Link> : <span className="min-w-0 flex-1">{entry.label}</span>}
+                <span className="text-xs text-fg-muted!">{entry.source ? LINK_META[entry.source] ?? entry.source : ""}{!past && `${entry.source ? "・" : ""}${relativeTime(entry.at)}`}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {undated.length > 0 && (
+        <p className="text-xs text-fg-muted!">
+          未定日期：{undated.map(item => item.label).join("、")}
+          <button type="button" className="btn btn-ghost ml-1 min-h-11 text-xs" onClick={onEdit}>填日期</button>
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -440,7 +544,7 @@ function Steps({ project, busyStep, onChange, onRun }: {
   };
   const current = project.steps.map(step => ({ id: step.id, label: step.label, action: step.action, done: Boolean(step.done_at) }));
   // 第一個未完成的步驟已顯示在「下一步」，清單不重複放按鈕
-  const nextStepId = project.steps.find(step => !step.done_at)?.id;
+  const nextStepId = project.steps.find(step => !stepDone(step))?.id;
 
   return (
     <section aria-label="步驟" className="space-y-3 rounded-[var(--radius-lg)] border border-border! bg-surface! p-4">
@@ -448,13 +552,14 @@ function Steps({ project, busyStep, onChange, onRun }: {
       <ol className="space-y-1.5">
         {project.steps.map(step => (
           <li key={step.id} className="flex flex-wrap items-center gap-2 rounded-lg px-1 py-1">
-            <button type="button" role="checkbox" aria-checked={Boolean(step.done_at)} aria-label={`${step.label} 完成`}
-              className={`flex h-11 w-11 items-center justify-center rounded-lg border ${step.done_at ? "border-success! bg-success-soft! text-success!" : "border-border!"}`}
-              onClick={() => void toggle(step)}>
-              {step.done_at && <Check size={16} aria-hidden />}
+            <button type="button" role="checkbox" aria-checked={stepDone(step)} aria-label={`${step.label} 完成`}
+              className={`flex h-11 w-11 items-center justify-center rounded-lg border ${stepDone(step) ? "border-success! bg-success-soft! text-success!" : "border-border!"}`}
+              disabled={Boolean(step.auto_done)} onClick={() => void toggle(step)}>
+              {stepDone(step) && <Check size={16} aria-hidden />}
             </button>
-            <span className={`min-w-0 flex-1 text-sm ${step.done_at ? "text-fg-muted! line-through" : "text-fg-primary!"}`}>{step.label}</span>
-            {step.action && ACTION_LABEL[step.action] && !step.done_at && step.id !== nextStepId && (
+            <span className={`min-w-0 flex-1 text-sm ${stepDone(step) ? "text-fg-muted! line-through" : "text-fg-primary!"}`}>{step.label}</span>
+            {step.auto_done && <span className="text-xs text-success!">已自動完成</span>}
+            {step.action && ACTION_LABEL[step.action] && !stepDone(step) && step.id !== nextStepId && (
               <button type="button" className="btn btn-ghost min-h-11 text-xs" disabled={busyStep === step.id} onClick={() => onRun(step)}>
                 {ACTION_LABEL[step.action]}
               </button>
@@ -478,13 +583,22 @@ function Steps({ project, busyStep, onChange, onRun }: {
   );
 }
 
+const LINK_ACTION: Record<string, string> = {
+  survey: "寄信給填答者",
+  document: "轉成寄信",
+  product_category: "催繳",
+  agency_entry: "寄提醒信",
+};
+
 type LinksProps = {
   project: ProjectOut; onChange: (p: ProjectOut) => void; pickerType: string; setPickerType: (type: string) => void;
+  busyId: string | null; onAction: (link: ProjectLinkOut) => void;
   ref: React.Ref<HTMLElement>;
 };
 
-function Links({ project, onChange, pickerType, setPickerType, ref }: LinksProps) {
-  const candidates = useLinkCandidates(true);
+function Links({ project, onChange, pickerType, setPickerType, busyId, onAction, ref }: LinksProps) {
+  const { candidates, unavailable } = useLinkCandidates(true);
+  const [finding, setFinding] = useState(false);
   const [pickerId, setPickerId] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -509,6 +623,19 @@ function Links({ project, onChange, pickerType, setPickerType, ref }: LinksProps
       setBusy(false);
     }
   };
+  const findRelated = async () => {
+    setFinding(true);
+    try {
+      const updated = await projectsApi.discover(project.id);
+      const added = updated.links.length - project.links.length;
+      onChange(updated);
+      toast.success(added > 0 ? `找到並連結 ${added} 筆相關資料` : "沒有找到新的相關資料");
+    } catch (cause) {
+      toast.error(apiErrorMessage(cause, "搜尋失敗"));
+    } finally {
+      setFinding(false);
+    }
+  };
   const remove = async (linkId: string) => {
     try {
       onChange(await projectsApi.removeLink(project.id, linkId));
@@ -519,7 +646,12 @@ function Links({ project, onChange, pickerType, setPickerType, ref }: LinksProps
 
   return (
     <section ref={ref} aria-label="相關資料" className="space-y-3 rounded-[var(--radius-lg)] border border-border! bg-surface! p-4">
-      <h2 className="text-base font-semibold text-fg-primary!">相關資料</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-base font-semibold text-fg-primary!">相關資料</h2>
+        <button type="button" className="btn btn-ghost min-h-11" disabled={finding} onClick={() => void findRelated()}>
+          {finding ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Search size={14} aria-hidden />} 找出同名資料
+        </button>
+      </div>
       {project.links.length === 0 ? (
         <p className="text-sm text-fg-muted!">還沒有連結任何資料</p>
       ) : (
@@ -531,6 +663,12 @@ function Links({ project, onChange, pickerType, setPickerType, ref }: LinksProps
                 <Link href={link.href} className="min-w-0 flex-1 truncate text-sm text-fg-primary!">{link.title}</Link>
               ) : <span className="min-w-0 flex-1 truncate text-sm">{link.title}</span>}
               {link.detail && <span className="text-xs text-fg-muted!">{link.detail}</span>}
+              {LINK_ACTION[link.target_type] && (
+                <button type="button" className="btn btn-ghost min-h-11 text-xs" disabled={busyId === link.id} onClick={() => onAction(link)}>
+                  {busyId === link.id && <Loader2 size={13} className="animate-spin" aria-hidden />}
+                  {LINK_ACTION[link.target_type]}
+                </button>
+              )}
               <button type="button" className="btn btn-ghost min-h-11" aria-label={`取消連結 ${link.title}`} onClick={() => void remove(link.id)}>
                 <X size={14} aria-hidden />
               </button>
@@ -554,15 +692,20 @@ function Links({ project, onChange, pickerType, setPickerType, ref }: LinksProps
       <div className="grid gap-2 border-t border-border! pt-3 sm:grid-cols-[9rem_1fr_auto]">
         <select aria-label="資料類型" className="input min-h-11" value={pickerType} onChange={event => { setPickerType(event.target.value); setPickerId(""); }}>
           <option value="">選擇類型</option>
-          {Object.entries(LINK_META).filter(([type]) => type !== "email_message").map(([type, label]) => <option key={type} value={type}>{label}</option>)}
+          {Object.entries(LINK_META).filter(([type]) => type !== "email_message" && type !== "agency_entry").map(([type, label]) => <option key={type} value={type}>{label}</option>)}
         </select>
         <select aria-label="要連結的資料" className="input min-h-11" value={pickerId} disabled={!pickerType || candidates === null}
           onChange={event => setPickerId(event.target.value)}>
-          <option value="">{candidates === null ? "載入中…" : options.length ? "選擇" : "沒有可連結的資料"}</option>
+          <option value="">{candidates === null ? "載入中…" : unavailable[pickerType] ?? (options.length ? "選擇" : "沒有可連結的資料")}</option>
           {options.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
         </select>
         <button type="button" className="btn btn-primary min-h-11" disabled={!pickerId || busy} onClick={() => void add(pickerType, pickerId)}>連結</button>
       </div>
+      {Object.keys(unavailable).length > 0 && (
+        <ul className="space-y-0.5 text-xs text-warning!">
+          {Object.entries(unavailable).map(([type, reason]) => <li key={type}>{LINK_META[type]}：{reason}</li>)}
+        </ul>
+      )}
     </section>
   );
 }

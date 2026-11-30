@@ -28,6 +28,7 @@ export const projectsApi = {
   addLink: (id: string, body: ProjectLinkCreate) => post<ProjectOut>(`${base(id)}/links`, body),
   removeLink: (id: string, linkId: string) =>
     del<ProjectOut>(`${base(id)}/links/${encodeURIComponent(linkId)}`),
+  discover: (id: string) => post<ProjectOut>(`${base(id)}/discover`, {}),
   syncCalendar: (id: string, publish = false) =>
     post<ProjectCalendarSyncOut>(`${base(id)}/calendar-sync${publish ? "?publish=true" : ""}`, {}),
 };

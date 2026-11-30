@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import re
 import uuid
-from datetime import UTC, datetime, timedelta
+from collections.abc import Iterable
+from datetime import UTC, datetime, time, timedelta, timezone
+from typing import Any
 
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from api.core.maintenance import get_module_maintenance
 from api.core.permission_codes import PermissionCode
 from api.models.agency import AgencyEntry, AgencyProfile
 from api.models.announcement import Announcement
-from api.models.document import Document
+from api.models.document import Document, DocumentCategory
 from api.models.email_message import EmailMessage
 from api.models.finance import FinanceBudget, FinanceBudgetNode
 from api.models.project import (
@@ -36,6 +40,7 @@ from api.schemas.project import (
     ProjectNext,
     ProjectOrderStats,
     ProjectStepIn,
+    ProjectTimelineItem,
 )
 from api.services import agency as agency_svc
 from api.services import finance_budget as finance_budget_svc
@@ -43,6 +48,7 @@ from api.services.document import check_document_access
 from api.services.permission import get_user_permission_codes
 
 TAIPEI_OFFSET = timedelta(hours=8)
+TAIPEI = timezone(TAIPEI_OFFSET)
 
 # 類型 → (名稱, 預設里程碑, 預設步驟)。步驟 action 對應前端捷徑。
 TEMPLATES: dict[str, tuple[str, list[str], list[tuple[str, str | None]]]] = {
@@ -166,6 +172,8 @@ async def replace_milestones(
         row.label = item.label
         row.starts_at = item.starts_at
         row.ends_at = item.ends_at
+        if item.repeat_daily is not None:
+            row.repeat_daily = item.repeat_daily
         row.location = item.location
         row.sort_order = index
         kept.append(row)
@@ -214,6 +222,7 @@ _LINK_MODELS = {
     ProjectLinkType.DOCUMENT: Document,
     ProjectLinkType.BUDGET_NODE: FinanceBudgetNode,
     ProjectLinkType.EMAIL_MESSAGE: EmailMessage,
+    ProjectLinkType.AGENCY_ENTRY: AgencyEntry,
 }
 
 
@@ -242,6 +251,7 @@ _LINK_PERMISSIONS: dict[str, frozenset[str]] = {
     ),
     ProjectLinkType.EMAIL_MESSAGE: frozenset({PermissionCode.EMAIL_VIEW_LOGS}),
     ProjectLinkType.DOCUMENT: frozenset(),
+    ProjectLinkType.AGENCY_ENTRY: frozenset(),
 }
 
 
@@ -261,7 +271,10 @@ async def can_link(db: AsyncSession, user: User, target_type: str, target: objec
     }.get(target_type)
     if owned is not None and owned == user.id:
         return True
-    if target_type == ProjectLinkType.ANNOUNCEMENT and getattr(target, "is_published", False):
+    if target_type in (
+        ProjectLinkType.ANNOUNCEMENT,
+        ProjectLinkType.AGENCY_ENTRY,
+    ) and getattr(target, "is_published", False):
         return True
     codes = await get_user_permission_codes(db, user.id)
     return PermissionCode.ADMIN_ALL in codes or bool(_LINK_PERMISSIONS[target_type] & codes)
@@ -351,7 +364,7 @@ async def order_stats(db: AsyncSession, category_ids: list[uuid.UUID]) -> Projec
 
 async def describe_links(db: AsyncSession, project: Project) -> list[ProjectLinkOut]:
     result: list[ProjectLinkOut] = []
-    by_type: dict[str, dict[uuid.UUID, tuple[str, str | None, str | None]]] = {}
+    by_type: dict[str, dict[uuid.UUID, tuple[Any, ...]]] = {}
 
     async def load(target_type: str, stmt) -> None:
         ids = _ids(project, target_type)
@@ -373,7 +386,7 @@ async def describe_links(db: AsyncSession, project: Project) -> list[ProjectLink
     await load(
         ProjectLinkType.SURVEY,
         lambda ids: (
-            select(Survey.id, Survey.title, response_counts.c.n)
+            select(Survey.id, Survey.title, response_counts.c.n, Survey.status)
             .outerjoin(response_counts, response_counts.c.survey_id == Survey.id)
             .where(Survey.id.in_(ids))
         ),
@@ -407,6 +420,21 @@ async def describe_links(db: AsyncSession, project: Project) -> list[ProjectLink
         ).where(EmailMessage.id.in_(ids)),
     )
 
+    await load(
+        ProjectLinkType.AGENCY_ENTRY,
+        lambda ids: (
+            select(
+                AgencyEntry.id,
+                AgencyEntry.title,
+                AgencyProfile.slug,
+                AgencyEntry.starts_at,
+                AgencyEntry.occurred_on,
+            )
+            .join(AgencyProfile, AgencyProfile.id == AgencyEntry.agency_id)
+            .where(AgencyEntry.id.in_(ids))
+        ),
+    )
+
     for link in project.links:
         found = by_type.get(link.target_type, {}).get(link.target_id)
         if found is None:
@@ -417,6 +445,11 @@ async def describe_links(db: AsyncSession, project: Project) -> list[ProjectLink
         href, detail = _href_and_detail(link.target_type, link.target_id, extra)
         if link.target_type == ProjectLinkType.BUDGET_NODE:
             detail = budget_details.get(link.target_id)
+        if link.target_type == ProjectLinkType.SURVEY:
+            detail = f"{_SURVEY_STATUS.get(str(found[2]), str(found[2]))}・{detail}"
+        if link.target_type == ProjectLinkType.AGENCY_ENTRY:
+            at = _entry_start(found[2], found[3])
+            detail = _taipei_label(at) if at else None
         result.append(
             ProjectLinkOut(
                 id=link.id,
@@ -456,6 +489,24 @@ async def _budget_node_details(db: AsyncSession, nodes: dict) -> dict[uuid.UUID,
     return details
 
 
+_SURVEY_STATUS = {"draft": "草稿", "open": "開放中", "closed": "已截止"}
+
+
+def _entry_start(starts_at: datetime | None, occurred_on) -> datetime | None:
+    if starts_at:
+        return starts_at
+    return datetime.combine(occurred_on, time(), tzinfo=TAIPEI) if occurred_on else None
+
+
+def _taipei_label(at: datetime) -> str:
+    local = at.astimezone(TAIPEI)
+    return (
+        f"{local.month}/{local.day} {local:%H:%M}"
+        if local.time() != time()
+        else (f"{local.month}/{local.day}")
+    )
+
+
 def _href_and_detail(
     target_type: str, target_id: uuid.UUID, extra
 ) -> tuple[str | None, str | None]:
@@ -471,23 +522,34 @@ def _href_and_detail(
         return "/shop/council-orders", None
     if target_type == ProjectLinkType.BUDGET_NODE:
         return "/finance", None
+    if target_type == ProjectLinkType.AGENCY_ENTRY:
+        return f"/agencies/{extra}", None
     return None, None
 
 
-def next_up(project: Project, now: datetime | None = None) -> ProjectNext:
+def next_up(
+    project: Project,
+    now: datetime | None = None,
+    *,
+    auto_done: Iterable[uuid.UUID] = (),
+    timeline: Iterable[ProjectTimelineItem] = (),
+) -> ProjectNext:
     now = now or datetime.now(UTC)
+    dates = [
+        (item.label, item.starts_at, item.ends_at)
+        for item in project.milestones
+        if item.starts_at is not None
+    ] + [(item.label, item.starts_at, item.ends_at) for item in timeline]
     upcoming = sorted(
-        (
-            item
-            for item in project.milestones
-            if item.starts_at and (item.ends_at or item.starts_at) >= now
-        ),
-        key=lambda item: item.starts_at or now,
+        (item for item in dates if (item[2] or item[1]) >= now), key=lambda item: item[1]
     )
-    step = next((item for item in project.steps if item.done_at is None), None)
+    skip = set(auto_done)
+    step = next(
+        (item for item in project.steps if item.done_at is None and item.id not in skip), None
+    )
     return ProjectNext(
-        milestone_label=upcoming[0].label if upcoming else None,
-        milestone_at=upcoming[0].starts_at if upcoming else None,
+        milestone_label=upcoming[0][0] if upcoming else None,
+        milestone_at=upcoming[0][1] if upcoming else None,
         step_label=step.label if step else None,
         step_action=step.action if step else None,
     )
@@ -503,7 +565,20 @@ async def sync_calendar(
             continue
         start = milestone.starts_at
         end = milestone.ends_at or start + timedelta(hours=1)
-        day = (start.astimezone(UTC) + TAIPEI_OFFSET).date()
+        start_local = (start.astimezone(UTC) + TAIPEI_OFFSET).replace(tzinfo=None)
+        end_local = (end.astimezone(UTC) + TAIPEI_OFFSET).replace(tzinfo=None)
+        day = start_local.date()
+        end_on = end_local.date() if milestone.repeat_daily else None
+        time_slots = (
+            [
+                {
+                    "start_time": start_local.strftime("%H:%M"),
+                    "end_time": end_local.strftime("%H:%M"),
+                }
+            ]
+            if milestone.repeat_daily
+            else []
+        )
         title = f"{project.title}｜{milestone.label}"[:200]
         location = milestone.location or project.location
         entry = (
@@ -514,10 +589,10 @@ async def sync_calendar(
         if entry is not None and entry.agency_id == agency.id:
             values = {
                 "occurred_on": day,
-                "end_on": None,
+                "end_on": end_on,
                 "starts_at": start,
                 "ends_at": end,
-                "time_slots": [],
+                "time_slots": time_slots,
             }
             agency_svc.normalize_calendar_range(values)
             entry.title = title
@@ -538,8 +613,10 @@ async def sync_calendar(
                 kind="event",
                 title=title,
                 occurred_on=day,
+                end_on=end_on,
                 starts_at=start,
                 ends_at=end,
+                time_slots=time_slots,
                 location=location,
                 show_on_calendar=True,
                 show_in_ticker=False,
@@ -550,3 +627,262 @@ async def sync_calendar(
         created += 1
     await db.flush()
     return ProjectCalendarSyncOut(created=created, updated=updated, skipped=skipped)
+
+
+async def timeline(db: AsyncSession, project: Project) -> list[ProjectTimelineItem]:
+    """從連結資料帶出日期，免得同一個日期在活動頁再填一次。"""
+    items: list[ProjectTimelineItem] = []
+
+    def add(label: str, at, source: str, href: str | None, end=None) -> None:
+        if at is not None:
+            items.append(
+                ProjectTimelineItem(
+                    label=label, starts_at=at, ends_at=end, source_type=source, href=href
+                )
+            )
+
+    if ids := _ids(project, ProjectLinkType.SURVEY):
+        survey_rows = await db.execute(
+            select(Survey.id, Survey.title, Survey.opens_at, Survey.closes_at).where(
+                Survey.id.in_(ids)
+            )
+        )
+        for survey_id, title, opens_at, closes_at in survey_rows.all():
+            href = f"/surveys/{survey_id}"
+            add(f"{title} 開放填答", opens_at, ProjectLinkType.SURVEY, href)
+            add(f"{title} 截止", closes_at, ProjectLinkType.SURVEY, href)
+    if ids := _ids(project, ProjectLinkType.ANNOUNCEMENT):
+        announcement_rows = await db.execute(
+            select(Announcement.id, Announcement.title, Announcement.published_at).where(
+                Announcement.id.in_(ids), Announcement.is_published.is_(True)
+            )
+        )
+        for announcement_id, title, published_at in announcement_rows.all():
+            add(
+                f"公告：{title}",
+                published_at,
+                ProjectLinkType.ANNOUNCEMENT,
+                f"/announcements/{announcement_id}",
+            )
+    if ids := _ids(project, ProjectLinkType.AGENCY_ENTRY):
+        entry_rows = await db.execute(
+            select(
+                AgencyEntry.title,
+                AgencyEntry.starts_at,
+                AgencyEntry.occurred_on,
+                AgencyEntry.ends_at,
+                AgencyProfile.slug,
+            )
+            .join(AgencyProfile, AgencyProfile.id == AgencyEntry.agency_id)
+            .where(AgencyEntry.id.in_(ids))
+        )
+        for title, starts_at, occurred_on, ends_at, slug in entry_rows.all():
+            add(
+                title,
+                _entry_start(starts_at, occurred_on),
+                ProjectLinkType.AGENCY_ENTRY,
+                f"/agencies/{slug}",
+                ends_at,
+            )
+    if ids := _ids(project, ProjectLinkType.DOCUMENT):
+        document_rows = await db.execute(
+            select(
+                Document.id, func.coalesce(Document.subject, Document.title), Document.meeting_time
+            ).where(Document.id.in_(ids), Document.meeting_time.is_not(None))
+        )
+        for document_id, title, meeting_time in document_rows.all():
+            add(
+                f"開會：{title}",
+                meeting_time,
+                ProjectLinkType.DOCUMENT,
+                f"/documents/{document_id}",
+            )
+    if ids := _ids(project, ProjectLinkType.PRODUCT_CATEGORY):
+        in_category = or_(
+            Product.category_id.in_(ids),
+            Product.series.has(ProductSeries.category_id.in_(ids)),
+        )
+        sale_start, sale_end = (
+            await db.execute(
+                select(func.min(Product.sale_start), func.max(Product.sale_end)).where(in_category)
+            )
+        ).one()
+        add("商品開賣", sale_start, ProjectLinkType.PRODUCT_CATEGORY, "/shop")
+        add("商品截止訂購", sale_end, ProjectLinkType.PRODUCT_CATEGORY, "/shop")
+    items.sort(key=lambda item: item.starts_at)
+    return items
+
+
+async def auto_done_steps(
+    db: AsyncSession, project: Project, orders: ProjectOrderStats | None
+) -> set[uuid.UUID]:
+    """依連結資料的實際狀態判斷步驟是否已完成，不必手動打勾。"""
+    linked = {link.target_type for link in project.links}
+    published = False
+    if ids := _ids(project, ProjectLinkType.ANNOUNCEMENT):
+        published = bool(
+            await db.scalar(
+                select(func.count()).where(
+                    Announcement.id.in_(ids), Announcement.is_published.is_(True)
+                )
+            )
+        )
+    categories: set[str] = set()
+    if ids := _ids(project, ProjectLinkType.DOCUMENT):
+        categories = {
+            str(value)
+            for value in (await db.execute(select(Document.category).where(Document.id.in_(ids))))
+            .scalars()
+            .all()
+        }
+    dated = [item for item in project.milestones if item.starts_at]
+    paid_up = orders is not None and orders.order_count > 0 and orders.unpaid_count == 0
+    rules = {
+        "link_category": ProjectLinkType.PRODUCT_CATEGORY in linked,
+        "survey": ProjectLinkType.SURVEY in linked,
+        "announcement": published,
+        "meeting_notice": DocumentCategory.MEETING_NOTICE in categories,
+        "meeting_record": DocumentCategory.RECORD in categories,
+        "payment_reminder": paid_up,
+        "class_payments": paid_up,
+        "calendar_sync": bool(dated) and all(item.calendar_entry_id for item in dated),
+    }
+    return {
+        step.id
+        for step in project.steps
+        if step.done_at is None and rules.get(step.action or "", False)
+    }
+
+
+_MODULE_OF = {
+    ProjectLinkType.PRODUCT_CATEGORY: "shop",
+    ProjectLinkType.SURVEY: "surveys",
+    ProjectLinkType.ANNOUNCEMENT: "announcements",
+    ProjectLinkType.DOCUMENT: "documents",
+    ProjectLinkType.BUDGET_NODE: "finance",
+}
+_NAME_NOISE = re.compile(r"[\s\-_｜|：:（）()【】「」]")
+
+
+def _normalize(text: str) -> str:
+    return _NAME_NOISE.sub("", text).lower()
+
+
+def names_match(project_title: str, candidate: str) -> bool:
+    """候選名稱包含活動名稱，或活動名稱包含夠長的候選名稱（避免「活動」這類泛稱）。"""
+    key, other = _normalize(project_title), _normalize(candidate)
+    if len(key) < 2 or len(other) < 2:
+        return False
+    return key in other or (len(other) >= 3 and other in key)
+
+
+async def closed_modules() -> set[str]:
+    closed: set[str] = set()
+    for target_type, module_id in _MODULE_OF.items():
+        state = await get_module_maintenance(module_id)
+        if state and state.get("on") and state.get("mode") == "closed":
+            closed.add(target_type)
+    return closed
+
+
+def _like(title: str) -> str:
+    escaped = title.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+async def discover(db: AsyncSession, project: Project, user: User) -> int:
+    """依名稱把各模組的相關資料連到活動；連錯的由使用者移除。"""
+    if len(_normalize(project.title)) < 2:
+        return 0
+    pattern = _like(project.title)
+    synced = {item.calendar_entry_id for item in project.milestones if item.calendar_entry_id}
+    found: list[tuple[str, object]] = []
+    found += [
+        (ProjectLinkType.SURVEY, row)
+        for row in (
+            await db.scalars(
+                select(Survey).where(Survey.title.ilike(pattern, escape="\\")).limit(20)
+            )
+        ).all()
+    ]
+    found += [
+        (ProjectLinkType.ANNOUNCEMENT, row)
+        for row in (
+            await db.scalars(
+                select(Announcement).where(Announcement.title.ilike(pattern, escape="\\")).limit(20)
+            )
+        ).all()
+    ]
+    found += [
+        (ProjectLinkType.DOCUMENT, row)
+        for row in (
+            await db.scalars(
+                select(Document)
+                .where(
+                    or_(
+                        Document.subject.ilike(pattern, escape="\\"),
+                        Document.title.ilike(pattern, escape="\\"),
+                    )
+                )
+                .limit(20)
+            )
+        ).all()
+    ]
+    found += [
+        (ProjectLinkType.AGENCY_ENTRY, row)
+        for row in (
+            await db.scalars(
+                select(AgencyEntry)
+                .where(
+                    AgencyEntry.title.ilike(pattern, escape="\\"),
+                    AgencyEntry.parent_entry_id.is_(None),
+                )
+                .limit(20)
+            )
+        ).all()
+        if row.id not in synced
+    ]
+    # 分類與預算名稱通常比活動名稱短，要雙向比對
+    found += [
+        (ProjectLinkType.PRODUCT_CATEGORY, row)
+        for row in (
+            await db.scalars(select(ProductCategory).where(ProductCategory.is_active.is_(True)))
+        ).all()
+        if names_match(project.title, row.name)
+    ]
+    found += [
+        (ProjectLinkType.BUDGET_NODE, row)
+        for row in (
+            await db.scalars(
+                select(FinanceBudgetNode).where(FinanceBudgetNode.is_active.is_(True)).limit(2000)
+            )
+        ).all()
+        if names_match(project.title, row.name)
+    ]
+
+    closed = await closed_modules()
+    taken = set(
+        (
+            await db.scalars(
+                select(ProjectLink.target_id).where(
+                    ProjectLink.target_type == ProjectLinkType.PRODUCT_CATEGORY
+                )
+            )
+        ).all()
+    )
+    existing = {(link.target_type, link.target_id) for link in project.links}
+    added = 0
+    for target_type, target in found:
+        target_id = target.id  # type: ignore[attr-defined]
+        if target_type in closed or (target_type, target_id) in existing:
+            continue
+        if target_type == ProjectLinkType.PRODUCT_CATEGORY and target_id in taken:
+            continue
+        if not await can_link(db, user, target_type, target):
+            continue
+        db.add(ProjectLink(project_id=project.id, target_type=target_type, target_id=target_id))
+        existing.add((target_type, target_id))
+        added += 1
+    if added:
+        await db.flush()
+    return added

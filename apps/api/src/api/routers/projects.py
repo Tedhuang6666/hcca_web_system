@@ -60,6 +60,9 @@ async def _out(db: AsyncSession, project: Project) -> ProjectOut:
     categories = [
         link.target_id for link in project.links if link.target_type == "product_category"
     ]
+    orders = await project_svc.order_stats(db, categories)
+    auto_done = await project_svc.auto_done_steps(db, project, orders)
+    timeline = await project_svc.timeline(db, project)
     return ProjectOut(
         id=project.id,
         title=project.title,
@@ -72,10 +75,16 @@ async def _out(db: AsyncSession, project: Project) -> ProjectOut:
         owner_name=project.owner.display_name if project.owner else None,
         agency_id=project.agency_id,
         milestones=[ProjectMilestoneOut.model_validate(item) for item in project.milestones],
-        steps=[ProjectStepOut.model_validate(item) for item in project.steps],
+        steps=[
+            ProjectStepOut.model_validate(item).model_copy(
+                update={"auto_done": item.id in auto_done}
+            )
+            for item in project.steps
+        ],
         links=await project_svc.describe_links(db, project),
-        orders=await project_svc.order_stats(db, categories),
-        next=project_svc.next_up(project),
+        timeline=timeline,
+        orders=orders,
+        next=project_svc.next_up(project, auto_done=auto_done, timeline=timeline),
         created_at=project.created_at,
         updated_at=project.updated_at,
     )
@@ -115,20 +124,32 @@ async def list_projects(
     rows = await project_svc.list_projects(db, include_closed=include_closed)
     if not await _can_manage_all(db, user):
         rows = [row for row in rows if row.owner_id == user.id]
-    return [
-        ProjectListItem(
-            id=row.id,
-            title=row.title,
-            project_type=row.project_type,
-            status=row.status,
-            owner_name=row.owner.display_name if row.owner else None,
-            steps_done=sum(step.done_at is not None for step in row.steps),
-            steps_total=len(row.steps),
-            next=project_svc.next_up(row),
-            updated_at=row.updated_at,
+    items: list[ProjectListItem] = []
+    # shortcut: 每個活動各查一次連結狀態，活動數上百時再改批次查詢
+    for row in rows:
+        categories = [
+            link.target_id for link in row.links if link.target_type == "product_category"
+        ]
+        auto_done = await project_svc.auto_done_steps(
+            db, row, await project_svc.order_stats(db, categories)
         )
-        for row in rows
-    ]
+        timeline = await project_svc.timeline(db, row)
+        items.append(
+            ProjectListItem(
+                id=row.id,
+                title=row.title,
+                project_type=row.project_type,
+                status=row.status,
+                owner_name=row.owner.display_name if row.owner else None,
+                steps_done=sum(
+                    step.done_at is not None or step.id in auto_done for step in row.steps
+                ),
+                steps_total=len(row.steps),
+                next=project_svc.next_up(row, auto_done=auto_done, timeline=timeline),
+                updated_at=row.updated_at,
+            )
+        )
+    return items
 
 
 @router.post(
@@ -140,7 +161,21 @@ async def create_project(body: ProjectCreate, db: DbDep, user: CurrentUser) -> P
             status_code=status.HTTP_403_FORBIDDEN, detail="需要權限：project:manage"
         )
     project = await project_svc.create_project(db, body, user.id)
+    if await project_svc.discover(db, project, user):
+        project = await project_svc.reload(db, project.id)
     await _audit(db, user, project, "create", f"新增活動「{project.title}」")
+    return await _out(db, project)
+
+
+@router.post(
+    "/{project_id}/discover", response_model=ProjectOut, summary="依名稱找出並連結相關資料"
+)
+async def discover_links(project_id: uuid.UUID, db: DbDep, user: CurrentUser) -> ProjectOut:
+    project = await _project_for(db, user, project_id)
+    added = await project_svc.discover(db, project, user)
+    if added:
+        project = await project_svc.reload(db, project.id)
+        await _audit(db, user, project, "discover", f"自動連結 {added} 筆資料到「{project.title}」")
     return await _out(db, project)
 
 

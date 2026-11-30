@@ -1,4 +1,4 @@
-import type { ProjectOut } from "@/lib/types";
+import type { ProjectOut, ProjectStepOut } from "@/lib/types";
 
 export const TYPE_META: Record<string, { label: string; hint: string }> = {
   sale: { label: "商品販售", hint: "預購、催繳、班級收款、發放" },
@@ -22,7 +22,13 @@ export const LINK_META: Record<string, string> = {
   document: "公文",
   budget_node: "預算",
   email_message: "寄出的信",
+  agency_entry: "行事曆",
 };
+
+/** 手動勾選或依連結資料判定完成都算完成。 */
+export function stepDone(step: Pick<ProjectStepOut, "done_at" | "auto_done">): boolean {
+  return Boolean(step.done_at || step.auto_done);
+}
 
 /** 「3 天後」「明天 14:00」「已過 2 天」這類人看得懂的時間。 */
 export function relativeTime(value: string | null | undefined, now = new Date()): string {
