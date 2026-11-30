@@ -24,6 +24,7 @@ import { resolveNavigationProfile, type NavigationProfile } from "@/lib/navigati
 import { OPEN_COMMAND_MENU_EVENT } from "@/components/layout/CommandMenu";
 
 const DashboardWidgets = dynamic(() => import("./DashboardWidgets"), { ssr: false });
+const ActiveProjectsPanel = dynamic(() => import("@/components/projects/ActiveProjectsPanel"), { ssr: false });
 
 type IconProps = { size?: number; "aria-hidden"?: boolean };
 
@@ -353,6 +354,8 @@ export default function DashboardPageClient({
               )}
             </section>
           )}
+
+          {can("project:manage") && <ActiveProjectsPanel />}
 
           {personalWidgets.length > 0 && (
             <section className="dashboard-personal-progress" aria-labelledby="dashboard-progress-title">

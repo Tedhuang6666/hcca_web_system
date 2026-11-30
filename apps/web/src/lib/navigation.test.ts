@@ -136,6 +136,18 @@ describe("navigation visibility", () => {
     expect(navItemsFromEntries(resolved.desktopSections).map((item) => item.id)).toContain("credential");
   });
 
+  it("adds the projects workspace to the work section of saved profiles", () => {
+    const resolved = navProfileFromApi({
+      key: "default",
+      desktop_sections: [{ id: "work", heading: "工作", items: ["dashboard", "tasks"] }],
+    } as NavigationProfileOut);
+    const work = resolved.desktopSections.filter(isSection).find((section) => section.id === "work");
+    expect(work?.items.map((item) => item.id)).toEqual(["dashboard", "tasks", "projects"]);
+
+    const publicProfile = navProfileFromApi({ key: "public", desktop_sections: [] } as unknown as NavigationProfileOut);
+    expect(navItemsFromEntries(publicProfile.desktopSections)).toEqual([]);
+  });
+
   it("filters private services from the public API profile", () => {
     const profile = {
       key: "public",

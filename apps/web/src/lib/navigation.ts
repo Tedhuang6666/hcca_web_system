@@ -386,7 +386,7 @@ export const NAV_DEF: NavEntry[] = [
   {
     id: "work",
     heading: "工作",
-    items: byIds(["dashboard", "tasks"]),
+    items: byIds(["dashboard", "tasks", "projects"]),
   },
   {
     id: "governance",
@@ -572,17 +572,18 @@ export function navDefinitionForProfile(profile: RuntimeNavigationProfile): NavE
   return NAVIGATION_PROFILES[profile as NavigationProfile].desktopSections;
 }
 
-function ensureCredentialEntry(entries: NavEntry[]): NavEntry[] {
-  if (navItemsFromEntries(entries).some((item) => item.id === "credential")) return entries;
+/** 資料庫裡的視角設定不會自動收到新項目，固定入口在這裡補上。 */
+function ensureSectionItem(entries: NavEntry[], itemId: string, sectionId: string): NavEntry[] {
+  if (navItemsFromEntries(entries).some((item) => item.id === itemId)) return entries;
 
-  const servicesIndex = entries.findIndex(
-    (entry) => isSection(entry) && entry.id === "services",
+  const sectionIndex = entries.findIndex(
+    (entry) => isSection(entry) && entry.id === sectionId,
   );
-  if (servicesIndex < 0) return [...entries, NAV_ITEMS_BY_ID.credential];
+  if (sectionIndex < 0) return [...entries, NAV_ITEMS_BY_ID[itemId]];
 
   return entries.map((entry, index) => (
-    index === servicesIndex && isSection(entry)
-      ? { ...entry, items: [...entry.items, NAV_ITEMS_BY_ID.credential] }
+    index === sectionIndex && isSection(entry)
+      ? { ...entry, items: [...entry.items, NAV_ITEMS_BY_ID[itemId]] }
       : entry
   ));
 }
@@ -610,7 +611,9 @@ export function navProfileFromApi(profile: NavigationProfileOut): NavigationProf
       (item) => profile.key !== "public" || !PRIVATE_PUBLIC_NAV_ITEM_IDS.has(item.id),
     ),
   }));
-  const profileSections = profile.key === "public" ? sections : ensureCredentialEntry(sections);
+  const profileSections = profile.key === "public"
+    ? sections
+    : ensureSectionItem(ensureSectionItem(sections, "credential", "services"), "projects", "work");
   const desktopSections = profile.key === "student"
     ? ensurePetitionEntry(profileSections)
     : profileSections;
