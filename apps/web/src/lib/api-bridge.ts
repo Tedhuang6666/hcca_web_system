@@ -29,6 +29,7 @@ export type AgencyProfileAdminUpdate = components['schemas']['AgencyProfileAdmin
 export type AgencyProfileCreate = components['schemas']['AgencyProfileCreate']
 export type AgencyProfileOut = components['schemas']['AgencyProfileOut']
 export type AgencyProfileUpdate = components['schemas']['AgencyProfileUpdate']
+export type AgencyPublicMemberOut = components['schemas']['AgencyPublicMemberOut']
 export type AgencyPublicOut = components['schemas']['AgencyPublicOut']
 export type AnalyticsInsightsOut = components['schemas']['AnalyticsInsightsOut']
 export type AnnouncementAudience = components['schemas']['AnnouncementAudience']

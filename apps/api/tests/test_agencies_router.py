@@ -5,11 +5,14 @@ from __future__ import annotations
 import uuid
 from datetime import timedelta
 
+from sqlalchemy import select
+
 from api.core.clock import local_today
 from api.models.agency import AgencyEntry, AgencyProfile
 from api.models.council_proposal import CouncilProposal
 from api.models.judicial_petition import JudicialPetition
 from api.models.org import Org, Permission, Position, UserPosition
+from api.models.site import PublicOfficerProfile
 
 
 async def _org_member(db_session, user, *codes: str) -> Org:
@@ -77,6 +80,40 @@ async def test_public_members_come_from_bound_org(client, db_session, make_user)
 
     page = await client.get("/agencies/council")
     assert [m["display_name"] for m in page.json()["members"]] == ["議長"]
+
+
+async def test_public_agency_members_omit_personal_profile_data(
+    client, db_session, make_user
+) -> None:
+    member = await make_user(
+        display_name="議長",
+        email="member@example.test",
+        show_email=True,
+        avatar_url="https://example.test/avatar.png",
+    )
+    org = await _org_member(db_session, member)
+    tenure = await db_session.scalar(select(UserPosition).where(UserPosition.user_id == member.id))
+    assert tenure is not None
+    db_session.add(
+        PublicOfficerProfile(
+            user_position_id=tenure.id,
+            bio="個人簡介",
+            public_email="profile@example.test",
+            external_links={"social": "https://example.test/profile"},
+        )
+    )
+    await _agency(db_session, org, slug="council")
+
+    page = await client.get("/agencies/council")
+
+    assert page.status_code == 200
+    assert page.json()["members"] == [
+        {
+            "display_name": "議長",
+            "title": "秘書",
+            "org_name": org.name,
+        }
+    ]
 
 
 async def test_legislative_tracks_accepted_proposals_without_contact(client, db_session) -> None:

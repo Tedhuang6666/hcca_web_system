@@ -27,6 +27,7 @@ export type {
   AgencyProfileCreate,
   AgencyProfileOut,
   AgencyProfileUpdate,
+  AgencyPublicMemberOut,
   AgencyPublicOut,
   CalendarEventOut,
   GoogleCalendarEventUpdate,

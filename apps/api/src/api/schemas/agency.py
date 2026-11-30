@@ -17,7 +17,6 @@ from pydantic import (
 )
 
 from api.models.agency import AgencyBranch
-from api.schemas.site import PublicOfficerOut
 
 AgencyEntryKind = Literal[
     "document",
@@ -343,8 +342,18 @@ class GoogleCalendarEventOut(BaseModel):
     location: str | None = None
 
 
+class AgencyPublicMemberOut(BaseModel):
+    """公開機關名冊只提供姓名、職位與所屬組織。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    display_name: str
+    title: str
+    org_name: str
+
+
 class AgencyPublicOut(BaseModel):
     agency: AgencyProfileOut
     entries: list[AgencyEntryOut]
-    members: list[PublicOfficerOut]
+    members: list[AgencyPublicMemberOut]
     linked_records: list[AgencyLinkedRecord]

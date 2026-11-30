@@ -13593,6 +13593,18 @@ export interface components {
             /** Tagline */
             tagline?: string | null;
         };
+        /**
+         * AgencyPublicMemberOut
+         * @description 公開機關名冊只提供姓名、職位與所屬組織。
+         */
+        AgencyPublicMemberOut: {
+            /** Display Name */
+            display_name: string;
+            /** Org Name */
+            org_name: string;
+            /** Title */
+            title: string;
+        };
         /** AgencyPublicOut */
         AgencyPublicOut: {
             agency: components["schemas"]["AgencyProfileOut"];
@@ -13601,7 +13613,7 @@ export interface components {
             /** Linked Records */
             linked_records: components["schemas"]["AgencyLinkedRecord"][];
             /** Members */
-            members: components["schemas"]["PublicOfficerOut"][];
+            members: components["schemas"]["AgencyPublicMemberOut"][];
         };
         /** AnalyticsInsightsOut */
         AnalyticsInsightsOut: {
