@@ -527,3 +527,26 @@ async def test_discover_skips_closed_modules_and_unpermitted_records(
     # 問卷模組關閉；分類需要商品權限；已發布的公告與行事曆任何人都能連
     assert linked == {"announcement", "agency_entry"}
     assert records["survey"].id not in {link["target_id"] for link in body["links"]}
+
+
+async def test_manager_cannot_link_records_the_owner_cannot_see(
+    db_session, admin_user, make_user, authed_client_factory
+) -> None:
+    records = await _school_festival_records(db_session, admin_user)
+    owner = await make_user(email="festival-owner@school.edu")
+    ac = authed_client_factory(admin_user)
+
+    body = (
+        await ac.post(
+            "/projects",
+            json={"title": "校慶商品", "project_type": "sale", "owner_id": str(owner.id)},
+        )
+    ).json()
+
+    # 負責人沒有問卷與商品權限，只連得到公開的公告與行事曆
+    assert {link["target_type"] for link in body["links"]} == {"announcement", "agency_entry"}
+    denied = await ac.post(
+        f"/projects/{body['id']}/links",
+        json={"target_type": "survey", "target_id": str(records["survey"].id)},
+    )
+    assert denied.status_code == 404

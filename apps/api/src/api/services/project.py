@@ -280,13 +280,26 @@ async def can_link(db: AsyncSession, user: User, target_type: str, target: objec
     return PermissionCode.ADMIN_ALL in codes or bool(_LINK_PERMISSIONS[target_type] & codes)
 
 
+async def _viewers_can_link(
+    db: AsyncSession, project: Project, user: User, target_type: str, target: object
+) -> bool:
+    """負責人也會看到連結內容，所以操作者與負責人都要有權限。"""
+    viewers = [user]
+    if project.owner is not None and project.owner.id != user.id:
+        viewers.append(project.owner)
+    for viewer in viewers:
+        if not await can_link(db, viewer, target_type, target):
+            return False
+    return True
+
+
 async def add_link(
     db: AsyncSession, project: Project, target_type: str, target_id: uuid.UUID, user: User
 ) -> Project:
     model = _LINK_MODELS[ProjectLinkType(target_type)]
     target = await db.get(model, target_id)
     # 無權限與不存在回同一個錯誤，不透露資料是否存在
-    if target is None or not await can_link(db, user, target_type, target):
+    if target is None or not await _viewers_can_link(db, project, user, target_type, target):
         raise LookupError("找不到要連結的資料")
     if any(
         link.target_type == target_type and link.target_id == target_id for link in project.links
@@ -878,7 +891,7 @@ async def discover(db: AsyncSession, project: Project, user: User) -> int:
             continue
         if target_type == ProjectLinkType.PRODUCT_CATEGORY and target_id in taken:
             continue
-        if not await can_link(db, user, target_type, target):
+        if not await _viewers_can_link(db, project, user, target_type, target):
             continue
         db.add(ProjectLink(project_id=project.id, target_type=target_type, target_id=target_id))
         existing.add((target_type, target_id))
