@@ -190,6 +190,8 @@ KNOWN_PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("/agencies/{slug}", "GET"),
     ("/agencies/council-proposals/{proposal_id}", "GET"),
     ("/agencies/calendar", "GET"),
+    # 公開首頁行事曆用登入者的機關資料標示相關活動；匿名請求回傳空清單。
+    ("/agencies/calendar/audience", "GET"),
     ("/agencies/calendar.ics", "GET"),
     ("/site/link-categories", "GET"),
     ("/site/links", "GET"),
