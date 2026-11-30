@@ -10,7 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.core.clock import TAIPEI
 from api.core.permission_codes import PermissionCode
-from api.models.agency import AgencyBranch, AgencyEntry, AgencyProfile
+from api.models.agency import (
+    AgencyBranch,
+    AgencyCalendarTopic,
+    AgencyEntry,
+    AgencyProfile,
+    UserGoogleCalendarConfig,
+)
 from api.models.council_proposal import CouncilProposal, CouncilProposalStatus
 from api.models.judicial_petition import JudicialPetition, JudicialPetitionStatus
 from api.models.org import Org
@@ -50,6 +56,35 @@ async def org_exists(db: AsyncSession, org_id: uuid.UUID) -> bool:
     return await db.get(Org, org_id) is not None
 
 
+async def get_google_calendar_config(
+    db: AsyncSession, user_id: uuid.UUID
+) -> UserGoogleCalendarConfig | None:
+    return await db.get(UserGoogleCalendarConfig, user_id)
+
+
+async def get_calendar_topic(
+    db: AsyncSession, agency_id: uuid.UUID, topic_id: uuid.UUID
+) -> AgencyCalendarTopic | None:
+    return await db.scalar(
+        select(AgencyCalendarTopic).where(
+            AgencyCalendarTopic.id == topic_id,
+            AgencyCalendarTopic.agency_id == agency_id,
+        )
+    )
+
+
+async def list_calendar_topics(db: AsyncSession, agency_id: uuid.UUID) -> list[AgencyCalendarTopic]:
+    return list(
+        (
+            await db.scalars(
+                select(AgencyCalendarTopic)
+                .where(AgencyCalendarTopic.agency_id == agency_id)
+                .order_by(AgencyCalendarTopic.name)
+            )
+        ).all()
+    )
+
+
 async def get_entry(
     db: AsyncSession, agency_id: uuid.UUID, entry_id: uuid.UUID
 ) -> AgencyEntry | None:
@@ -58,6 +93,19 @@ async def get_entry(
             AgencyEntry.id == entry_id,
             AgencyEntry.agency_id == agency_id,
         )
+    )
+
+
+async def get_entry_for_update(
+    db: AsyncSession, agency_id: uuid.UUID, entry_id: uuid.UUID
+) -> AgencyEntry | None:
+    return await db.scalar(
+        select(AgencyEntry)
+        .where(
+            AgencyEntry.id == entry_id,
+            AgencyEntry.agency_id == agency_id,
+        )
+        .with_for_update()
     )
 
 

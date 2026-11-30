@@ -1,5 +1,7 @@
 """Authlib OAuth2 設定 - Google OpenID Connect 與 Discord OAuth2。"""
 
+from typing import cast
+
 from authlib.integrations.starlette_client import OAuth, StarletteOAuth2App
 
 from api.core.config import settings
@@ -68,7 +70,7 @@ oauth.register(
 )
 
 # 型別提示輔助
-google: StarletteOAuth2App = oauth.google  # type: ignore[assignment]
-google_tasks: StarletteOAuth2App = oauth.google_tasks  # type: ignore[assignment]
-google_calendar: StarletteOAuth2App = oauth.google_calendar  # type: ignore[assignment]
-discord: StarletteOAuth2App = oauth.discord  # type: ignore[assignment]
+google = cast(StarletteOAuth2App, oauth.google)
+google_tasks = cast(StarletteOAuth2App, oauth.google_tasks)
+google_calendar = cast(StarletteOAuth2App, oauth.google_calendar)
+discord = cast(StarletteOAuth2App, oauth.discord)

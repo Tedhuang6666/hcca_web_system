@@ -111,7 +111,13 @@ async def get_public_announcement_content(
     _key=Depends(require_api_scope("read:announcements")),
 ) -> dict:
     """取單筆已發布公告完整內容（Tiptap JSON）。"""
-    row = await db.get(Announcement, announcement_id)
+    result = await db.execute(
+        select(Announcement, Org.name.label("org_name"))
+        .outerjoin(Org, Org.id == Announcement.org_id)
+        .where(Announcement.id == announcement_id)
+    )
+    found = result.one_or_none()
+    row, org_name = found if found is not None else (None, None)
     if (
         row is None
         or not row.is_published
@@ -121,7 +127,6 @@ async def get_public_announcement_content(
         from fastapi import HTTPException
 
         raise HTTPException(404, "Not found or not public")
-    org_name = await db.scalar(select(Org.name).where(Org.id == row.org_id)) if row.org_id else None
     return {
         "id": str(row.id),
         "title": row.title,
