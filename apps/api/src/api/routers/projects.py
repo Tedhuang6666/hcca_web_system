@@ -168,6 +168,7 @@ async def update_project(
 async def delete_project(project_id: uuid.UUID, db: DbDep, user: CurrentUser) -> None:
     project = await _project_for(db, user, project_id)
     project.is_active = False
+    await project_svc.release_categories(db, project)
     await _audit(db, user, project, "delete", f"移除活動「{project.title}」")
 
 
@@ -208,7 +209,7 @@ async def add_link(
 ) -> ProjectOut:
     project = await _project_for(db, user, project_id)
     try:
-        project = await project_svc.add_link(db, project, body.target_type, body.target_id)
+        project = await project_svc.add_link(db, project, body.target_type, body.target_id, user)
     except LookupError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except project_svc.ProjectError as exc:

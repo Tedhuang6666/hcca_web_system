@@ -9,6 +9,7 @@ from sqlalchemy import Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from api.core.permission_codes import PermissionCode
 from api.models.agency import AgencyEntry, AgencyProfile
 from api.models.announcement import Announcement
 from api.models.document import Document
@@ -25,6 +26,7 @@ from api.models.project import (
 )
 from api.models.shop import Order, OrderItem, OrderStatus, Product, ProductCategory, ProductSeries
 from api.models.survey import Survey, SurveyResponse
+from api.models.user import User
 from api.schemas.agency import AgencyEntryCreate
 from api.schemas.project import (
     ProjectCalendarSyncOut,
@@ -37,6 +39,8 @@ from api.schemas.project import (
 )
 from api.services import agency as agency_svc
 from api.services import finance_budget as finance_budget_svc
+from api.services.document import check_document_access
+from api.services.permission import get_user_permission_codes
 
 TAIPEI_OFFSET = timedelta(hours=8)
 
@@ -213,30 +217,84 @@ _LINK_MODELS = {
 }
 
 
+# 連結會把來源的標題與數字帶進活動頁，因此沿用各模組自己的檢視權限
+_LINK_PERMISSIONS: dict[str, frozenset[str]] = {
+    ProjectLinkType.PRODUCT_CATEGORY: frozenset(
+        {
+            PermissionCode.SHOP_MANAGE,
+            PermissionCode.SHOP_VIEW_ALL,
+            PermissionCode.SHOP_MANAGE_ORDERS,
+        }
+    ),
+    ProjectLinkType.SURVEY: frozenset(
+        {PermissionCode.SURVEY_MANAGE, PermissionCode.SURVEY_VIEW_ALL, PermissionCode.SURVEY_ADMIN}
+    ),
+    ProjectLinkType.ANNOUNCEMENT: frozenset(
+        {PermissionCode.ANNOUNCEMENT_PUBLISH, PermissionCode.ANNOUNCEMENT_EDIT}
+    ),
+    ProjectLinkType.BUDGET_NODE: frozenset(
+        {
+            PermissionCode.FINANCE_VIEW,
+            PermissionCode.FINANCE_MANAGE,
+            PermissionCode.FINANCE_BUDGET,
+            PermissionCode.FINANCE_BUDGET_REVIEW,
+        }
+    ),
+    ProjectLinkType.EMAIL_MESSAGE: frozenset({PermissionCode.EMAIL_VIEW_LOGS}),
+    ProjectLinkType.DOCUMENT: frozenset(),
+}
+
+
+async def can_link(db: AsyncSession, user: User, target_type: str, target: object) -> bool:
+    if user.is_superuser:
+        return True
+    if target_type == ProjectLinkType.DOCUMENT:
+        return await check_document_access(db, target, user.id)  # type: ignore[arg-type]
+    owned = {
+        ProjectLinkType.SURVEY: getattr(target, "created_by", None),
+        ProjectLinkType.ANNOUNCEMENT: getattr(target, "author_id", None),
+        ProjectLinkType.EMAIL_MESSAGE: getattr(target, "sender_id", None),
+    }.get(target_type)
+    if owned is not None and owned == user.id:
+        return True
+    if target_type == ProjectLinkType.ANNOUNCEMENT and getattr(target, "is_published", False):
+        return True
+    codes = await get_user_permission_codes(db, user.id)
+    return PermissionCode.ADMIN_ALL in codes or bool(_LINK_PERMISSIONS[target_type] & codes)
+
+
 async def add_link(
-    db: AsyncSession, project: Project, target_type: str, target_id: uuid.UUID
+    db: AsyncSession, project: Project, target_type: str, target_id: uuid.UUID, user: User
 ) -> Project:
     model = _LINK_MODELS[ProjectLinkType(target_type)]
-    if await db.get(model, target_id) is None:
-        raise LookupError("要連結的資料不存在")
+    target = await db.get(model, target_id)
+    # 無權限與不存在回同一個錯誤，不透露資料是否存在
+    if target is None or not await can_link(db, user, target_type, target):
+        raise LookupError("找不到要連結的資料")
     if any(
         link.target_type == target_type and link.target_id == target_id for link in project.links
     ):
         return project
     if target_type == ProjectLinkType.PRODUCT_CATEGORY:
-        owner = await db.scalar(
-            select(Project.title)
-            .join(ProjectLink, ProjectLink.project_id == Project.id)
-            .where(
+        taken = await db.scalar(
+            select(ProjectLink.id).where(
                 ProjectLink.target_type == target_type,
                 ProjectLink.target_id == target_id,
             )
         )
-        if owner:
-            raise ProjectError(f"這個商品分類已屬於「{owner}」")
+        if taken:
+            raise ProjectError("這個商品分類已屬於其他活動")
     db.add(ProjectLink(project_id=project.id, target_type=target_type, target_id=target_id))
     await db.flush()
     return await reload(db, project.id)
+
+
+async def release_categories(db: AsyncSession, project: Project) -> None:
+    """活動移除後釋出商品分類，讓其他活動可以接手。"""
+    for link in list(project.links):
+        if link.target_type == ProjectLinkType.PRODUCT_CATEGORY:
+            await db.delete(link)
+    await db.flush()
 
 
 async def remove_link(db: AsyncSession, project: Project, link_id: uuid.UUID) -> Project:

@@ -313,3 +313,64 @@ async def test_budget_node_details_sum_children_from_budget_detail(monkeypatch) 
     )
 
     assert details == {parent: "核定 NT$5,000・已用 NT$1,200"}
+
+
+async def test_links_follow_each_modules_own_view_permission(
+    db_session, admin_user, make_user, authed_client_factory
+) -> None:
+    from api.models.email_message import EmailMessage
+
+    owner = await make_user(email="link-owner@school.edu")
+    org = Org(name=f"連結權限-{uuid.uuid4().hex[:6]}")
+    db_session.add(org)
+    await db_session.flush()
+    foreign_survey = Survey(title="他人問卷", created_by=admin_user.id, org_id=org.id)
+    own_survey = Survey(title="自己的問卷", created_by=owner.id, org_id=org.id)
+    foreign_mail = EmailMessage(sender_id=admin_user.id, subject="別人的信")
+    own_mail = EmailMessage(sender_id=owner.id, subject="自己的信")
+    category = ProductCategory(name="不能碰的分類", created_by=admin_user.id)
+    db_session.add_all([foreign_survey, own_survey, foreign_mail, own_mail, category])
+    await db_session.flush()
+    project = (
+        await authed_client_factory(admin_user).post(
+            "/projects",
+            json={"title": "迎新", "project_type": "registration", "owner_id": str(owner.id)},
+        )
+    ).json()
+    ac = authed_client_factory(owner)
+    url = f"/projects/{project['id']}/links"
+
+    for target_type, target in [
+        ("survey", foreign_survey),
+        ("email_message", foreign_mail),
+        ("product_category", category),
+    ]:
+        denied = await ac.post(url, json={"target_type": target_type, "target_id": str(target.id)})
+        assert denied.status_code == 404, target_type
+    for target_type, target in [("survey", own_survey), ("email_message", own_mail)]:
+        allowed = await ac.post(url, json={"target_type": target_type, "target_id": str(target.id)})
+        assert allowed.status_code == 200, allowed.text
+    titles = {
+        link["title"] for link in (await ac.get(f"/projects/{project['id']}")).json()["links"]
+    }
+    assert titles == {"自己的問卷", "自己的信"}
+
+
+async def test_removed_project_releases_its_categories(
+    db_session, admin_user, authed_client_factory
+) -> None:
+    category = ProductCategory(name="聯合舞會", created_by=admin_user.id)
+    db_session.add(category)
+    await db_session.flush()
+    ac = authed_client_factory(admin_user)
+    link = {"target_type": "product_category", "target_id": str(category.id)}
+    first = (await ac.post("/projects", json={"title": "舞會", "project_type": "sale"})).json()
+    second = (await ac.post("/projects", json={"title": "舞會二", "project_type": "sale"})).json()
+    await ac.post(f"/projects/{first['id']}/links", json=link)
+
+    conflict = await ac.post(f"/projects/{second['id']}/links", json=link)
+    assert conflict.status_code == 409
+    assert "舞會" not in conflict.json()["detail"]
+
+    assert (await ac.delete(f"/projects/{first['id']}")).status_code == 204
+    assert (await ac.post(f"/projects/{second['id']}/links", json=link)).status_code == 200

@@ -4,6 +4,7 @@ import NumberInput from "@/components/ui/NumberInput";
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { safeReturnPath } from "@/lib/safe-return";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { toast } from "sonner";
@@ -65,9 +66,7 @@ function ComposeInner() {
   const [activeDraftId, setActiveDraftId] = useState<string | null>(draftId);
   const requestedTemplateId = searchParams.get("template");
   const requestedListId = searchParams.get("list");
-  // 只接受站內路徑，避免被帶到外部網址
-  const rawFrom = searchParams.get("from") ?? "";
-  const returnHref = rawFrom.startsWith("/") && !rawFrom.startsWith("//") ? rawFrom : null;
+  const returnHref = safeReturnPath(searchParams.get("from"));
   const returnLabel = searchParams.get("from_label")?.slice(0, 80) || "上一頁";
 
   const [subject, setSubject] = useState("");
