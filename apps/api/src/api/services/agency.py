@@ -162,7 +162,7 @@ async def create_entry(
 
 
 def normalize_calendar_range(values: dict) -> None:
-    """Validate the complete calendar range and derive the inclusive last Taipei day."""
+    """Validate the calendar range; time slots apply on each day in the inclusive range."""
     day, end_on = values.get("occurred_on"), values.get("end_on")
     repeat, repeat_until = values.get("repeat_rule"), values.get("repeat_until")
     if repeat and day is None:
@@ -173,8 +173,8 @@ def normalize_calendar_range(values: dict) -> None:
     if slots:
         if day is None:
             raise ValueError("多時段日程需要開始日期")
-        if end_on is not None and end_on != day:
-            raise ValueError("多時段日程只能安排在同一天")
+        if end_on is not None and end_on < day:
+            raise ValueError("結束日期不可早於開始日期")
         parsed_slots: list[tuple[time, time]] = []
         for slot in slots:
             raw_start = slot["start_time"] if isinstance(slot, dict) else slot.start_time
@@ -201,10 +201,13 @@ def normalize_calendar_range(values: dict) -> None:
         values["starts_at"] = datetime.combine(
             day, time.fromisoformat(normalized_slots[0]["start_time"]), tzinfo=TAIPEI
         )
-        values["ends_at"] = datetime.combine(
-            day, time.fromisoformat(normalized_slots[0]["end_time"]), tzinfo=TAIPEI
+        last_slot = (
+            normalized_slots[-1] if end_on is not None and end_on > day else normalized_slots[0]
         )
-        values["end_on"] = day
+        values["ends_at"] = datetime.combine(
+            end_on or day, time.fromisoformat(last_slot["end_time"]), tzinfo=TAIPEI
+        )
+        values["end_on"] = end_on or day
     elif "time_slots" in values:
         values["time_slots"] = []
 

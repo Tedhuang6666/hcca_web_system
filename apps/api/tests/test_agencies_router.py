@@ -407,13 +407,25 @@ async def test_calendar_supports_timed_and_multiday_entries(
         base,
         json={
             "kind": "event",
-            "title": "跨日多時段",
+            "title": "跨日每天時段",
             "occurred_on": "2026-12-08",
             "end_on": "2026-12-09",
-            "time_slots": [{"start_time": "12:00", "end_time": "13:00"}],
+            "time_slots": [{"start_time": "16:00", "end_time": "17:00"}],
+            "show_on_calendar": True,
+            "is_published": True,
         },
     )
-    assert multi_day_slots.status_code == 422
+    assert multi_day_slots.status_code == 201
+    assert multi_day_slots.json()["end_on"] == "2026-12-09"
+    assert multi_day_slots.json()["starts_at"].startswith("2026-12-08T16:00:00")
+    assert multi_day_slots.json()["ends_at"].startswith("2026-12-09T17:00:00")
+    assert multi_day_slots.json()["time_slots"] == [
+        {"start_time": "16:00:00", "end_time": "17:00:00"}
+    ]
+    daily_events = await client.get("/agencies/calendar?start=2026-12-09&end=2026-12-09")
+    daily_event = next(item for item in daily_events.json() if item["title"] == "跨日每天時段")
+    assert daily_event["date"] == "2026-12-08" and daily_event["end_date"] == "2026-12-09"
+    assert daily_event["time_slots"] == multi_day_slots.json()["time_slots"]
 
     res = await client.get("/agencies/calendar?start=2026-12-02&end=2026-12-02")
     item = next(item for item in res.json() if item["title"] == "跨夜活動")
@@ -897,15 +909,18 @@ async def test_calendar_merges_visible_sources_and_validates_range(
 
 
 async def test_calendar_ics_feed_is_valid_ical(client, db_session) -> None:
+    from datetime import timedelta
+
     from api.core.clock import local_today
 
     agency = await _agency(db_session, None, slug="council")
+    today = local_today()
     db_session.add(
         AgencyEntry(
             agency_id=agency.id,
             kind="event",
             title="社團博覽會, 第一天",
-            occurred_on=local_today(),
+            occurred_on=today,
             show_on_calendar=True,
             is_published=True,
         )
@@ -915,11 +930,23 @@ async def test_calendar_ics_feed_is_valid_ical(client, db_session) -> None:
             agency_id=agency.id,
             kind="event",
             title="兩個時段",
-            occurred_on=local_today(),
+            occurred_on=today,
             time_slots=[
                 {"start_time": "12:00", "end_time": "12:30"},
                 {"start_time": "16:00", "end_time": "16:30"},
             ],
+            show_on_calendar=True,
+            is_published=True,
+        )
+    )
+    db_session.add(
+        AgencyEntry(
+            agency_id=agency.id,
+            kind="event",
+            title="兩天每天一個時段",
+            occurred_on=today,
+            end_on=today + timedelta(days=1),
+            time_slots=[{"start_time": "17:00", "end_time": "18:00"}],
             show_on_calendar=True,
             is_published=True,
         )
@@ -931,11 +958,15 @@ async def test_calendar_ics_feed_is_valid_ical(client, db_session) -> None:
     assert resp.headers["content-type"].startswith("text/calendar")
     body = resp.text
     assert body.startswith("BEGIN:VCALENDAR\r\n") and body.endswith("END:VCALENDAR\r\n")
-    assert f"DTSTART;VALUE=DATE:{local_today():%Y%m%d}" in body
+    assert f"DTSTART;VALUE=DATE:{today:%Y%m%d}" in body
     assert "社團博覽會\\, 第一天" in body
     assert body.count("SUMMARY:學生議會｜兩個時段") == 2
-    assert f"DTSTART:{local_today():%Y%m%d}T040000Z" in body
-    assert f"DTSTART:{local_today():%Y%m%d}T080000Z" in body
+    assert f"DTSTART:{today:%Y%m%d}T040000Z" in body
+    assert f"DTSTART:{today:%Y%m%d}T080000Z" in body
+    assert "SUMMARY:學生議會｜兩天每天一個時段" in body
+    assert f"DTSTART:{today:%Y%m%d}T090000Z" in body
+    assert f"DTEND:{today:%Y%m%d}T100000Z" in body
+    assert "RRULE:FREQ=DAILY;COUNT=2" in body
     assert all(len(line.encode()) <= 75 for line in body.split("\r\n"))
 
 

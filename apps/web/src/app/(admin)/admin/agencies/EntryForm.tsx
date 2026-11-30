@@ -60,44 +60,56 @@ export default function EntryForm({ agencyId, topics, occurrence, initial, entry
     is_published: initial.is_published ?? false,
     sort_order: initial.sort_order ?? 0,
   });
+  const [repeatDaily, setRepeatDaily] = useState(() => {
+    if (!initial.time_slots?.length) return false;
+    const endDate = initial.end_on
+      ?? (initial.ends_at ? taipeiDate(new Date(initial.ends_at)) : initial.occurred_on);
+    return Boolean(initial.occurred_on && endDate !== initial.occurred_on);
+  });
   const [busy, setBusy] = useState(false);
   const statuses = KIND_STATUSES[initial.kind];
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const sameDay = !form.end_on || form.end_on === form.occurred_on;
+    const dailySlots = sameDay || repeatDaily;
     const slots = form.timed
-      ? sameDay
+      ? dailySlots
         ? [...timeSlots].sort((a, b) => a.start_time.localeCompare(b.start_time))
         : timeSlots.slice(0, 1)
       : [];
     if (form.timed) {
-      if (!form.occurred_on || !(form.end_on || form.occurred_on) || slots.length === 0 || slots.some((slot) => !slot.start_time || !slot.end_time)) {
+      if (!form.occurred_on || !(form.end_on || form.occurred_on)
+        || slots.length === 0 || slots.some((slot) => !slot.start_time || !slot.end_time)) {
         toast.error("請填寫日期與每個時段的開始、結束時間");
         return;
       }
-      const minutes = (value: string) => {
-        const [hour, minute] = value.split(":").map(Number);
-        return hour * 60 + minute;
-      };
-      for (let index = 0; index < slots.length; index += 1) {
-        if (minutes(slots[index].end_time) <= minutes(slots[index].start_time)) {
-          toast.error("每個時段的結束時間都必須晚於開始時間");
-          return;
-        }
-        if (index > 0 && minutes(slots[index].start_time) < minutes(slots[index - 1].end_time)) {
-          toast.error("時段不可重疊，請調整時間");
-          return;
+      if (dailySlots) {
+        const minutes = (value: string) => {
+          const [hour, minute] = value.split(":").map(Number);
+          return hour * 60 + minute;
+        };
+        for (let index = 0; index < slots.length; index += 1) {
+          if (minutes(slots[index].end_time) <= minutes(slots[index].start_time)) {
+            toast.error("每個時段的結束時間都必須晚於開始時間");
+            return;
+          }
+          if (index > 0 && minutes(slots[index].start_time) < minutes(slots[index - 1].end_time)) {
+            toast.error("時段不可重疊，請調整時間");
+            return;
+          }
         }
       }
     }
     const startTime = slots[0]?.start_time;
-    const endTime = slots[0]?.end_time;
+    const endTime = !sameDay && repeatDaily
+      ? slots[slots.length - 1]?.end_time
+      : slots[0]?.end_time;
     const start = form.timed && form.occurred_on && startTime
       ? new Date(`${form.occurred_on}T${startTime}:00+08:00`) : null;
     const endDate = form.end_on || form.occurred_on;
     const end = form.timed && endDate && endTime
-      ? new Date(`${sameDay ? form.occurred_on : endDate}T${endTime}:00+08:00`) : null;
+      ? new Date(`${endDate}T${endTime}:00+08:00`) : null;
     if (form.timed && (!start || !end || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start)) {
       toast.error("結束時間必須晚於開始時間");
       return;
@@ -114,7 +126,7 @@ export default function EntryForm({ agencyId, topics, occurrence, initial, entry
       end_on: form.end_on || null,
       starts_at: start?.toISOString() ?? null,
       ends_at: end?.toISOString() ?? null,
-      time_slots: form.timed && sameDay ? slots : [],
+      time_slots: form.timed && dailySlots ? slots : [],
       location: nullable(form.location),
       topic_id: form.topic_id || null,
       ...(occurrence ? {} : { repeat_rule: form.repeat_rule || null, repeat_until: form.repeat_rule && form.repeat_until ? form.repeat_until : null }),
@@ -166,13 +178,14 @@ export default function EntryForm({ agencyId, topics, occurrence, initial, entry
         </div>}
         <div className="grid gap-3 md:grid-cols-3">
           <Field label="結束日期"><TextInput type="date" min={form.occurred_on || undefined} value={form.end_on} onChange={(e) => setForm({ ...form, end_on: e.target.value })} /></Field>
-          {form.timed && !singleDay && <>
+          {form.timed && !singleDay && <Toggle label="每天相同時段" checked={repeatDaily} onChange={setRepeatDaily} />}
+          {form.timed && !singleDay && !repeatDaily && <>
             <Field label="開始時間"><TextInput required type="time" value={timeSlots[0]?.start_time ?? ""} onChange={(e) => updateSlot(0, "start_time", e.target.value)} /></Field>
             <Field label="結束時間"><TextInput required type="time" value={timeSlots[0]?.end_time ?? ""} onChange={(e) => updateSlot(0, "end_time", e.target.value)} /></Field>
           </>}
         </div>
         <Toggle label="指定時間（台北時間）" checked={form.timed} onChange={(timed) => setForm({ ...form, timed, end_on: form.end_on || form.occurred_on })} />
-        {form.timed && singleDay && (
+        {form.timed && (singleDay || repeatDaily) && (
           <fieldset className="space-y-2">
             <legend className="mb-1 text-sm font-medium">時段（台北時間）</legend>
             {timeSlots.map((slot, index) => (

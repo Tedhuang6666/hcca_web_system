@@ -276,17 +276,23 @@ def render_ics(events: list[CalendarEventOut], *, site_url: str, name: str) -> s
     ]
     for event in events:
         if event.time_slots:
+            last_day = (
+                event.end_date if event.end_date and event.end_date >= event.date else event.date
+            )
+            slot_days = (last_day - event.date).days + 1
+            recurrence = f"RRULE:FREQ=DAILY;COUNT={slot_days}" if slot_days > 1 else None
             occurrences = [
                 (
                     datetime.combine(event.date, slot.start_time, tzinfo=TAIPEI),
                     datetime.combine(event.date, slot.end_time, tzinfo=TAIPEI),
                     f":slot:{index + 1}" if len(event.time_slots) > 1 else "",
+                    recurrence,
                 )
                 for index, slot in enumerate(event.time_slots)
             ]
         else:
-            occurrences = [(event.starts_at, event.ends_at, "")]
-        for starts_at, ends_at, uid_suffix in occurrences:
+            occurrences = [(event.starts_at, event.ends_at, "", None)]
+        for starts_at, ends_at, uid_suffix, recurrence in occurrences:
             lines += [
                 "BEGIN:VEVENT",
                 f"UID:{_escape(event.id + uid_suffix)}@hcca",
@@ -295,6 +301,8 @@ def render_ics(events: list[CalendarEventOut], *, site_url: str, name: str) -> s
             if starts_at is not None:
                 lines.append(f"DTSTART:{_utc(starts_at)}")
                 lines.append(f"DTEND:{_utc(ends_at or starts_at + timedelta(hours=1))}")
+                if recurrence:
+                    lines.append(recurrence)
             else:
                 last = event.end_date or event.date
                 lines.append(f"DTSTART;VALUE=DATE:{event.date:%Y%m%d}")

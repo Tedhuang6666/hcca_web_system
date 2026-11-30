@@ -39,6 +39,17 @@ function EventTime({ event }: { event: CalendarEventOut }) {
   return <span>{taipeiTime(event.starts_at)}{event.ends_at ? `–${taipeiTime(event.ends_at)}` : ""}</span>;
 }
 
+function calendarActionLabel(title: string, date: string, time?: string) {
+  return `加到 Google 日曆：${title}（${date}${time ? ` ${time}` : ""}）`;
+}
+
+function timeSlotOccurrences(event: CalendarEventOut, month: string) {
+  const days = eventsByDay([event], `${month}-01`, `${shiftMonth(month, 1)}-01`).keys();
+  return Array.from(days).filter((day) => day.startsWith(month)).flatMap((day) =>
+    (event.time_slots ?? []).map((slot, index) => ({ day, slot, index })),
+  );
+}
+
 export default function HomeCalendar({ events, firstMonth }: {
   events: CalendarEventOut[] | null;
   firstMonth: string;
@@ -208,7 +219,7 @@ export default function HomeCalendar({ events, firstMonth }: {
                     <time dateTime={event.date} aria-label={`${dayLabel(event.date)}${event.end_date && event.end_date !== event.date ? ` 至 ${dayLabel(event.end_date)}` : ""}`}>
                       {calendarDateRange(event.date, event.end_date ?? event.date)}
                     </time>
-                    <div>
+                    <div className="campus-calendar-event">
                       <p className="campus-meta">
                         <span>{event.source_name}</span>
                         {event.topic_name && <span>{event.topic_name}</span>}
@@ -222,28 +233,39 @@ export default function HomeCalendar({ events, firstMonth }: {
                           {event.related_links.map((link) => <a key={`${link.url}:${link.label}`} href={link.url} {...(/^https?:\/\//.test(link.url) ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{link.label}</a>)}
                         </div>
                       )}
-                      {event.source !== "google" && (
-                        event.time_slots?.length ? (
-                          <div className="campus-calendar-subscribe">
-                            {event.time_slots.map((slot, index) => {
-                              const startsAt = new Date(`${event.date}T${slot.start_time.slice(0, 5)}:00+08:00`).toISOString();
-                              const endsAt = new Date(`${event.date}T${slot.end_time.slice(0, 5)}:00+08:00`).toISOString();
-                              return (
-                                <a key={`${slot.start_time}:${index}`} className="campus-calendar-add"
-                                  href={googleEventUrl({ ...event, starts_at: startsAt, ends_at: endsAt }, origin)}
-                                  target="_blank" rel="noopener noreferrer">
-                                  加到 Google 日曆（{slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)}）
-                                </a>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <a className="campus-calendar-add" href={googleEventUrl(event, origin)} target="_blank" rel="noopener noreferrer">
-                            加到 Google 日曆
-                          </a>
-                        )
-                      )}
                     </div>
+                    {event.source !== "google" && (
+                      <div className="campus-calendar-event-actions">
+                        {event.time_slots?.length ? (
+                          timeSlotOccurrences(event, month).map(({ day, slot, index }) => {
+                            const startTime = slot.start_time.slice(0, 5);
+                            const endTime = slot.end_time.slice(0, 5);
+                            const startsAt = new Date(`${day}T${startTime}:00+08:00`).toISOString();
+                            const endsAt = new Date(`${day}T${endTime}:00+08:00`).toISOString();
+                            return (
+                              <a key={`${day}:${slot.start_time}:${index}`} className="campus-calendar-add"
+                                href={googleEventUrl({ ...event, starts_at: startsAt, ends_at: endsAt }, origin)}
+                                aria-label={calendarActionLabel(event.title, calendarDateRange(day), `${startTime}–${endTime}`)}
+                                target="_blank" rel="noopener noreferrer">
+                                <CalendarPlus size={18} aria-hidden />
+                              </a>
+                            );
+                          })
+                        ) : (
+                          <a className="campus-calendar-add" href={googleEventUrl(event, origin)}
+                            aria-label={calendarActionLabel(
+                              event.title,
+                              calendarDateRange(event.date, event.end_date ?? event.date),
+                              event.starts_at
+                                ? `${taipeiTime(event.starts_at)}${event.ends_at ? `–${taipeiTime(event.ends_at)}` : ""}`
+                                : undefined,
+                            )}
+                            target="_blank" rel="noopener noreferrer">
+                            <CalendarPlus size={18} aria-hidden />
+                          </a>
+                        )}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

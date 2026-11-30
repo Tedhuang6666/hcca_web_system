@@ -49,7 +49,7 @@ describe("HomeCalendar", () => {
     expect(within(list).getByText("說明會")).toBeInTheDocument();
     expect(within(list).getByText("禮堂")).toBeInTheDocument();
     // 來自 Google 日曆的活動不再提供「加到 Google 日曆」
-    expect(within(list).getAllByRole("link", { name: "加到 Google 日曆" })).toHaveLength(1);
+    expect(within(list).getAllByRole("link", { name: /加到 Google 日曆/ })).toHaveLength(1);
     expect(screen.queryByText("期末大會")).toBeNull();
 
     expect(screen.getByRole("button", { name: "上個月" })).toBeEnabled();
@@ -110,6 +110,28 @@ describe("HomeCalendar", () => {
     expect(bar).toHaveTextContent("跨日活動");
     expect(bar?.parentElement).toHaveAttribute("colspan", "3");
     expect(screen.getByText("12/07–12/09")).toBeInTheDocument();
+  });
+
+  it("creates a Google Calendar action for each day of repeated time slots", () => {
+    render(<HomeCalendar firstMonth="2026-12" events={[
+      event({
+        id: "daily-slots",
+        date: "2026-12-07",
+        end_date: "2026-12-08",
+        title: "跨日活動",
+        time_slots: [{ start_time: "16:00:00", end_time: "17:00:00" }],
+      }),
+    ]} />);
+
+    const links = screen.getAllByRole("link", { name: /加到 Google 日曆/ });
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAccessibleName("加到 Google 日曆：跨日活動（12/07 16:00–17:00）");
+    expect(links[1]).toHaveAccessibleName("加到 Google 日曆：跨日活動（12/08 16:00–17:00）");
+    expect(links[0]).not.toHaveTextContent("加到 Google 日曆");
+    expect(new URL(links[0].getAttribute("href") ?? "").searchParams.get("dates"))
+      .toBe("20261207T080000Z/20261207T090000Z");
+    expect(new URL(links[1].getAttribute("href") ?? "").searchParams.get("dates"))
+      .toBe("20261208T080000Z/20261208T090000Z");
   });
 
   it("emphasizes an agency event only for signed-in members of that agency", async () => {

@@ -308,6 +308,39 @@ describe("機關專頁維護", () => {
     })]);
   });
 
+  it("saves the same time slots on every day of a multi-day event", async () => {
+    const today = taipeiDate(new Date());
+    const nextDayDate = new Date(`${today}T00:00:00Z`);
+    nextDayDate.setUTCDate(nextDayDate.getUTCDate() + 1);
+    const nextDay = nextDayDate.toISOString().slice(0, 10);
+    render(<AgencyAdminPage />);
+    const calendar = await screen.findByRole("table", { name: "日程月曆" });
+    const addButton = within(calendar).getByRole("button", { name: `${today} 新增日程` });
+    await waitFor(() => expect(addButton).not.toBeDisabled());
+    fireEvent.click(addButton);
+
+    const titleInput = await screen.findByLabelText("標題");
+    const form = titleInput.closest("form");
+    if (!form) throw new Error("找不到重要日程表單");
+    fireEvent.change(titleInput, { target: { value: "跨日活動" } });
+    fireEvent.change(screen.getByLabelText("結束日期"), { target: { value: nextDay } });
+    fireEvent.click(screen.getByLabelText("指定時間（台北時間）"));
+    fireEvent.click(screen.getByLabelText("每天相同時段"));
+    fireEvent.change(screen.getByLabelText("1 開始時間"), { target: { value: "16:00" } });
+    fireEvent.change(screen.getByLabelText("1 結束時間"), { target: { value: "17:00" } });
+    fireEvent.submit(form);
+
+    await waitFor(() => expect(mocks.createEntry).toHaveBeenCalledOnce());
+    expect(mocks.createEntry.mock.calls[0]).toEqual(["a1", expect.objectContaining({
+      title: "跨日活動",
+      occurred_on: today,
+      end_on: nextDay,
+      starts_at: new Date(`${today}T16:00:00+08:00`).toISOString(),
+      ends_at: new Date(`${nextDay}T17:00:00+08:00`).toISOString(),
+      time_slots: [{ start_time: "16:00", end_time: "17:00" }],
+    })]);
+  });
+
   it("shows structural fields and org binding to site admins", async () => {
     mocks.perms = new Set(["site:manage"]);
     mocks.manageable.mockResolvedValue([{ ...agency, can_admin: true }]);
