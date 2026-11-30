@@ -5,6 +5,7 @@ import { CalendarPlus, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import PublicLoadFailure from "@/components/site/PublicLoadFailure";
+import { agenciesApi } from "@/lib/api";
 import { BRANDING } from "@/lib/branding";
 import {
   eventsByDay,
@@ -27,6 +28,11 @@ function dayLabel(day: string): string {
 }
 
 function EventTime({ event }: { event: CalendarEventOut }) {
+  if (event.time_slots?.length) {
+    return <span>{event.time_slots.map((slot) =>
+      `${slot.start_time.slice(0, 5)}–${slot.end_time.slice(0, 5)}`,
+    ).join("、")}</span>;
+  }
   if (!event.starts_at) return null;
   return <span>{taipeiTime(event.starts_at)}{event.ends_at ? `–${taipeiTime(event.ends_at)}` : ""}</span>;
 }
@@ -37,7 +43,18 @@ export default function HomeCalendar({ events, firstMonth }: {
 }) {
   const [month, setMonth] = useState(firstMonth);
   const [origin, setOrigin] = useState(`https://${BRANDING.domain}`);
+  const [memberAgencyIds, setMemberAgencyIds] = useState<Set<string>>(() => new Set());
   useEffect(() => { setOrigin(window.location.origin); }, []);
+  useEffect(() => {
+    let active = true;
+    agenciesApi.calendarAudience()
+      .then((ids) => { if (active) setMemberAgencyIds(new Set(ids)); })
+      .catch(() => { if (active) setMemberAgencyIds(new Set()); });
+    return () => { active = false; };
+  }, []);
+
+  const isPrimary = (event: CalendarEventOut) => event.emphasis_audience === "all"
+    || (event.emphasis_audience === "agency_members" && Boolean(event.agency_id && memberAgencyIds.has(event.agency_id)));
 
   const today = taipeiDate(new Date());
   const lastMonth = shiftMonth(firstMonth, MONTHS_SHOWN - 1);
@@ -88,7 +105,8 @@ export default function HomeCalendar({ events, firstMonth }: {
                             <>
                               <span className="campus-calendar-day">{Number(day.slice(8))}</span>
                               {items.slice(0, 2).map((item) => (
-                                <span key={item.id} className="campus-calendar-chip" data-source={item.source}>{item.title}</span>
+                                <span key={item.id} className="campus-calendar-chip" data-source={item.source}
+                                  data-prominence={isPrimary(item) ? "primary" : "secondary"}>{item.title}</span>
                               ))}
                               {items.length > 2 && <span className="campus-calendar-more">另 {items.length - 2} 項</span>}
                             </>
@@ -108,7 +126,7 @@ export default function HomeCalendar({ events, firstMonth }: {
             ) : (
               <ul>
                 {monthEvents.map((event) => (
-                  <li key={event.id}>
+                  <li key={event.id} data-prominence={isPrimary(event) ? "primary" : "secondary"}>
                     <time dateTime={event.date}>{dayLabel(event.date)}</time>
                     <div>
                       <p className="campus-meta">
@@ -124,9 +142,25 @@ export default function HomeCalendar({ events, firstMonth }: {
                         </div>
                       )}
                       {event.source !== "google" && (
-                        <a className="campus-calendar-add" href={googleEventUrl(event, origin)} target="_blank" rel="noopener noreferrer">
-                          加到 Google 日曆
-                        </a>
+                        event.time_slots?.length ? (
+                          <div className="campus-calendar-subscribe">
+                            {event.time_slots.map((slot, index) => {
+                              const startsAt = new Date(`${event.date}T${slot.start_time.slice(0, 5)}:00+08:00`).toISOString();
+                              const endsAt = new Date(`${event.date}T${slot.end_time.slice(0, 5)}:00+08:00`).toISOString();
+                              return (
+                                <a key={`${slot.start_time}:${index}`} className="campus-calendar-add"
+                                  href={googleEventUrl({ ...event, starts_at: startsAt, ends_at: endsAt }, origin)}
+                                  target="_blank" rel="noopener noreferrer">
+                                  加到 Google 日曆（{slot.start_time.slice(0, 5)}–{slot.end_time.slice(0, 5)}）
+                                </a>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <a className="campus-calendar-add" href={googleEventUrl(event, origin)} target="_blank" rel="noopener noreferrer">
+                            加到 Google 日曆
+                          </a>
+                        )
                       )}
                     </div>
                   </li>

@@ -244,6 +244,43 @@ describe("機關專頁維護", () => {
     expect(await screen.findByText("校慶園遊會")).toBeInTheDocument();
   });
 
+  it("saves multiple same-day time slots and member-only emphasis", async () => {
+    const today = taipeiDate(new Date());
+    render(<AgencyAdminPage />);
+    const calendar = await screen.findByRole("table", { name: "日程月曆" });
+    const addButton = within(calendar).getByRole("button", { name: `${today} 新增日程` });
+    await waitFor(() => expect(addButton).not.toBeDisabled());
+    fireEvent.click(addButton);
+
+    const titleInput = await screen.findByLabelText("標題");
+    const form = titleInput.closest("form");
+    if (!form) throw new Error("找不到重要日程表單");
+    fireEvent.change(titleInput, { target: { value: "議會會議" } });
+    fireEvent.click(screen.getByLabelText("指定時間（台北時間）"));
+    fireEvent.change(screen.getByLabelText("1 開始時間"), { target: { value: "12:00" } });
+    fireEvent.change(screen.getByLabelText("1 結束時間"), { target: { value: "13:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "新增時段" }));
+    fireEvent.change(screen.getByLabelText("2 開始時間"), { target: { value: "16:00" } });
+    fireEvent.change(screen.getByLabelText("2 結束時間"), { target: { value: "17:00" } });
+    fireEvent.click(screen.getByLabelText("顯示於首頁跑馬燈"));
+    fireEvent.change(screen.getByLabelText("醒目程度"), { target: { value: "agency_members" } });
+    fireEvent.submit(form);
+
+    await waitFor(() => expect(mocks.createEntry).toHaveBeenCalledOnce());
+    expect(mocks.createEntry.mock.calls[0]).toEqual(["a1", expect.objectContaining({
+      title: "議會會議",
+      starts_at: new Date(`${today}T12:00:00+08:00`).toISOString(),
+      ends_at: new Date(`${today}T13:00:00+08:00`).toISOString(),
+      time_slots: [
+        { start_time: "12:00", end_time: "13:00" },
+        { start_time: "16:00", end_time: "17:00" },
+      ],
+      show_on_calendar: true,
+      show_in_ticker: false,
+      emphasis_audience: "agency_members",
+    })]);
+  });
+
   it("shows structural fields and org binding to site admins", async () => {
     mocks.perms = new Set(["site:manage"]);
     mocks.manageable.mockResolvedValue([{ ...agency, can_admin: true }]);

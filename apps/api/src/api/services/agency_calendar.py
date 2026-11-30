@@ -3,24 +3,60 @@
 from __future__ import annotations
 
 import re
+import uuid
 from datetime import UTC, date, datetime, timedelta
 from urllib.parse import quote
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.core.clock import TAIPEI
+from api.core.clock import TAIPEI, local_today
 from api.models.agency import AgencyCalendarTopic, AgencyEntry, AgencyProfile
+from api.models.org import Position, UserPosition
 from api.schemas.agency import CalendarEventOut
 from api.services import survey as survey_svc
 from api.services.agency_recurrence import monthly_occurrences
 from api.services.google_calendar_feed import FeedEvent, load_feed
+from api.services.org import get_org_descendant_ids
 
 _SURVEY_LIMIT = 100
 
 
 def _local_day(value: datetime) -> date:
     return value.astimezone(TAIPEI).date()
+
+
+async def list_calendar_audience(db: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
+    """Return published agencies whose active organization hierarchy includes this user."""
+    today = local_today()
+    active_org_ids = set(
+        (
+            await db.scalars(
+                select(Position.org_id)
+                .join(UserPosition, UserPosition.position_id == Position.id)
+                .where(
+                    UserPosition.user_id == user_id,
+                    UserPosition.start_date <= today,
+                    or_(UserPosition.end_date.is_(None), UserPosition.end_date >= today),
+                )
+            )
+        ).all()
+    )
+    if not active_org_ids:
+        return []
+    agencies = await db.scalars(
+        select(AgencyProfile).where(
+            AgencyProfile.is_published.is_(True), AgencyProfile.org_id.is_not(None)
+        )
+    )
+    visible_ids: list[uuid.UUID] = []
+    for agency in agencies:
+        if agency.org_id is None:
+            continue
+        descendants = await get_org_descendant_ids(db, agency.org_id)
+        if active_org_ids.intersection(descendants):
+            visible_ids.append(agency.id)
+    return visible_ids
 
 
 async def _agency_entries(db: AsyncSession, start: date, end: date) -> list[CalendarEventOut]:
@@ -66,6 +102,9 @@ async def _agency_entries(db: AsyncSession, start: date, end: date) -> list[Cale
                     end_date=entry.end_on + offset if entry.end_on else None,
                     starts_at=entry.starts_at + offset if entry.starts_at else None,
                     ends_at=entry.ends_at + offset if entry.ends_at else None,
+                    time_slots=entry.time_slots,
+                    show_in_ticker=entry.show_in_ticker,
+                    emphasis_audience=entry.emphasis_audience,
                     location=entry.location,
                     title=entry.title,
                     summary=entry.summary,
@@ -236,29 +275,46 @@ def render_ics(events: list[CalendarEventOut], *, site_url: str, name: str) -> s
         "X-WR-TIMEZONE:Asia/Taipei",
     ]
     for event in events:
-        lines += ["BEGIN:VEVENT", f"UID:{_escape(event.id)}@hcca", f"DTSTAMP:{stamp}"]
-        if event.starts_at is not None:
-            lines.append(f"DTSTART:{_utc(event.starts_at)}")
-            ends_at = event.ends_at or event.starts_at + timedelta(hours=1)
-            lines.append(f"DTEND:{_utc(ends_at)}")
+        if event.time_slots:
+            occurrences = [
+                (
+                    datetime.combine(event.date, slot.start_time, tzinfo=TAIPEI),
+                    datetime.combine(event.date, slot.end_time, tzinfo=TAIPEI),
+                    f":slot:{index + 1}" if len(event.time_slots) > 1 else "",
+                )
+                for index, slot in enumerate(event.time_slots)
+            ]
         else:
-            last = event.end_date or event.date
-            lines.append(f"DTSTART;VALUE=DATE:{event.date:%Y%m%d}")
-            lines.append(f"DTEND;VALUE=DATE:{last + timedelta(days=1):%Y%m%d}")
-        lines.append(f"SUMMARY:{_escape(f'{event.source_name}｜{event.title}')}")
-        description = [event.summary] if event.summary else []
-        if event.topic_name:
-            description.append(f"主題：{event.topic_name}")
-        for link in event.related_links:
-            url = link.url if link.url.startswith("http") else f"{site_url.rstrip('/')}{link.url}"
-            description.append(f"{link.label}：{url}")
-        if description:
-            lines.append(f"DESCRIPTION:{_escape(chr(10).join(description))}")
-        if event.location:
-            lines.append(f"LOCATION:{_escape(event.location)}")
-        if event.url:
-            url = event.url if event.url.startswith("http") else f"{site_url}{event.url}"
-            lines.append(f"URL:{url}")
-        lines.append("END:VEVENT")
+            occurrences = [(event.starts_at, event.ends_at, "")]
+        for starts_at, ends_at, uid_suffix in occurrences:
+            lines += [
+                "BEGIN:VEVENT",
+                f"UID:{_escape(event.id + uid_suffix)}@hcca",
+                f"DTSTAMP:{stamp}",
+            ]
+            if starts_at is not None:
+                lines.append(f"DTSTART:{_utc(starts_at)}")
+                lines.append(f"DTEND:{_utc(ends_at or starts_at + timedelta(hours=1))}")
+            else:
+                last = event.end_date or event.date
+                lines.append(f"DTSTART;VALUE=DATE:{event.date:%Y%m%d}")
+                lines.append(f"DTEND;VALUE=DATE:{last + timedelta(days=1):%Y%m%d}")
+            lines.append(f"SUMMARY:{_escape(f'{event.source_name}｜{event.title}')}")
+            description = [event.summary] if event.summary else []
+            if event.topic_name:
+                description.append(f"主題：{event.topic_name}")
+            for link in event.related_links:
+                url = (
+                    link.url if link.url.startswith("http") else f"{site_url.rstrip('/')}{link.url}"
+                )
+                description.append(f"{link.label}：{url}")
+            if description:
+                lines.append(f"DESCRIPTION:{_escape(chr(10).join(description))}")
+            if event.location:
+                lines.append(f"LOCATION:{_escape(event.location)}")
+            if event.url:
+                url = event.url if event.url.startswith("http") else f"{site_url}{event.url}"
+                lines.append(f"URL:{url}")
+            lines.append("END:VEVENT")
     lines.append("END:VCALENDAR")
     return "".join(f"{part}\r\n" for line in lines for part in _fold(line))

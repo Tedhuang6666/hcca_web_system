@@ -105,7 +105,7 @@ export default function HomeContent({
   // 快訊列只列近期日程；公告只在「最新消息」出現一次。
   const tickerItems: HomeTickerItem[] = [
     ...(calendarEvents ?? [])
-      .filter((event) => (event.end_date ?? event.date) >= today)
+      .filter((event) => event.show_in_ticker !== false && (event.end_date ?? event.date) >= today)
       .sort((a, b) => a.date.localeCompare(b.date))
       .slice(0, 8)
       .map((event) => ({

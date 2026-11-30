@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.core.clock import local_today
 from api.core.config import settings
 from api.core.database import get_db
-from api.dependencies.auth import get_current_active_user
+from api.dependencies.auth import get_current_active_user, get_optional_user
 from api.models.agency import (
     AgencyCalendarTopic,
     AgencyEntry,
@@ -54,6 +54,7 @@ router = APIRouter(prefix="/agencies", tags=["自治機關"])
 
 DbDep = Annotated[AsyncSession, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_active_user)]
+OptionalUser = Annotated[User | None, Depends(get_optional_user)]
 
 
 async def _audit(
@@ -399,9 +400,12 @@ async def update_calendar_occurrence(
         "end_on",
         "starts_at",
         "ends_at",
+        "time_slots",
         "location",
         "link_url",
         "show_on_calendar",
+        "show_in_ticker",
+        "emphasis_audience",
         "is_published",
         "sort_order",
         "topic_id",
@@ -510,17 +514,23 @@ async def update_entry(
         "end_on",
         "starts_at",
         "ends_at",
+        "time_slots",
         "repeat_rule",
         "repeat_until",
     )
     if any(field in payload for field in calendar_fields):
         values = {field: payload.get(field, getattr(entry, field)) for field in calendar_fields}
+        if "time_slots" not in payload and any(
+            field in payload for field in ("starts_at", "ends_at")
+        ):
+            values["time_slots"] = []
+            payload["time_slots"] = []
         try:
             agency_svc.normalize_calendar_range(values)
         except ValueError as e:
             raise HTTPException(status_code=422, detail=str(e)) from e
-        if values["starts_at"] is not None:
-            payload["end_on"] = values["end_on"]
+        for field in ("end_on", "starts_at", "ends_at", "time_slots"):
+            payload[field] = values[field]
     for field, value in payload.items():
         setattr(entry, field, value)
     await db.flush()
@@ -550,6 +560,20 @@ async def list_public(db: DbDep) -> list[AgencyProfile]:
 
 
 _CALENDAR_MAX_DAYS = 120
+
+
+@router.get(
+    "/calendar/audience",
+    response_model=list[uuid.UUID],
+    summary="目前使用者所屬的公開行事曆機關",
+)
+async def get_calendar_audience(
+    db: DbDep, user: OptionalUser, response: Response
+) -> list[uuid.UUID]:
+    response.headers["Cache-Control"] = "private, no-store"
+    if user is None:
+        return []
+    return await calendar_svc.list_calendar_audience(db, user.id)
 
 
 @router.get("/calendar", response_model=list[CalendarEventOut], summary="首頁行事曆")

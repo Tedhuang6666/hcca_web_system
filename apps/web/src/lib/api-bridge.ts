@@ -20,6 +20,7 @@ export type AgencyCalendarTopicCreate = components['schemas']['AgencyCalendarTop
 export type AgencyCalendarTopicOut = components['schemas']['AgencyCalendarTopicOut']
 export type AgencyEntryCreate = components['schemas']['AgencyEntryCreate']
 export type AgencyEntryOut = components['schemas']['AgencyEntryOut']
+export type AgencyEntryTimeSlot = components['schemas']['AgencyEntryTimeSlot']
 export type AgencyEntryUpdate = components['schemas']['AgencyEntryUpdate']
 export type AgencyLinkedRecord = components['schemas']['AgencyLinkedRecord']
 export type AgencyListItem = components['schemas']['AgencyListItem']

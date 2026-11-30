@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -169,6 +169,45 @@ def normalize_calendar_range(values: dict) -> None:
         raise ValueError("重複日程需要開始日期")
     if repeat_until is not None and (not repeat or day is None or repeat_until < day):
         raise ValueError("重複結束日期不可早於開始日期")
+    slots = values.get("time_slots") or []
+    if slots:
+        if day is None:
+            raise ValueError("多時段日程需要開始日期")
+        if end_on is not None and end_on != day:
+            raise ValueError("多時段日程只能安排在同一天")
+        parsed_slots: list[tuple[time, time]] = []
+        for slot in slots:
+            raw_start = slot["start_time"] if isinstance(slot, dict) else slot.start_time
+            raw_end = slot["end_time"] if isinstance(slot, dict) else slot.end_time
+            start_time = time.fromisoformat(raw_start) if isinstance(raw_start, str) else raw_start
+            end_time = time.fromisoformat(raw_end) if isinstance(raw_end, str) else raw_end
+            if end_time <= start_time:
+                raise ValueError("時段結束時間必須晚於開始時間")
+            parsed_slots.append((start_time, end_time))
+        parsed_slots.sort(key=lambda slot: slot[0])
+        normalized_slots: list[dict[str, str]] = []
+        previous_end: time | None = None
+        for start_time, end_time in parsed_slots:
+            if previous_end is not None and start_time < previous_end:
+                raise ValueError("時段不可重疊，請調整開始與結束時間")
+            normalized_slots.append(
+                {
+                    "start_time": start_time.isoformat(timespec="minutes"),
+                    "end_time": end_time.isoformat(timespec="minutes"),
+                }
+            )
+            previous_end = end_time
+        values["time_slots"] = normalized_slots
+        values["starts_at"] = datetime.combine(
+            day, time.fromisoformat(normalized_slots[0]["start_time"]), tzinfo=TAIPEI
+        )
+        values["ends_at"] = datetime.combine(
+            day, time.fromisoformat(normalized_slots[0]["end_time"]), tzinfo=TAIPEI
+        )
+        values["end_on"] = day
+    elif "time_slots" in values:
+        values["time_slots"] = []
+
     start, end = values.get("starts_at"), values.get("ends_at")
     if (start is None) != (end is None):
         raise ValueError("請同時設定開始與結束時間")

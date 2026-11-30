@@ -322,6 +322,62 @@ async def test_calendar_supports_timed_and_multiday_entries(
     assert timed.status_code == 201
     assert timed.json()["end_on"] == "2026-12-02"
     entry_id = timed.json()["id"]
+
+    multi_slot = await ac.post(
+        base,
+        json={
+            "kind": "event",
+            "title": "兩個收費時段",
+            "occurred_on": "2026-12-08",
+            "end_on": "2026-12-08",
+            "time_slots": [
+                {"start_time": "12:00", "end_time": "12:30"},
+                {"start_time": "16:00", "end_time": "16:30"},
+            ],
+            "show_on_calendar": True,
+            "show_in_ticker": False,
+            "emphasis_audience": "agency_members",
+            "is_published": True,
+        },
+    )
+    assert multi_slot.status_code == 201
+    assert multi_slot.json()["time_slots"] == [
+        {"start_time": "12:00:00", "end_time": "12:30:00"},
+        {"start_time": "16:00:00", "end_time": "16:30:00"},
+    ]
+    assert multi_slot.json()["starts_at"].startswith("2026-12-08T12:00:00")
+    assert (await ac.get("/agencies/calendar/audience")).json() == [str(agency.id)]
+    public_events = await client.get("/agencies/calendar?start=2026-12-08&end=2026-12-08")
+    public_slot = next(item for item in public_events.json() if item["title"] == "兩個收費時段")
+    assert public_slot["time_slots"] == multi_slot.json()["time_slots"]
+    assert public_slot["show_in_ticker"] is False
+    assert public_slot["emphasis_audience"] == "agency_members"
+
+    overlap = await ac.post(
+        base,
+        json={
+            "kind": "event",
+            "title": "重疊時段",
+            "occurred_on": "2026-12-08",
+            "time_slots": [
+                {"start_time": "12:00", "end_time": "13:00"},
+                {"start_time": "12:30", "end_time": "13:30"},
+            ],
+        },
+    )
+    assert overlap.status_code == 422
+    multi_day_slots = await ac.post(
+        base,
+        json={
+            "kind": "event",
+            "title": "跨日多時段",
+            "occurred_on": "2026-12-08",
+            "end_on": "2026-12-09",
+            "time_slots": [{"start_time": "12:00", "end_time": "13:00"}],
+        },
+    )
+    assert multi_day_slots.status_code == 422
+
     res = await client.get("/agencies/calendar?start=2026-12-02&end=2026-12-02")
     item = next(item for item in res.json() if item["title"] == "跨夜活動")
     assert item["date"] == "2026-12-01" and item["end_date"] == "2026-12-02"
@@ -351,6 +407,22 @@ async def test_calendar_supports_timed_and_multiday_entries(
             f"{base}/{entry_id}", json={"end_on": "2026-12-07"}
         )
     ).status_code == 403
+
+
+async def test_calendar_audience_is_public_but_only_returns_the_viewers_memberships(
+    client, db_session, make_user, authed_client_factory
+) -> None:
+    member = await make_user()
+    outsider = await make_user()
+    org = await _org_member(db_session, member)
+    await _org_member(db_session, outsider)
+    agency = await _agency(db_session, org)
+
+    assert (await client.get("/agencies/calendar/audience")).json() == []
+    assert (await authed_client_factory(member).get("/agencies/calendar/audience")).json() == [
+        str(agency.id)
+    ]
+    assert (await authed_client_factory(outsider).get("/agencies/calendar/audience")).json() == []
 
 
 async def test_calendar_topics_share_links_and_enforce_agency_scope(
@@ -801,6 +873,20 @@ async def test_calendar_ics_feed_is_valid_ical(client, db_session) -> None:
             is_published=True,
         )
     )
+    db_session.add(
+        AgencyEntry(
+            agency_id=agency.id,
+            kind="event",
+            title="兩個時段",
+            occurred_on=local_today(),
+            time_slots=[
+                {"start_time": "12:00", "end_time": "12:30"},
+                {"start_time": "16:00", "end_time": "16:30"},
+            ],
+            show_on_calendar=True,
+            is_published=True,
+        )
+    )
     await db_session.flush()
 
     resp = await client.get("/agencies/calendar.ics")
@@ -810,6 +896,9 @@ async def test_calendar_ics_feed_is_valid_ical(client, db_session) -> None:
     assert body.startswith("BEGIN:VCALENDAR\r\n") and body.endswith("END:VCALENDAR\r\n")
     assert f"DTSTART;VALUE=DATE:{local_today():%Y%m%d}" in body
     assert "社團博覽會\\, 第一天" in body
+    assert body.count("SUMMARY:學生議會｜兩個時段") == 2
+    assert f"DTSTART:{local_today():%Y%m%d}T040000Z" in body
+    assert f"DTSTART:{local_today():%Y%m%d}T080000Z" in body
     assert all(len(line.encode()) <= 75 for line in body.split("\r\n"))
 
 

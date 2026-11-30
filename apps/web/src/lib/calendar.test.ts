@@ -14,7 +14,8 @@ function event(overrides: Partial<CalendarEventOut>): CalendarEventOut {
   return {
     id: "agency:1", source: "agency", date: "2026-12-07", end_date: null, starts_at: null,
     ends_at: null, title: "常會", summary: null, location: null, url: "/agencies/council#session",
-    source_name: "學生議會", branch: "legislative", ...overrides,
+    source_name: "學生議會", branch: "legislative", time_slots: [], show_in_ticker: true,
+    emphasis_audience: "none", ...overrides,
   };
 }
 

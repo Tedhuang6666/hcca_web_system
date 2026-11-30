@@ -11,6 +11,7 @@ const manage = (id: string) => `/agencies/manage/${encodeURIComponent(id)}`;
 export const agenciesApi = {
   manageable: () => get<AgencyManageOut[]>("/agencies/manage"),
   calendar: (start: string, end: string) => get<CalendarEventOut[]>(`/agencies/calendar?${new URLSearchParams({ start, end }).toString()}`),
+  calendarAudience: () => get<string[]>("/agencies/calendar/audience"),
   googleCalendarStatus: () => get<{ connected: boolean; email: string | null }>("/agencies/google-calendar/status"),
   disconnectGoogleCalendar: () => del<void>("/agencies/google-calendar/connection"),
   readGoogleCalendarEvent: (id: string, body: GoogleCalendarEventReference) => post<GoogleCalendarEventOut>(`${manage(id)}/google-calendar/event/read`, body),

@@ -275,6 +275,8 @@
 .campus-calendar-day { display: block; margin-bottom: 0.25rem; color: var(--public-secondary); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .campus-calendar-grid td[data-today] .campus-calendar-day { display: inline-grid; width: 1.75rem; height: 1.75rem; margin: -0.2rem 0 0.05rem -0.3rem; place-items: center; border-radius: 50%; background: var(--public-text); color: var(--public-bg); font-weight: 700; }
 .campus-calendar-chip { position: relative; display: block; overflow: hidden; margin-top: 2px; padding: 1px 4px 1px 10px; color: var(--public-text); font-size: 0.75rem; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.campus-calendar-chip[data-prominence="primary"] { font-weight: 700; }
+.campus-calendar-chip[data-prominence="secondary"] { color: var(--public-muted); }
 .campus-calendar-chip::before { position: absolute; top: 0.62em; left: 1px; width: 5px; height: 5px; border-radius: 50%; background: var(--public-accent); content: ""; }
 .campus-calendar-chip[data-source="survey"]::before { background: var(--public-secondary); }
 .campus-calendar-more { display: block; margin-top: 2px; color: var(--public-muted); font-size: 0.6875rem; }
@@ -283,6 +285,9 @@
 .campus-calendar-list time { color: var(--public-muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .campus-calendar-list .campus-meta { display: flex; flex-wrap: wrap; gap: 0 0.75rem; margin: 0 0 0.15rem; }
 .campus-calendar-list li a:not(.campus-calendar-add), .campus-calendar-list li strong { display: block; color: var(--public-text); font-weight: 600; line-height: 1.6; text-decoration: none; }
+.campus-calendar-list li[data-prominence="primary"] { border-inline-start: 3px solid var(--public-accent); padding-inline-start: 0.75rem; }
+.campus-calendar-list li[data-prominence="primary"] a:not(.campus-calendar-add), .campus-calendar-list li[data-prominence="primary"] strong { font-weight: 750; }
+.campus-calendar-list li[data-prominence="secondary"] > div > a:not(.campus-calendar-add), .campus-calendar-list li[data-prominence="secondary"] > div > strong { color: var(--public-secondary); font-weight: 500; }
 .campus-calendar-list li a:not(.campus-calendar-add):hover { color: var(--public-accent-text); text-decoration: underline; text-underline-offset: 0.25em; }
 .campus-calendar-add { display: inline-flex; min-height: 32px; align-items: center; color: var(--public-secondary); font-size: 0.8125rem; text-decoration: underline; text-underline-offset: 0.2em; }
 .campus-calendar-add:hover { color: var(--public-accent-text); }

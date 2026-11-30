@@ -163,11 +163,21 @@ class AgencyEntry(Base, TimestampMixin):
         nullable=True,
         index=True,
     )
+    # 同一天多個時段以台北本地時間儲存；舊 starts_at／ends_at 保留第一時段相容性。
+    time_slots: Mapped[list[dict[str, str]]] = mapped_column(
+        JSONList, nullable=False, default=list, server_default="[]"
+    )
     # 附件、Google 雲端協作文件或外部連結
     link_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     # 有 occurred_on 時列入首頁行事曆
     show_on_calendar: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
+    )
+    show_in_ticker: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
+    )
+    emphasis_audience: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="none", server_default="none"
     )
     is_published: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"

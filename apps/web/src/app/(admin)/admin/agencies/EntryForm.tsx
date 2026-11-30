@@ -27,6 +27,18 @@ export default function EntryForm({ agencyId, topics, occurrence, initial, entry
   entryId: string | null;
   onDone: (saved: AgencyEntryOut | null) => void;
 }) {
+  const [timeSlots, setTimeSlots] = useState(() => {
+    if (initial.time_slots?.length) {
+      return initial.time_slots.map((slot) => ({
+        start_time: slot.start_time.slice(0, 5),
+        end_time: slot.end_time.slice(0, 5),
+      }));
+    }
+    if (initial.starts_at && initial.ends_at) {
+      return [{ start_time: taipeiTime(initial.starts_at), end_time: taipeiTime(initial.ends_at) }];
+    }
+    return [{ start_time: "09:00", end_time: "10:00" }];
+  });
   const [form, setForm] = useState({
     title: initial.title,
     reference_no: initial.reference_no ?? "",
@@ -36,15 +48,15 @@ export default function EntryForm({ agencyId, topics, occurrence, initial, entry
     outcome_md: initial.outcome_md ?? "",
     occurred_on: initial.occurred_on ?? "",
     end_on: initial.ends_at ? taipeiDate(new Date(initial.ends_at)) : initial.end_on ?? initial.occurred_on ?? "",
-    timed: Boolean(initial.starts_at),
-    start_time: initial.starts_at ? taipeiTime(initial.starts_at) : "09:00",
-    end_time: initial.ends_at ? taipeiTime(initial.ends_at) : "10:00",
+    timed: Boolean(initial.time_slots?.length || initial.starts_at),
     location: initial.location ?? "",
     topic_id: initial.topic_id ?? "",
     repeat_rule: (initial.repeat_rule ?? "") as NonNullable<AgencyEntryCreate["repeat_rule"]> | "",
     repeat_until: initial.repeat_until ?? "",
     link_url: initial.link_url ?? "",
     show_on_calendar: initial.show_on_calendar ?? false,
+    show_in_ticker: initial.show_in_ticker ?? true,
+    emphasis_audience: initial.emphasis_audience ?? (initial.kind === "session" ? "agency_members" : "none"),
     is_published: initial.is_published ?? false,
     sort_order: initial.sort_order ?? 0,
   });
@@ -53,10 +65,39 @@ export default function EntryForm({ agencyId, topics, occurrence, initial, entry
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const start = form.timed && form.occurred_on && form.start_time
-      ? new Date(`${form.occurred_on}T${form.start_time}:00+08:00`) : null;
-    const end = form.timed && form.end_on && form.end_time
-      ? new Date(`${form.end_on}T${form.end_time}:00+08:00`) : null;
+    const sameDay = !form.end_on || form.end_on === form.occurred_on;
+    const slots = form.timed
+      ? sameDay
+        ? [...timeSlots].sort((a, b) => a.start_time.localeCompare(b.start_time))
+        : timeSlots.slice(0, 1)
+      : [];
+    if (form.timed) {
+      if (!form.occurred_on || !(form.end_on || form.occurred_on) || slots.length === 0 || slots.some((slot) => !slot.start_time || !slot.end_time)) {
+        toast.error("請填寫日期與每個時段的開始、結束時間");
+        return;
+      }
+      const minutes = (value: string) => {
+        const [hour, minute] = value.split(":").map(Number);
+        return hour * 60 + minute;
+      };
+      for (let index = 0; index < slots.length; index += 1) {
+        if (minutes(slots[index].end_time) <= minutes(slots[index].start_time)) {
+          toast.error("每個時段的結束時間都必須晚於開始時間");
+          return;
+        }
+        if (index > 0 && minutes(slots[index].start_time) < minutes(slots[index - 1].end_time)) {
+          toast.error("時段不可重疊，請調整時間");
+          return;
+        }
+      }
+    }
+    const startTime = slots[0]?.start_time;
+    const endTime = slots[0]?.end_time;
+    const start = form.timed && form.occurred_on && startTime
+      ? new Date(`${form.occurred_on}T${startTime}:00+08:00`) : null;
+    const endDate = form.end_on || form.occurred_on;
+    const end = form.timed && endDate && endTime
+      ? new Date(`${sameDay ? form.occurred_on : endDate}T${endTime}:00+08:00`) : null;
     if (form.timed && (!start || !end || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start)) {
       toast.error("結束時間必須晚於開始時間");
       return;
@@ -73,11 +114,14 @@ export default function EntryForm({ agencyId, topics, occurrence, initial, entry
       end_on: form.end_on || null,
       starts_at: start?.toISOString() ?? null,
       ends_at: end?.toISOString() ?? null,
+      time_slots: form.timed && sameDay ? slots : [],
       location: nullable(form.location),
       topic_id: form.topic_id || null,
       ...(occurrence ? {} : { repeat_rule: form.repeat_rule || null, repeat_until: form.repeat_rule && form.repeat_until ? form.repeat_until : null }),
       link_url: nullable(form.link_url),
       show_on_calendar: form.show_on_calendar,
+      show_in_ticker: form.show_in_ticker,
+      emphasis_audience: form.emphasis_audience,
       is_published: form.is_published,
       sort_order: form.sort_order,
     };
@@ -92,6 +136,11 @@ export default function EntryForm({ agencyId, topics, occurrence, initial, entry
     } catch (cause) {
       toast.error(apiErrorMessage(cause, "儲存失敗"));
     } finally { setBusy(false); }
+  };
+  const singleDay = !form.end_on || form.end_on === form.occurred_on;
+  const updateSlot = (index: number, field: "start_time" | "end_time", value: string) => {
+    setTimeSlots((current) => current.map((slot, slotIndex) =>
+      slotIndex === index ? { ...slot, [field]: value } : slot));
   };
 
   return (
@@ -117,12 +166,37 @@ export default function EntryForm({ agencyId, topics, occurrence, initial, entry
         </div>}
         <div className="grid gap-3 md:grid-cols-3">
           <Field label="結束日期"><TextInput type="date" min={form.occurred_on || undefined} value={form.end_on} onChange={(e) => setForm({ ...form, end_on: e.target.value })} /></Field>
-          {form.timed && <>
-            <Field label="開始時間"><TextInput required type="time" value={form.start_time} onChange={(e) => setForm({ ...form, start_time: e.target.value })} /></Field>
-            <Field label="結束時間"><TextInput required type="time" value={form.end_time} onChange={(e) => setForm({ ...form, end_time: e.target.value })} /></Field>
+          {form.timed && !singleDay && <>
+            <Field label="開始時間"><TextInput required type="time" value={timeSlots[0]?.start_time ?? ""} onChange={(e) => updateSlot(0, "start_time", e.target.value)} /></Field>
+            <Field label="結束時間"><TextInput required type="time" value={timeSlots[0]?.end_time ?? ""} onChange={(e) => updateSlot(0, "end_time", e.target.value)} /></Field>
           </>}
         </div>
         <Toggle label="指定時間（台北時間）" checked={form.timed} onChange={(timed) => setForm({ ...form, timed, end_on: form.end_on || form.occurred_on })} />
+        {form.timed && singleDay && (
+          <fieldset className="space-y-2">
+            <legend className="mb-1 text-sm font-medium">時段（台北時間）</legend>
+            {timeSlots.map((slot, index) => (
+              <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
+                <Field label={`${index + 1} 開始時間`}>
+                  <TextInput required type="time" value={slot.start_time} onChange={(e) => updateSlot(index, "start_time", e.target.value)} />
+                </Field>
+                <Field label={`${index + 1} 結束時間`}>
+                  <TextInput required type="time" value={slot.end_time} onChange={(e) => updateSlot(index, "end_time", e.target.value)} />
+                </Field>
+                {timeSlots.length > 1 && (
+                  <button type="button" className="btn btn-secondary mb-0.5 min-h-11" aria-label={`移除第 ${index + 1} 個時段`}
+                    onClick={() => setTimeSlots((current) => current.filter((_, slotIndex) => slotIndex !== index))}>
+                    移除
+                  </button>
+                )}
+              </div>
+            ))}
+            <button type="button" className="btn btn-secondary min-h-11" disabled={timeSlots.length >= 10}
+              onClick={() => setTimeSlots((current) => [...current, { start_time: "", end_time: "" }])}>
+              新增時段
+            </button>
+          </fieldset>
+        )}
         <Field label="地點"><TextInput maxLength={500} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></Field>
       </>}
       {initial.kind !== "event" && <div className="grid gap-3 md:grid-cols-2">
@@ -161,7 +235,21 @@ export default function EntryForm({ agencyId, topics, occurrence, initial, entry
       <div className="flex flex-wrap items-center gap-x-6">
         <Toggle label="公開" checked={form.is_published} onChange={(is_published) => setForm({ ...form, is_published })} />
         <Toggle label="顯示於首頁行事曆" checked={form.show_on_calendar} onChange={(show_on_calendar) => setForm({ ...form, show_on_calendar })} />
+        {form.show_on_calendar && <Toggle label="顯示於首頁跑馬燈" checked={form.show_in_ticker} onChange={(show_in_ticker) => setForm({ ...form, show_in_ticker })} />}
       </div>
+      {form.show_on_calendar && <>
+        <Field label="醒目程度">
+          <Select value={form.emphasis_audience} onChange={(e) => setForm({
+            ...form,
+            emphasis_audience: e.target.value as typeof form.emphasis_audience,
+          })}>
+            <option value="none">一般顯示（次要）</option>
+            <option value="agency_members">所屬機關成員醒目</option>
+            <option value="all">所有人醒目</option>
+          </Select>
+        </Field>
+        <p className="text-sm text-[var(--muted)]">機關成員需登入，且目前在所屬機關或下屬單位任職。</p>
+      </>}
       {form.show_on_calendar && !form.occurred_on && (
         <p className="text-sm text-[var(--warning)]">需要日期才會出現在行事曆</p>
       )}

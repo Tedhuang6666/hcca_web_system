@@ -1680,6 +1680,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agencies/calendar/audience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 目前使用者所屬的公開行事曆機關 */
+        get: operations["get_calendar_audience_agencies_calendar_audience_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agencies/council-proposals/{proposal_id}": {
         parameters: {
             query?: never;
@@ -13032,6 +13049,12 @@ export interface components {
         AgencyEntryCreate: {
             /** Body Md */
             body_md?: string | null;
+            /**
+             * Emphasis Audience
+             * @default none
+             * @enum {string}
+             */
+            emphasis_audience: "none" | "all" | "agency_members";
             /** End On */
             end_on?: string | null;
             /** Ends At */
@@ -13061,6 +13084,11 @@ export interface components {
             /** Repeat Until */
             repeat_until?: string | null;
             /**
+             * Show In Ticker
+             * @default true
+             */
+            show_in_ticker: boolean;
+            /**
              * Show On Calendar
              * @default false
              */
@@ -13076,6 +13104,8 @@ export interface components {
             status?: ("planned" | "in_progress" | "completed" | "under_review" | "passed" | "rejected" | "withdrawn" | "decided" | "dismissed" | "adopted" | "tracking") | null;
             /** Summary */
             summary?: string | null;
+            /** Time Slots */
+            time_slots?: components["schemas"]["AgencyEntryTimeSlot"][];
             /** Title */
             title: string;
             /** Topic Id */
@@ -13090,6 +13120,12 @@ export interface components {
             agency_id: string;
             /** Body Md */
             body_md?: string | null;
+            /**
+             * Emphasis Audience
+             * @default none
+             * @enum {string}
+             */
+            emphasis_audience: "none" | "all" | "agency_members";
             /** End On */
             end_on?: string | null;
             /** Ends At */
@@ -13128,6 +13164,11 @@ export interface components {
             /** Repeat Until */
             repeat_until?: string | null;
             /**
+             * Show In Ticker
+             * @default true
+             */
+            show_in_ticker: boolean;
+            /**
              * Show On Calendar
              * @default false
              */
@@ -13143,6 +13184,8 @@ export interface components {
             status?: ("planned" | "in_progress" | "completed" | "under_review" | "passed" | "rejected" | "withdrawn" | "decided" | "dismissed" | "adopted" | "tracking") | null;
             /** Summary */
             summary?: string | null;
+            /** Time Slots */
+            time_slots?: components["schemas"]["AgencyEntryTimeSlot"][];
             /** Title */
             title: string;
             /** Topic Id */
@@ -13153,10 +13196,25 @@ export interface components {
              */
             updated_at: string;
         };
+        /** AgencyEntryTimeSlot */
+        AgencyEntryTimeSlot: {
+            /**
+             * End Time
+             * Format: time
+             */
+            end_time: string;
+            /**
+             * Start Time
+             * Format: time
+             */
+            start_time: string;
+        };
         /** AgencyEntryUpdate */
         AgencyEntryUpdate: {
             /** Body Md */
             body_md?: string | null;
+            /** Emphasis Audience */
+            emphasis_audience?: ("none" | "all" | "agency_members") | null;
             /** End On */
             end_on?: string | null;
             /** Ends At */
@@ -13177,6 +13235,8 @@ export interface components {
             repeat_rule?: ("monthly_date" | "monthly_weekday") | null;
             /** Repeat Until */
             repeat_until?: string | null;
+            /** Show In Ticker */
+            show_in_ticker?: boolean | null;
             /** Show On Calendar */
             show_on_calendar?: boolean | null;
             /** Sort Order */
@@ -13187,6 +13247,8 @@ export interface components {
             status?: ("planned" | "in_progress" | "completed" | "under_review" | "passed" | "rejected" | "withdrawn" | "decided" | "dismissed" | "adopted" | "tracking") | null;
             /** Summary */
             summary?: string | null;
+            /** Time Slots */
+            time_slots?: components["schemas"]["AgencyEntryTimeSlot"][] | null;
             /** Title */
             title?: string | null;
             /** Topic Id */
@@ -15001,6 +15063,12 @@ export interface components {
              * Format: date
              */
             date: string;
+            /**
+             * Emphasis Audience
+             * @default none
+             * @enum {string}
+             */
+            emphasis_audience: "none" | "all" | "agency_members";
             /** End Date */
             end_date?: string | null;
             /** Ends At */
@@ -15016,6 +15084,11 @@ export interface components {
             /** Related Links */
             related_links?: components["schemas"]["CalendarTopicLink"][];
             /**
+             * Show In Ticker
+             * @default true
+             */
+            show_in_ticker: boolean;
+            /**
              * Source
              * @enum {string}
              */
@@ -15026,6 +15099,8 @@ export interface components {
             starts_at?: string | null;
             /** Summary */
             summary?: string | null;
+            /** Time Slots */
+            time_slots?: components["schemas"]["AgencyEntryTimeSlot"][];
             /** Title */
             title: string;
             /** Topic Name */
@@ -36835,6 +36910,26 @@ export interface operations {
                 };
                 content: {
                     "text/calendar": unknown;
+                };
+            };
+        };
+    };
+    get_calendar_audience_agencies_calendar_audience_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
         };

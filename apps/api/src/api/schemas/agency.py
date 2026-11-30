@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from api.models.agency import AgencyBranch
 from api.schemas.site import PublicOfficerOut
@@ -41,6 +48,7 @@ AgencyEntryStatus = Literal[
     "adopted",
     "tracking",
 ]
+CalendarEmphasisAudience = Literal["none", "all", "agency_members"]
 
 # 各機關可用的公開項目；document（文件公開）與 event（重要日程）為共通項目。
 _COMMON_KINDS = frozenset({"document", "event"})
@@ -161,6 +169,19 @@ class AgencyCalendarTopicOut(AgencyCalendarTopicCreate):
     agency_id: uuid.UUID
 
 
+class AgencyEntryTimeSlot(BaseModel):
+    start_time: time
+    end_time: time
+
+    @model_validator(mode="after")
+    def validate_range(self) -> AgencyEntryTimeSlot:
+        if any(value.second or value.microsecond for value in (self.start_time, self.end_time)):
+            raise ValueError("時段時間請設定到分鐘")
+        if self.end_time <= self.start_time:
+            raise ValueError("時段結束時間必須晚於開始時間")
+        return self
+
+
 class AgencyEntryBase(BaseModel):
     kind: AgencyEntryKind
     title: str = Field(..., min_length=1, max_length=200)
@@ -173,12 +194,15 @@ class AgencyEntryBase(BaseModel):
     end_on: date | None = None
     starts_at: AwareDatetime | None = None
     ends_at: AwareDatetime | None = None
+    time_slots: list[AgencyEntryTimeSlot] = Field(default_factory=list, max_length=10)
     location: str | None = Field(None, max_length=500)
     topic_id: uuid.UUID | None = None
     repeat_rule: Literal["monthly_date", "monthly_weekday"] | None = None
     repeat_until: date | None = None
     link_url: str | None = Field(None, max_length=500, pattern=_URL)
     show_on_calendar: bool = False
+    show_in_ticker: bool = True
+    emphasis_audience: CalendarEmphasisAudience = "none"
     is_published: bool = False
     sort_order: int = 0
 
@@ -198,12 +222,15 @@ class AgencyEntryUpdate(BaseModel):
     end_on: date | None = None
     starts_at: AwareDatetime | None = None
     ends_at: AwareDatetime | None = None
+    time_slots: list[AgencyEntryTimeSlot] | None = Field(None, max_length=10)
     location: str | None = Field(None, max_length=500)
     topic_id: uuid.UUID | None = None
     repeat_rule: Literal["monthly_date", "monthly_weekday"] | None = None
     repeat_until: date | None = None
     link_url: str | None = Field(None, max_length=500, pattern=_URL)
     show_on_calendar: bool | None = None
+    show_in_ticker: bool | None = None
+    emphasis_audience: CalendarEmphasisAudience | None = None
     is_published: bool | None = None
     sort_order: int | None = None
 
@@ -272,6 +299,9 @@ class CalendarEventOut(BaseModel):
     end_date: date | None = None
     starts_at: datetime | None = None
     ends_at: datetime | None = None
+    time_slots: list[AgencyEntryTimeSlot] = Field(default_factory=list)
+    show_in_ticker: bool = True
+    emphasis_audience: CalendarEmphasisAudience = "none"
     title: str
     summary: str | None = None
     location: str | None = None

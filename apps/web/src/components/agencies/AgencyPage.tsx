@@ -18,6 +18,7 @@ import {
   type AgencyEntryKind,
 } from "@/lib/agency-meta";
 import type { AgencyEntryOut, AgencyLinkedRecord, AgencyPublicOut } from "@/lib/types";
+import { taipeiTime } from "@/lib/calendar";
 
 const MEMBER_HEADING = {
   executive: "團隊成員",
@@ -47,6 +48,17 @@ function Status({ value, label }: { value: string | null | undefined; label?: st
       {label ?? STATUS_LABEL[value as keyof typeof STATUS_LABEL] ?? value}
     </span>
   );
+}
+
+function entryTimeLabel(entry: AgencyEntryOut): string {
+  if (entry.time_slots?.length) {
+    return entry.time_slots
+      .map((slot) => `${slot.start_time.slice(0, 5)}–${slot.end_time.slice(0, 5)}`)
+      .join("、");
+  }
+  return entry.starts_at
+    ? `${taipeiTime(entry.starts_at)}${entry.ends_at ? `–${taipeiTime(entry.ends_at)}` : ""}`
+    : "";
 }
 
 function EntryBody({ entry }: { entry: AgencyEntryOut }) {
@@ -81,6 +93,7 @@ function EntryList({ entries, kind }: { entries: AgencyEntryOut[]; kind: AgencyE
           {dated && (
             <time className="agency-meta" dateTime={entry.occurred_on ?? undefined}>
               {entry.occurred_on ? formatTwDate(entry.occurred_on) : ""}
+              {entryTimeLabel(entry) ? `　${entryTimeLabel(entry)}` : ""}
             </time>
           )}
           <div className="agency-item">

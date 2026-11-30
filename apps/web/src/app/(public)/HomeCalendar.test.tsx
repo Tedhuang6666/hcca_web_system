@@ -1,19 +1,25 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CalendarEventOut } from "@/lib/types";
 
 import HomeCalendar from "./HomeCalendar";
 
+const calendarAudience = vi.hoisted(() => vi.fn(() => Promise.resolve([] as string[])));
+vi.mock("@/lib/api", () => ({ agenciesApi: { calendarAudience } }));
+
 function event(overrides: Partial<CalendarEventOut>): CalendarEventOut {
   return {
     id: "agency:1", source: "agency", date: "2026-12-07", end_date: null, starts_at: null,
     ends_at: null, title: "第 4 次常會", summary: null, location: null,
-    url: "/agencies/council#session", source_name: "學生議會", branch: "legislative", ...overrides,
+    url: "/agencies/council#session", source_name: "學生議會", branch: "legislative",
+    time_slots: [], show_in_ticker: true, emphasis_audience: "none", ...overrides,
   };
 }
 
 describe("HomeCalendar", () => {
+  beforeEach(() => { calendarAudience.mockResolvedValue([]); });
+
   it("lists the month's events with Google Calendar actions and switches months", () => {
     render(
       <HomeCalendar
@@ -54,5 +60,18 @@ describe("HomeCalendar", () => {
     render(<HomeCalendar firstMonth="2026-12" events={null} />);
     expect(screen.getByText("無法取得行事曆")).toBeInTheDocument();
     expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("emphasizes an agency event only for signed-in members of that agency", async () => {
+    calendarAudience.mockResolvedValue(["agency-member"]);
+    render(<HomeCalendar firstMonth="2026-12" events={[
+      event({ id: "member-event", title: "議會會議", agency_id: "agency-member", emphasis_audience: "agency_members" }),
+      event({ id: "other-event", title: "其他機關會議", agency_id: "agency-other", emphasis_audience: "agency_members" }),
+    ]} />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "議會會議" }).closest("li")).toHaveAttribute("data-prominence", "primary");
+    });
+    expect(screen.getByRole("link", { name: "其他機關會議" }).closest("li")).toHaveAttribute("data-prominence", "secondary");
   });
 });

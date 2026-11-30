@@ -35,7 +35,7 @@ function emptyEntry(kind: AgencyEntryKind): AgencyEntryCreate {
   return {
     kind, title: "", reference_no: null, status: null, summary: null, body_md: null,
     outcome_md: null, occurred_on: null, link_url: null, show_on_calendar: kind === "event",
-    is_published: false, sort_order: 0,
+    is_published: false, sort_order: 0, show_in_ticker: true, emphasis_audience: "none",
   };
 }
 
