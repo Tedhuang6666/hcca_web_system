@@ -285,7 +285,6 @@
 .campus-calendar-list time { color: var(--public-muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .campus-calendar-list .campus-meta { display: flex; flex-wrap: wrap; gap: 0 0.75rem; margin: 0 0 0.15rem; }
 .campus-calendar-list li a:not(.campus-calendar-add), .campus-calendar-list li strong { display: block; color: var(--public-text); font-weight: 600; line-height: 1.6; text-decoration: none; }
-.campus-calendar-list li[data-prominence="primary"] { border-inline-start: 3px solid var(--public-accent); padding-inline-start: 0.75rem; }
 .campus-calendar-list li[data-prominence="primary"] a:not(.campus-calendar-add), .campus-calendar-list li[data-prominence="primary"] strong { font-weight: 750; }
 .campus-calendar-list li[data-prominence="secondary"] > div > a:not(.campus-calendar-add), .campus-calendar-list li[data-prominence="secondary"] > div > strong { color: var(--public-secondary); font-weight: 500; }
 .campus-calendar-list li a:not(.campus-calendar-add):hover { color: var(--public-accent-text); text-decoration: underline; text-underline-offset: 0.25em; }
