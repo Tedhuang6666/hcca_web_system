@@ -141,13 +141,14 @@ export default function ProjectDetailPage() {
 
   const syncCalendar = async (step?: ProjectStepOut) => {
     if (!project) return;
-    if (!project.agency_id) {
+    if (step && !project.agency_id) {
       toast.info("先在時程選擇要同步的機關行事曆");
       return;
     }
-    const result = await projectsApi.syncCalendar(project.id);
+    // 與手動新增的行事曆一致，同步後直接公開
+    const result = await projectsApi.syncCalendar(project.id, true);
     if (step) await projectsApi.setStepDone(project.id, step.id, true);
-    toast.success(`行事曆已更新：新增 ${result.created}、更新 ${result.updated}${result.skipped ? `，${result.skipped} 個沒有日期` : ""}（未公開）`);
+    toast.success(`行事曆已更新：新增 ${result.created}、更新 ${result.updated}${result.skipped ? `，${result.skipped} 個沒有日期` : ""}`);
     load();
   };
 
@@ -352,8 +353,10 @@ function Milestones({ project, onChange, onSync }: { project: ProjectOut; onChan
   const save = async () => {
     setSaving(true);
     try {
-      onChange(await projectsApi.setMilestones(project.id, rows.map(row => ({ id: row.id, label: row.label, starts_at: row.starts_at, ends_at: row.ends_at, location: row.location }))));
-      toast.success("時程已儲存");
+      const saved = await projectsApi.setMilestones(project.id, rows.map(row => ({ id: row.id, label: row.label, starts_at: row.starts_at, ends_at: row.ends_at, location: row.location })));
+      onChange(saved);
+      if (saved.agency_id) onSync();
+      else toast.success("時程已儲存");
     } catch (cause) {
       toast.error(apiErrorMessage(cause, "儲存失敗"));
     } finally {
@@ -364,6 +367,7 @@ function Milestones({ project, onChange, onSync }: { project: ProjectOut; onChan
   const setAgency = async (agencyId: string) => {
     try {
       onChange(await projectsApi.update(project.id, { agency_id: agencyId || null }));
+      if (agencyId) onSync();
     } catch (cause) {
       toast.error(apiErrorMessage(cause, "儲存失敗"));
     }
@@ -406,12 +410,10 @@ function Milestones({ project, onChange, onSync }: { project: ProjectOut; onChan
             {(agencies ?? []).map(agency => <option key={agency.id} value={agency.id}>{agency.name}</option>)}
           </select>
         </label>
-        <button type="button" className="btn btn-ghost min-h-11" disabled={!project.agency_id || dirty} onClick={onSync}
-          title={dirty ? "先儲存時程" : undefined}>
-          <CalendarCheck size={14} aria-hidden /> 同步
-        </button>
         {project.milestones.some(item => item.calendar_entry_id) && (
-          <span className="text-xs text-fg-muted!">{project.milestones.filter(item => item.calendar_entry_id).length} 個已在行事曆（未公開，可到行事曆後台公開）</span>
+          <span className="inline-flex min-h-11 items-center gap-1 text-xs text-fg-muted!">
+            <CalendarCheck size={14} aria-hidden /> {project.milestones.filter(item => item.calendar_entry_id).length} 個已在行事曆
+          </span>
         )}
       </div>
     </section>

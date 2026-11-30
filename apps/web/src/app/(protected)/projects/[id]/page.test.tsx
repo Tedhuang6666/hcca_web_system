@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   createMessage: vi.fn(),
   categories: vi.fn(),
   surveys: vi.fn(),
+  setMilestones: vi.fn(),
+  syncCalendar: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -25,10 +27,10 @@ vi.mock("@/lib/api", () => ({
     addLink: mocks.addLink,
     setStepDone: mocks.setStepDone,
     update: vi.fn(),
-    setMilestones: vi.fn(),
+    setMilestones: mocks.setMilestones,
     setSteps: vi.fn(),
     removeLink: vi.fn(),
-    syncCalendar: vi.fn(),
+    syncCalendar: mocks.syncCalendar,
     remove: vi.fn(),
   },
   emailApi: { createMessage: mocks.createMessage },
@@ -73,6 +75,8 @@ beforeEach(() => {
   mocks.setStepDone.mockReset().mockResolvedValue(project);
   mocks.createMessage.mockReset().mockResolvedValue({ id: "msg1" });
   mocks.categories.mockReset().mockResolvedValue([{ id: "c1", name: "迎新" }, { id: "c2", name: "校慶商品" }]);
+  mocks.setMilestones.mockReset().mockResolvedValue({ ...project, agency_id: "a1" });
+  mocks.syncCalendar.mockReset().mockResolvedValue({ created: 1, updated: 0, skipped: 1 });
   mocks.surveys.mockReset().mockResolvedValue([{ id: "sv1", title: "迎新報名表單" }]);
 });
 
@@ -103,5 +107,12 @@ describe("活動頁", () => {
     expect(mocks.addLink).toHaveBeenCalledWith("p1", { target_type: "email_message", target_id: "msg1" });
     expect(mocks.setStepDone).toHaveBeenCalledWith("p1", "s1", true);
     expect(mocks.push.mock.calls[0][0]).toBe("/email?draft=msg1&from=%2Fprojects%2Fp1&from_label=%E8%BF%8E%E6%96%B0");
+  });
+
+  it("publishes milestones to the chosen calendar as soon as they are saved", async () => {
+    render(<ProjectDetailPage />);
+    fireEvent.change(await screen.findByLabelText("報名截止 開始"), { target: { value: "2099-11-01T12:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "儲存時程" }));
+    await waitFor(() => expect(mocks.syncCalendar).toHaveBeenCalledWith("p1", true));
   });
 });
