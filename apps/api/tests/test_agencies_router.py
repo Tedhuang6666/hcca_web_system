@@ -526,9 +526,13 @@ async def test_calendar_topics_share_links_and_enforce_agency_scope(
     ).status_code == 422
     from api.models.project import Project
 
-    project = Project(title="傳情", project_type="sale")
-    db_session.add(project)
+    project = Project(title="傳情", project_type="sale", owner_id=manager.id)
+    others = Project(title="別人的活動", project_type="sale")
+    db_session.add_all([project, others])
     await db_session.flush()
+    # 沒有活動管理權限時，不能對應到別人負責的活動
+    foreign = await ac.put(f"{topics_url}/{topic_id}", json={**body, "project_id": str(others.id)})
+    assert foreign.status_code == 422
     mapped = await ac.put(f"{topics_url}/{topic_id}", json={**body, "project_id": str(project.id)})
     assert mapped.status_code == 200 and mapped.json()["project_id"] == str(project.id)
     missing = await ac.put(
