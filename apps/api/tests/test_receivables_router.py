@@ -122,6 +122,34 @@ async def test_update_receivable_with_record_permission_succeeds(
     assert resp.json()["title"] == "已更新費用"
 
 
+async def test_order_receivable_amount_and_status_cannot_be_patched(
+    db_session, member_user, authed_client_factory, make_user
+) -> None:
+    from api.models.receivable import Receivable, ReceivableSource, ReceivableStatus
+
+    await _grant(db_session, member_user, "finance:record")
+    payer = await make_user(email="order-receivable-payer@school.edu")
+    receivable = Receivable(
+        source_type=ReceivableSource.SHOP_ORDER.value,
+        source_id=uuid.uuid4(),
+        user_id=payer.id,
+        title="訂單款",
+        amount=500,
+        status=ReceivableStatus.UNPAID.value,
+    )
+    db_session.add(receivable)
+    await db_session.flush()
+    ac = authed_client_factory(member_user)
+
+    for changes in ({"amount": 800}, {"status": "paid"}):
+        response = await ac.patch(f"/receivables/{receivable.id}", json=changes)
+        assert response.status_code == 409
+
+    await db_session.refresh(receivable)
+    assert receivable.amount == 500
+    assert receivable.status == ReceivableStatus.UNPAID.value
+
+
 async def test_view_only_user_cannot_update_receivable(
     db_session, member_user, authed_client_factory, make_user
 ) -> None:
