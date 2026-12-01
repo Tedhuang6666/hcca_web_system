@@ -9117,6 +9117,23 @@ export interface paths {
         patch: operations["update_project_projects__project_id__patch"];
         trace?: never;
     };
+    "/projects/{project_id}/adopt-calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 把主題對應的舊行事曆搬進時程 */
+        post: operations["adopt_calendar_projects__project_id__adopt_calendar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/calendar-sync": {
         parameters: {
             query?: never;
@@ -13685,6 +13702,10 @@ export interface components {
             linked_records: components["schemas"]["AgencyLinkedRecord"][];
             /** Members */
             members: components["schemas"]["AgencyPublicMemberOut"][];
+            /** Topic Names */
+            topic_names?: {
+                [key: string]: string;
+            };
         };
         /** AnalyticsInsightsOut */
         AnalyticsInsightsOut: {
@@ -54129,6 +54150,37 @@ export interface operations {
                 "application/json": components["schemas"]["ProjectUpdate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adopt_calendar_projects__project_id__adopt_calendar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

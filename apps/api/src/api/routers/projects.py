@@ -32,6 +32,7 @@ from api.schemas.project import (
 from api.services import agency as agency_svc
 from api.services import audit as audit_svc
 from api.services import project as project_svc
+from api.services import project_schedule
 from api.services.permission import get_user_permission_codes
 from api.services.project_flows import FLOWS
 
@@ -91,6 +92,28 @@ async def _out(db: AsyncSession, project: Project) -> ProjectOut:
         created_at=project.created_at,
         updated_at=project.updated_at,
     )
+
+
+async def _auto_sync(db: AsyncSession, user: User, project: Project) -> Project:
+    """時程有變就同步到機關行事曆；沒有該機關維護權限時維持原狀。"""
+    if project.agency_id is None:
+        return project
+    agency = await agency_svc.get_profile(db, project.agency_id)
+    if agency is None or not await agency_svc.can_manage(db, user, agency):
+        return project
+    await project_svc.sync_calendar(db, project, agency, publish=True)
+    return await project_svc.reload(db, project.id)
+
+
+async def _managed_agencies(db: AsyncSession, user: User) -> set[uuid.UUID]:
+    return {agency.id for agency in await agency_svc.list_manageable(db, user)}
+
+
+async def _default_agency(db: AsyncSession, user: User) -> uuid.UUID | None:
+    """新活動預設同步到使用者維護的機關，可維護多個時以行政部門優先。"""
+    agencies = await agency_svc.list_manageable(db, user)
+    agencies.sort(key=lambda agency: agency.branch != "executive")
+    return agencies[0].id if agencies else None
 
 
 async def _audit(db: AsyncSession, user: User, project: Project, action: str, summary: str) -> None:
@@ -177,11 +200,13 @@ async def create_project(body: ProjectCreate, db: DbDep, user: CurrentUser) -> P
             status_code=status.HTTP_403_FORBIDDEN, detail="需要權限：project:manage"
         )
     _check_flow(body.flow)
+    if body.agency_id is None:
+        body = body.model_copy(update={"agency_id": await _default_agency(db, user)})
     project = await project_svc.create_project(db, body, user.id)
     if await project_svc.discover(db, project, user):
         project = await project_svc.reload(db, project.id)
     await _audit(db, user, project, "create", f"新增活動「{project.title}」")
-    return await _out(db, project)
+    return await _out(db, await _auto_sync(db, user, project))
 
 
 @router.post("/{project_id}/flow", response_model=ProjectOut, summary="套用流程範本")
@@ -192,6 +217,24 @@ async def apply_flow(
     project = await _project_for(db, user, project_id)
     project = await project_svc.apply_flow(db, project, body.flow, body.anchor_date)
     await _audit(db, user, project, "flow", f"「{project.title}」套用{FLOWS[body.flow].label}流程")
+    return await _out(db, await _auto_sync(db, user, project))
+
+
+@router.post(
+    "/{project_id}/adopt-calendar",
+    response_model=ProjectOut,
+    summary="把主題對應的舊行事曆搬進時程",
+)
+async def adopt_calendar(project_id: uuid.UUID, db: DbDep, user: CurrentUser) -> ProjectOut:
+    project = await _project_for(db, user, project_id)
+    adopted = await project_schedule.adopt_topic_entries(
+        db, project, await _managed_agencies(db, user)
+    )
+    project = await project_svc.reload(db, project.id)
+    if adopted:
+        await _audit(
+            db, user, project, "adopt_calendar", f"「{project.title}」搬入 {adopted} 筆行事曆"
+        )
     return await _out(db, project)
 
 
@@ -226,7 +269,10 @@ async def update_project(
         setattr(project, key, value)
     await db.flush()
     await _audit(db, user, project, "update", f"更新活動「{project.title}」")
-    return await _out(db, await project_svc.reload(db, project.id))
+    project = await project_svc.reload(db, project.id)
+    if "agency_id" in changes:
+        project = await _auto_sync(db, user, project)
+    return await _out(db, project)
 
 
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT, summary="移除活動或事情")
@@ -242,9 +288,11 @@ async def put_milestones(
     project_id: uuid.UUID, body: list[ProjectMilestoneIn], db: DbDep, user: CurrentUser
 ) -> ProjectOut:
     project = await _project_for(db, user, project_id)
-    project = await project_svc.replace_milestones(db, project, body[:30])
+    project = await project_svc.replace_milestones(
+        db, project, body[:60], await _managed_agencies(db, user)
+    )
     await _audit(db, user, project, "milestones", f"更新「{project.title}」時程")
-    return await _out(db, project)
+    return await _out(db, await _auto_sync(db, user, project))
 
 
 @router.put("/{project_id}/steps", response_model=ProjectOut, summary="設定步驟清單")

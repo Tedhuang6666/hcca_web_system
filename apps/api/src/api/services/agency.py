@@ -348,9 +348,15 @@ async def get_public(db: AsyncSession, slug: str) -> AgencyPublicOut | None:
         org_ids = await get_org_descendant_ids(db, agency.org_id)
         members = await site_svc.list_officers(db, org_ids=org_ids)
     entries = await list_entries(db, agency.id, published_only=True)
+    topics = await db.execute(
+        select(AgencyCalendarTopic.id, AgencyCalendarTopic.name).where(
+            AgencyCalendarTopic.agency_id == agency.id, AgencyCalendarTopic.is_public.is_(True)
+        )
+    )
     return AgencyPublicOut(
         agency=AgencyProfileOut.model_validate(agency),
         entries=[AgencyEntryOut.model_validate(entry) for entry in entries],
         members=members,
         linked_records=await _linked_records(db, AgencyBranch(agency.branch)),
+        topic_names={topic_id: name for topic_id, name in topics.all()},
     )

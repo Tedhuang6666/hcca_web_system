@@ -168,15 +168,15 @@ export default function ProjectDetailPage() {
     }
   };
 
-  const syncCalendar = async (step?: ProjectStepOut) => {
+  const syncCalendar = async (step: ProjectStepOut) => {
     if (!project) return;
-    if (step && !project.agency_id) {
+    if (!project.agency_id) {
       toast.info("先在時程選擇要同步的機關行事曆");
       return;
     }
     // 與手動新增的行事曆一致，同步後直接公開
     const result = await projectsApi.syncCalendar(project.id, true);
-    if (step) await projectsApi.setStepDone(project.id, step.id, true);
+    await projectsApi.setStepDone(project.id, step.id, true);
     toast.success(`行事曆已更新：新增 ${result.created}、更新 ${result.updated}${result.skipped ? `，${result.skipped} 個沒有日期` : ""}`);
     load();
   };
@@ -201,7 +201,7 @@ export default function ProjectDetailPage() {
       <Header project={project} onChange={setProject} onDeleted={() => router.push("/projects")} />
       <NowPanel project={project} busyStep={busyStep} onRun={step => void runStep(step)} />
       {project.orders && <OrdersCard project={project} />}
-      <Milestones project={project} onChange={setProject} onSync={() => void syncCalendar().catch(cause => toast.error(apiErrorMessage(cause, "同步失敗")))} />
+      <Milestones project={project} onChange={setProject} />
       <Steps project={project} busyStep={busyStep} onChange={setProject} onRun={step => void runStep(step)} />
       <Links ref={linksRef} project={project} onChange={setProject} pickerType={pickerType} setPickerType={setPickerType}
         busyId={busyStep} onAction={link => void runLinkAction(link)} />

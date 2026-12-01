@@ -16,7 +16,7 @@ from api.models.announcement import Announcement
 from api.models.document import Document
 from api.models.email_message import EmailMessage
 from api.models.finance import FinanceBudget, FinanceBudgetNode
-from api.models.project import Project, ProjectLinkType
+from api.models.project import Project, ProjectLinkType, ProjectMilestone
 from api.models.shop import Order, OrderItem, OrderStatus, Product, ProductCategory, ProductSeries
 from api.models.survey import Survey, SurveyResponse
 from api.schemas.project import (
@@ -372,10 +372,23 @@ async def timeline(db: AsyncSession, project: Project) -> list[ProjectTimelineIt
 _TOPIC_WINDOW = (timedelta(days=180), timedelta(days=400))
 
 
-async def topic_timeline(db: AsyncSession, project: Project) -> list[ProjectTimelineItem]:
-    """行事曆主題（活動標籤）對應到這個活動時，主題下的已發布項目自動列入時程。
+def topic_matches(project_title: str, topic_name: str) -> bool:
+    """同名或互相包含；另外允許「部長會議」對上「部長／長級會議」這種依序縮寫。"""
+    if names_match(project_title, topic_name):
+        return True
+    key, other = _normalize(project_title), _normalize(topic_name)
+    if len(key) < 4:
+        return False
+    rest = iter(other)
+    return all(char in rest for char in key)
 
-    主題有指定活動就照指定；沒指定時以同名活動對應。
+
+async def topic_entries(
+    db: AsyncSession, project: Project, *, include_linked: bool = False
+) -> list[tuple[AgencyEntry, str]]:
+    """主題對應到這個活動、還沒被任何活動時程接管的已發布行事曆項目。
+
+    主題有指定活動就照指定；沒指定時以名稱對應。
     """
     topics = (
         await db.execute(
@@ -385,21 +398,40 @@ async def topic_timeline(db: AsyncSession, project: Project) -> list[ProjectTime
     topic_ids = [
         topic_id
         for topic_id, name, project_id in topics
-        if project_id == project.id or (project_id is None and names_match(project.title, name))
+        if project_id == project.id or (project_id is None and topic_matches(project.title, name))
     ]
-    if not topic_ids:
+    linked = _ids(project, ProjectLinkType.AGENCY_ENTRY)
+    if not topic_ids and not (include_linked and linked):
         return []
-    already = set(_ids(project, ProjectLinkType.AGENCY_ENTRY))
+    already = set(linked)
+    owned = select(ProjectMilestone.calendar_entry_id).where(
+        ProjectMilestone.calendar_entry_id.is_not(None)
+    )
     rows = await db.execute(
         select(AgencyEntry, AgencyProfile.slug)
         .join(AgencyProfile, AgencyProfile.id == AgencyEntry.agency_id)
-        .where(AgencyEntry.topic_id.in_(topic_ids), AgencyEntry.is_published.is_(True))
+        .where(
+            or_(
+                AgencyEntry.topic_id.in_(topic_ids),
+                AgencyEntry.id.in_(linked if include_linked else []),
+            ),
+            AgencyEntry.is_published.is_(True),
+            AgencyEntry.occurred_on.is_not(None),
+            AgencyEntry.id.not_in(owned),
+        )
     )
+    return [
+        (entry, slug) for entry, slug in rows.all() if include_linked or entry.id not in already
+    ]
+
+
+async def topic_timeline(db: AsyncSession, project: Project) -> list[ProjectTimelineItem]:
+    """尚未搬進活動時程的主題項目，先顯示在時間線上。"""
+    rows = await topic_entries(db, project)
     today = datetime.now(TAIPEI).date()
     items: list[ProjectTimelineItem] = []
-    for entry, slug in rows.all():
-        if entry.id in already or entry.occurred_on is None:
-            continue
+    for entry, slug in rows:
+        assert entry.occurred_on is not None
         days = (
             monthly_occurrences(
                 entry.occurred_on,

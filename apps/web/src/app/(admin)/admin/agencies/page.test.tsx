@@ -24,9 +24,13 @@ const mocks = vi.hoisted(() => ({
   updateEntry: vi.fn(),
   updateEntryOccurrence: vi.fn(),
   orgs: vi.fn(),
+  push: vi.fn(),
+  projectGet: vi.fn(),
+  setMilestones: vi.fn(),
+  createProject: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 
 vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({
@@ -54,7 +58,10 @@ vi.mock("@/lib/api", () => ({
   orgsApi: { list: mocks.orgs },
   surveysApi: { get: mocks.surveyGet, update: mocks.surveyUpdate },
   announcementsApi: { list: mocks.announcementsList },
-  projectsApi: { list: async () => [{ id: "p1", title: "聖誕傳情" }] },
+  projectsApi: {
+    list: async () => [{ id: "p1", title: "聖誕傳情" }],
+    get: mocks.projectGet, setMilestones: mocks.setMilestones, create: mocks.createProject,
+  },
   apiErrorMessage: (_: unknown, fallback: string) => fallback,
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -75,6 +82,10 @@ beforeEach(() => {
     ...body, id: "e1", agency_id: "a1", updated_at: "2026-11-28T00:00:00Z",
   }));
   mocks.calendarTopics.mockReset().mockResolvedValue([]);
+  mocks.push.mockReset();
+  mocks.setMilestones.mockReset();
+  mocks.projectGet.mockReset();
+  mocks.createProject.mockReset();
   mocks.calendar.mockReset().mockResolvedValue([]);
   mocks.surveyGet.mockReset();
   mocks.surveyUpdate.mockReset();
@@ -156,8 +167,8 @@ describe("機關專頁維護", () => {
       name: "聖誕傳情", project_id: "p1", is_public: false, links: [{ label: "販售頁", url: "/shop/christmas" }],
     }));
     expect(await screen.findByText(/僅內部/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: `${taipeiDate(new Date())} 新增日程` }));
-    expect(screen.getByRole("option", { name: "聖誕傳情" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: `${taipeiDate(new Date())} 加到活動` }));
+    expect(await screen.findByRole("option", { name: "聖誕傳情" })).toBeInTheDocument();
   });
   it("links a public announcement without exposing restricted announcements", async () => {
     mocks.announcementsList.mockResolvedValue([
@@ -190,14 +201,37 @@ describe("機關專頁維護", () => {
     fireEvent.change(screen.getByLabelText("標題"), { target: { value: "定期例會" } });
     fireEvent.submit(screen.getByRole("form", { name: "編輯項目" }));
     await waitFor(() => expect(mocks.updateEntry).toHaveBeenCalledWith("a1", "e1", expect.objectContaining({ title: "定期例會", occurred_on: today })));
-    fireEvent.click(within(calendar).getByRole("button", { name: `${today} 新增日程` }));
-    expect(screen.getByLabelText("日期")).toHaveValue(today);
-    expect(screen.getByLabelText("顯示於首頁行事曆")).toBeChecked();
-    const details = screen.getByText("更多內容與連結").parentElement;
-    expect(details).not.toHaveAttribute("open");
-    fireEvent.click(screen.getByText("更多內容與連結"));
-    fireEvent.change(screen.getByLabelText("案號／字號"), { target: { value: "字號 1" } });
-    expect(details).toHaveAttribute("open");
+  });
+
+  it("adds a date to an activity's schedule instead of a loose calendar entry", async () => {
+    const today = taipeiDate(new Date());
+    mocks.projectGet.mockResolvedValue({ id: "p1", milestones: [
+      { id: "m1", label: "預購期間", starts_at: "2026-11-01T04:00:00Z", ends_at: null, repeat_daily: false, location: null },
+    ] });
+    mocks.setMilestones.mockResolvedValue({});
+    render(<AgencyAdminPage />);
+    const calendar = await screen.findByRole("table", { name: "日程月曆" });
+    fireEvent.click(within(calendar).getByRole("button", { name: `${today} 加到活動` }));
+    const form = await screen.findByRole("form", { name: `${today} 加到活動` });
+    await within(form).findByRole("option", { name: "聖誕傳情" });
+    fireEvent.change(within(form).getByLabelText("這一天要做什麼"), { target: { value: "卡片分類" } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(mocks.setMilestones).toHaveBeenCalledWith("p1", [
+      expect.objectContaining({ id: "m1", label: "預購期間" }),
+      { label: "卡片分類", starts_at: new Date(`${today}T12:00:00+08:00`).toISOString() },
+    ]));
+    expect(mocks.createEntry).not.toHaveBeenCalled();
+  });
+
+  it("opens the activity when a calendar item belongs to one", async () => {
+    const today = taipeiDate(new Date());
+    mocks.calendarTopics.mockResolvedValue([{ id: "t1", agency_id: "a1", name: "聖誕傳情", links: [], project_id: "p1", is_public: true }]);
+    mocks.entries.mockResolvedValue([{ id: "e2", agency_id: "a1", kind: "event", title: "傳情投遞", occurred_on: today,
+      topic_id: "t1", show_on_calendar: true, is_published: true, updated_at: "2026-11-28T00:00:00Z" }]);
+    render(<AgencyAdminPage />);
+    const calendar = await screen.findByRole("table", { name: "日程月曆" });
+    fireEvent.click(await within(calendar).findByRole("button", { name: "開啟「傳情投遞」所屬活動" }));
+    expect(mocks.push).toHaveBeenCalledWith("/projects/p1");
   });
 
   it("shows the selected organization's dated entries even when they are not on the public calendar", async () => {
@@ -219,10 +253,10 @@ describe("機關專頁維護", () => {
     render(<AgencyAdminPage />);
 
     const calendar = await screen.findByRole("table", { name: "日程月曆" });
-    const add = within(calendar).getByRole("button", { name: `${today} 新增日程` });
+    const add = within(calendar).getByRole("button", { name: `${today} 加到活動` });
     expect(add).not.toBeDisabled();
     fireEvent.click(add);
-    expect(await screen.findByLabelText("日期")).toHaveValue(today);
+    expect(await screen.findByRole("form", { name: `${today} 加到活動` })).toBeInTheDocument();
   });
 
   it("blocks users without agency or site permission before loading data", () => {
@@ -279,11 +313,11 @@ describe("機關專頁維護", () => {
 
   it("saves multiple same-day time slots and member-only emphasis", async () => {
     const today = taipeiDate(new Date());
+    mocks.entries.mockResolvedValue([{ id: "e1", agency_id: "a1", kind: "event", title: "舊日程", occurred_on: today,
+      show_on_calendar: true, is_published: true, time_slots: [], updated_at: "2026-11-28T00:00:00Z" }]);
     render(<AgencyAdminPage />);
     const calendar = await screen.findByRole("table", { name: "日程月曆" });
-    const addButton = within(calendar).getByRole("button", { name: `${today} 新增日程` });
-    await waitFor(() => expect(addButton).not.toBeDisabled());
-    fireEvent.click(addButton);
+    fireEvent.click(await within(calendar).findByRole("button", { name: "編輯「舊日程」" }));
 
     const titleInput = await screen.findByLabelText("標題");
     const form = titleInput.closest("form");
@@ -299,8 +333,8 @@ describe("機關專頁維護", () => {
     fireEvent.change(screen.getByLabelText("醒目程度"), { target: { value: "agency_members" } });
     fireEvent.submit(form);
 
-    await waitFor(() => expect(mocks.createEntry).toHaveBeenCalledOnce());
-    expect(mocks.createEntry.mock.calls[0]).toEqual(["a1", expect.objectContaining({
+    await waitFor(() => expect(mocks.updateEntry).toHaveBeenCalledOnce());
+    expect(mocks.updateEntry.mock.calls[0]).toEqual(["a1", "e1", expect.objectContaining({
       title: "議會會議",
       starts_at: new Date(`${today}T12:00:00+08:00`).toISOString(),
       ends_at: new Date(`${today}T13:00:00+08:00`).toISOString(),
@@ -319,11 +353,11 @@ describe("機關專頁維護", () => {
     const nextDayDate = new Date(`${today}T00:00:00Z`);
     nextDayDate.setUTCDate(nextDayDate.getUTCDate() + 1);
     const nextDay = nextDayDate.toISOString().slice(0, 10);
+    mocks.entries.mockResolvedValue([{ id: "e1", agency_id: "a1", kind: "event", title: "舊日程", occurred_on: today,
+      show_on_calendar: true, is_published: true, time_slots: [], updated_at: "2026-11-28T00:00:00Z" }]);
     render(<AgencyAdminPage />);
     const calendar = await screen.findByRole("table", { name: "日程月曆" });
-    const addButton = within(calendar).getByRole("button", { name: `${today} 新增日程` });
-    await waitFor(() => expect(addButton).not.toBeDisabled());
-    fireEvent.click(addButton);
+    fireEvent.click(await within(calendar).findByRole("button", { name: "編輯「舊日程」" }));
 
     const titleInput = await screen.findByLabelText("標題");
     const form = titleInput.closest("form");
@@ -336,8 +370,8 @@ describe("機關專頁維護", () => {
     fireEvent.change(screen.getByLabelText("1 結束時間"), { target: { value: "17:00" } });
     fireEvent.submit(form);
 
-    await waitFor(() => expect(mocks.createEntry).toHaveBeenCalledOnce());
-    expect(mocks.createEntry.mock.calls[0]).toEqual(["a1", expect.objectContaining({
+    await waitFor(() => expect(mocks.updateEntry).toHaveBeenCalledOnce());
+    expect(mocks.updateEntry.mock.calls[0]).toEqual(["a1", "e1", expect.objectContaining({
       title: "跨日活動",
       occurred_on: today,
       end_on: nextDay,

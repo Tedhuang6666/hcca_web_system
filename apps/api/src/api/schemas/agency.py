@@ -360,3 +360,5 @@ class AgencyPublicOut(BaseModel):
     entries: list[AgencyEntryOut]
     members: list[AgencyPublicMemberOut]
     linked_records: list[AgencyLinkedRecord]
+    # 公開主題（活動）名稱，供近期活動分組
+    topic_names: dict[uuid.UUID, str] = Field(default_factory=dict)

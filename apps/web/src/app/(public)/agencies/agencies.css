@@ -37,6 +37,12 @@
 .agency-list.is-dated > li { display: grid; gap: 0.25rem 1.5rem; }
 @media (min-width: 640px) { .agency-list.is-dated > li { grid-template-columns: 7rem minmax(0, 1fr); align-items: baseline; } }
 .agency-item { min-width: 0; }
+
+/* 近期活動：每個活動一格，只放下一個日期 */
+.agency-upcoming { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; background: var(--public-border); border: var(--agency-hairline); }
+@media (min-width: 640px) { .agency-upcoming { grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); } }
+.agency-upcoming > li { display: grid; align-content: start; gap: 0.35rem; padding: 1.25rem; background: var(--public-bg, #fff); }
+.agency-upcoming h3 { margin: 0; }
 .agency-item > .agency-meta { margin-top: 0.25rem; }
 
 .agency-link { margin-top: 0.75rem; }

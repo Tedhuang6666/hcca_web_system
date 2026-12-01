@@ -5,6 +5,8 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import func, select
+
 from api.core.clock import local_today
 from api.models.agency import AgencyCalendarTopic, AgencyEntry, AgencyProfile
 from api.models.announcement import Announcement
@@ -351,9 +353,10 @@ async def test_calendar_sync_creates_then_updates_entries(
         ],
     )
 
+    # 存檔即自動同步，手動同步只會更新
     first = await ac.post(f"/projects/{project['id']}/calendar-sync")
     assert first.status_code == 200, first.text
-    assert first.json() == {"created": 1, "updated": 0, "skipped": 0}
+    assert first.json() == {"created": 0, "updated": 1, "skipped": 0}
 
     await ac.put(
         f"/projects/{project['id']}/milestones",
@@ -375,12 +378,74 @@ async def test_calendar_sync_creates_then_updates_entries(
         AgencyEntry, uuid.UUID(detail["milestones"][0]["calendar_entry_id"])
     )
     await db_session.refresh(entry)
-    assert entry.title == "幹部會議｜開會時間"
+    assert entry.title == "開會時間"
     assert str(entry.occurred_on) == "2030-09-04"
     assert str(entry.end_on) == "2030-09-05"
     assert entry.time_slots == [{"start_time": "16:00", "end_time": "17:00"}]
     assert entry.location == "會議室"
-    assert entry.is_published is False
+    assert entry.is_published is True
+    topic = await db_session.get(AgencyCalendarTopic, entry.topic_id)
+    assert (topic.name, topic.project_id) == ("幹部會議", uuid.UUID(project["id"]))
+
+    # 刪掉時程，行事曆上的項目也跟著移除
+    entry_id = entry.id
+    await ac.put(f"/projects/{project['id']}/milestones", json=[])
+    db_session.expunge_all()
+    assert await db_session.get(AgencyEntry, entry_id) is None
+
+
+async def test_adopting_topic_entries_moves_them_into_the_schedule(
+    db_session, admin_user, authed_client_factory
+) -> None:
+    agency = AgencyProfile(slug=f"exec-{uuid.uuid4().hex[:6]}", branch="executive", name="學生會")
+    db_session.add(agency)
+    await db_session.flush()
+    topic = AgencyCalendarTopic(agency_id=agency.id, name="部長／長級會議")
+    db_session.add(topic)
+    await db_session.flush()
+    at = datetime(2030, 9, 15, 4, tzinfo=UTC)
+    entry = AgencyEntry(
+        agency_id=agency.id,
+        kind="event",
+        title="第一次部長會議",
+        topic_id=topic.id,
+        occurred_on=at.date(),
+        starts_at=at,
+        ends_at=at + timedelta(hours=1),
+        is_published=True,
+        show_on_calendar=True,
+    )
+    db_session.add(entry)
+    await db_session.flush()
+    ac = authed_client_factory(admin_user)
+    project = (
+        await ac.post(
+            "/projects",
+            json={"title": "部長會議", "project_type": "meeting", "agency_id": str(agency.id)},
+        )
+    ).json()
+    # 依序縮寫也算同一個主題，先顯示在時間線上
+    assert [i["label"] for i in project["timeline"]] == ["第一次部長會議"]
+
+    adopted = await ac.post(f"/projects/{project['id']}/adopt-calendar")
+    assert adopted.status_code == 200, adopted.text
+    body = adopted.json()
+    moved = next(m for m in body["milestones"] if m["label"] == "第一次部長會議")
+    assert moved["calendar_entry_id"] == str(entry.id)
+    assert body["timeline"] == []
+
+    # 之後在活動改時間，原本的行事曆項目跟著改，不會重複
+    later = "2030-09-16T04:00:00Z"
+    await ac.put(
+        f"/projects/{project['id']}/milestones",
+        json=[{"id": moved["id"], "label": "第一次部長會議", "starts_at": later}],
+    )
+    await db_session.refresh(entry)
+    assert str(entry.occurred_on) == "2030-09-16"
+    count = await db_session.scalar(
+        select(func.count()).select_from(AgencyEntry).where(AgencyEntry.agency_id == agency.id)
+    )
+    assert count == 1
 
 
 async def test_calendar_sync_requires_agency_permission(
@@ -697,3 +762,39 @@ async def test_calendar_topic_entries_fill_the_timeline_in_order(
     assert {e["title"] for e in public.json()} == {"舞會一彩"}
     page = await client.get("/agencies/exec-topic")
     assert "第一次部長會議" not in page.text and "舞會一彩" in page.text
+    assert list(page.json()["topic_names"].values()) == ["聯合舞會"]
+
+
+async def test_owners_without_agency_rights_cannot_take_over_calendar_entries(
+    db_session, member_user, admin_user, authed_client_factory
+) -> None:
+    agency = AgencyProfile(slug=f"exec-{uuid.uuid4().hex[:6]}", branch="executive", name="學生會")
+    db_session.add(agency)
+    await db_session.flush()
+    topic = AgencyCalendarTopic(agency_id=agency.id, name="聖誕傳情")
+    db_session.add(topic)
+    await db_session.flush()
+    at = datetime(2030, 12, 3, 4, tzinfo=UTC)
+    entry = AgencyEntry(
+        agency_id=agency.id,
+        kind="event",
+        title="傳情投遞",
+        topic_id=topic.id,
+        occurred_on=at.date(),
+        starts_at=at,
+        is_published=True,
+        show_on_calendar=True,
+    )
+    db_session.add(entry)
+    await db_session.flush()
+    project = (
+        await authed_client_factory(admin_user).post(
+            "/projects",
+            json={"title": "聖誕傳情", "project_type": "sale", "owner_id": str(member_user.id)},
+        )
+    ).json()
+
+    owner = authed_client_factory(member_user)
+    adopted = (await owner.post(f"/projects/{project['id']}/adopt-calendar")).json()
+    assert all(m["calendar_entry_id"] != str(entry.id) for m in adopted["milestones"])
+    assert await db_session.get(AgencyEntry, entry.id) is not None

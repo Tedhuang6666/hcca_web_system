@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Collection
 from datetime import UTC, date, datetime, timedelta
 from typing import Protocol
 
@@ -37,6 +38,7 @@ from api.schemas.project import (
     ProjectStepIn,
 )
 from api.services import agency as agency_svc
+from api.services import project_schedule
 from api.services.document import check_document_access
 from api.services.permission import get_user_permission_codes
 from api.services.project_flows import TEMPLATE_LABELS, Flow, flow_for, milestone_times
@@ -147,7 +149,10 @@ async def reload(db: AsyncSession, project_id: uuid.UUID) -> Project:
 
 
 async def replace_milestones(
-    db: AsyncSession, project: Project, milestones: list[ProjectMilestoneIn]
+    db: AsyncSession,
+    project: Project,
+    milestones: list[ProjectMilestoneIn],
+    managed_agencies: Collection[uuid.UUID] = (),
 ) -> Project:
     by_id = {item.id: item for item in project.milestones}
     by_label = {item.label: item for item in project.milestones}
@@ -165,8 +170,10 @@ async def replace_milestones(
         row.location = item.location
         row.sort_order = index
         kept.append(row)
+    removed = [item for item in project.milestones if item not in kept]
     project.milestones = kept
     await db.flush()
+    await project_schedule.delete_entries(db, removed, set(managed_agencies))
     return await reload(db, project.id)
 
 
@@ -328,6 +335,7 @@ async def sync_calendar(
     db: AsyncSession, project: Project, agency: AgencyProfile, *, publish: bool
 ) -> ProjectCalendarSyncOut:
     created = updated = skipped = 0
+    topic = await project_schedule.ensure_topic(db, project, agency)
     for milestone in project.milestones:
         if milestone.starts_at is None:
             skipped += 1
@@ -348,7 +356,8 @@ async def sync_calendar(
             if milestone.repeat_daily
             else []
         )
-        title = f"{project.title}｜{milestone.label}"[:200]
+        # 活動名稱由主題呈現，標題只放這一項的名稱
+        title = milestone.label[:200]
         location = milestone.location or project.location
         entry = (
             await db.get(AgencyEntry, milestone.calendar_entry_id)
@@ -371,6 +380,7 @@ async def sync_calendar(
             entry.starts_at = values["starts_at"]
             entry.ends_at = values["ends_at"]
             entry.time_slots = values["time_slots"]
+            entry.topic_id = entry.topic_id or topic.id
             if publish:
                 entry.is_published = True
             updated += 1
@@ -390,6 +400,7 @@ async def sync_calendar(
                 show_on_calendar=True,
                 show_in_ticker=False,
                 is_published=publish,
+                topic_id=topic.id,
             ),
         )
         milestone.calendar_entry_id = entry.id

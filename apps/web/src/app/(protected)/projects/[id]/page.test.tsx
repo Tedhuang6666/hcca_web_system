@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   setMilestones: vi.fn(),
   syncCalendar: vi.fn(),
   discover: vi.fn(),
+  adoptCalendar: vi.fn(),
   surveyGet: vi.fn(),
   surveyResponses: vi.fn(),
 }));
@@ -35,6 +36,7 @@ vi.mock("@/lib/api", () => ({
     setSteps: vi.fn(),
     removeLink: vi.fn(),
     syncCalendar: mocks.syncCalendar,
+    adoptCalendar: mocks.adoptCalendar,
     discover: mocks.discover,
     remove: vi.fn(),
   },
@@ -120,12 +122,25 @@ describe("活動頁", () => {
     expect(mocks.push.mock.calls[0][0]).toBe("/email?draft=msg1&from=%2Fprojects%2Fp1&from_label=%E8%BF%8E%E6%96%B0");
   });
 
-  it("publishes milestones to the chosen calendar as soon as they are saved", async () => {
+  it("leaves calendar syncing to the server when milestones are saved", async () => {
     render(<ProjectDetailPage />);
     fireEvent.click(await screen.findByRole("button", { name: /編輯時程/ }));
     fireEvent.change(screen.getByLabelText("報名截止 開始"), { target: { value: "2099-11-01T12:00" } });
     fireEvent.click(screen.getByRole("button", { name: "儲存時程" }));
-    await waitFor(() => expect(mocks.syncCalendar).toHaveBeenCalledWith("p1", true));
+    await waitFor(() => expect(mocks.setMilestones).toHaveBeenCalled());
+    expect(mocks.syncCalendar).not.toHaveBeenCalled();
+  });
+
+  it("moves tagged calendar items into the schedule with one click", async () => {
+    const tagged = { ...project, timeline: [
+      { label: "第一次部長會議", starts_at: "2099-09-15T04:00:00Z", ends_at: null, source_type: "calendar_topic", href: null, all_day: false },
+    ] };
+    mocks.get.mockResolvedValueOnce(tagged);
+    mocks.adoptCalendar.mockResolvedValue({ ...project, timeline: [] });
+    render(<ProjectDetailPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "行事曆項目搬進時程（1）" }));
+    await waitFor(() => expect(mocks.adoptCalendar).toHaveBeenCalledWith("p1"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /搬進時程/ })).not.toBeInTheDocument());
   });
 
   it("saves a two-day time slot that repeats on both days", async () => {

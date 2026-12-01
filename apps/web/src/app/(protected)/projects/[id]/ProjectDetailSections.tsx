@@ -148,7 +148,7 @@ function Stat({ label, value, warn }: { label: string; value: string; warn?: boo
 
 type MilestoneDraft = ProjectMilestoneIn & { key: string };
 
-export function Milestones({ project, onChange, onSync }: { project: ProjectOut; onChange: (p: ProjectOut) => void; onSync: () => void }) {
+export function Milestones({ project, onChange }: { project: ProjectOut; onChange: (p: ProjectOut) => void }) {
   const toDrafts = (source: ProjectOut) => source.milestones.map(item => ({
     key: item.id, id: item.id, label: item.label, starts_at: item.starts_at, ends_at: item.ends_at,
     repeat_daily: item.repeat_daily, location: item.location,
@@ -157,6 +157,19 @@ export function Milestones({ project, onChange, onSync }: { project: ProjectOut;
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(() => !project.milestones.some(item => item.starts_at) && project.timeline.length === 0);
   const [applying, setApplying] = useState(false);
+  const [adopting, setAdopting] = useState(false);
+  const adoptable = project.timeline.filter(item => item.source_type === "calendar_topic" || item.source_type === "agency_entry").length;
+  const adopt = async () => {
+    setAdopting(true);
+    try {
+      onChange(await projectsApi.adoptCalendar(project.id));
+      toast.success("已搬進時程，之後在這裡改日期，行事曆會跟著更新");
+    } catch (cause) {
+      toast.error(apiErrorMessage(cause, "搬移失敗"));
+    } finally {
+      setAdopting(false);
+    }
+  };
   const [agencies, setAgencies] = useState<AgencyManageOut[] | null>(null);
   const milestonesKey = JSON.stringify(project.milestones);
   // 只在時程本身變動時重設，勾選步驟等其他更新不會清掉尚未儲存的時程
@@ -178,8 +191,7 @@ export function Milestones({ project, onChange, onSync }: { project: ProjectOut;
       })));
       onChange(saved);
       setEditing(false);
-      if (saved.agency_id) onSync();
-      else toast.success("時程已儲存");
+      toast.success(saved.agency_id ? "時程已儲存，行事曆已更新" : "時程已儲存");
     } catch (cause) {
       toast.error(apiErrorMessage(cause, "儲存失敗"));
     } finally {
@@ -190,7 +202,6 @@ export function Milestones({ project, onChange, onSync }: { project: ProjectOut;
   const setAgency = async (agencyId: string) => {
     try {
       onChange(await projectsApi.update(project.id, { agency_id: agencyId || null }));
-      if (agencyId) onSync();
     } catch (cause) {
       toast.error(apiErrorMessage(cause, "儲存失敗"));
     }
@@ -202,6 +213,11 @@ export function Milestones({ project, onChange, onSync }: { project: ProjectOut;
         <h2 className="text-base font-semibold text-fg-primary!">時程</h2>
         {!editing && !applying && (
           <div className="flex flex-wrap gap-1">
+            {adoptable > 0 && (
+              <button type="button" className="btn btn-secondary min-h-11" disabled={adopting} onClick={() => void adopt()}>
+                <CalendarCheck size={14} aria-hidden /> {adopting ? "搬移中…" : `行事曆項目搬進時程（${adoptable}）`}
+              </button>
+            )}
             <button type="button" className="btn btn-ghost min-h-11" onClick={() => setApplying(true)}>
               <Wand2 size={14} aria-hidden /> 套用流程
             </button>
@@ -212,7 +228,7 @@ export function Milestones({ project, onChange, onSync }: { project: ProjectOut;
         )}
       </div>
       {!editing && !applying && <Timeline project={project} onEdit={() => setEditing(true)} />}
-      {applying && <ApplyFlow project={project} onDone={saved => { setApplying(false); if (saved) { onChange(saved); if (saved.agency_id) onSync(); } }} />}
+      {applying && <ApplyFlow project={project} onDone={saved => { setApplying(false); if (saved) onChange(saved); }} />}
       {editing && <>
       <ul className="space-y-2">
         {rows.map(row => (

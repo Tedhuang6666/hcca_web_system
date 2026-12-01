@@ -24,6 +24,7 @@ import type { AgencyBranch, AgencyCalendarTopicOut, AgencyEntryCreate, AgencyEnt
 import { calendarDateRange, calendarWeekSegments, monthGrid, shiftMonth, taipeiDate } from "@/lib/calendar";
 import { apiUrl } from "@/lib/config";
 import { calendarOccurrences, entryAtOccurrence } from "@/lib/agency-calendar";
+import AddToActivity from "./AddToActivity";
 import CalendarTopics from "./CalendarTopics";
 import SurveyCalendarEditor from "./SurveyCalendarEditor";
 import GoogleCalendarEditor from "./GoogleCalendarEditor";
@@ -360,6 +361,8 @@ function EntriesPanel({ agency, canManageSurveys }: { agency: AgencyManageOut; c
   const [externalError, setExternalError] = useState("");
   const [surveyEdit, setSurveyEdit] = useState<CalendarEventOut | null>(null);
   const [googleEdit, setGoogleEdit] = useState<CalendarEventOut | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
+  const router = useRouter();
   const externalRequest = useRef(0);
   const editorRef = useRef<HTMLDivElement>(null);
   const calendarActionRef = useRef<HTMLDivElement>(null);
@@ -391,10 +394,10 @@ function EntriesPanel({ agency, canManageSurveys }: { agency: AgencyManageOut; c
     editorRef.current?.querySelector("input")?.focus();
   }, [editing]);
   useEffect(() => {
-    if (!choice && !surveyEdit && !googleEdit) return;
+    if (!choice && !surveyEdit && !googleEdit && !adding) return;
     calendarActionRef.current?.scrollIntoView?.({ block: "nearest" });
     calendarActionRef.current?.focus({ preventScroll: true });
-  }, [choice, surveyEdit, googleEdit]);
+  }, [choice, surveyEdit, googleEdit, adding]);
 
   const counts = useMemo(() => {
     const map = new Map<string, number>();
@@ -413,7 +416,11 @@ function EntriesPanel({ agency, canManageSurveys }: { agency: AgencyManageOut; c
   const weekSegments = calendarWeekSegments(month, allCalendarItems.map((item) => ({
     key: item.key, start: item.day, end: item.end, value: item,
   })));
+  const projectOf = (entry: AgencyEntryOut) => topics.find((topic) => topic.id === entry.topic_id)?.project_id ?? null;
   const chooseEntry = (entry: AgencyEntryOut, day: string) => {
+    const projectId = projectOf(entry);
+    // 屬於活動的日程在活動頁維護
+    if (projectId) { router.push(`/projects/${encodeURIComponent(projectId)}`); return; }
     setKind(entry.kind);
     if (entry.repeat_rule) setChoice({ entry, day });
     else { setOccurrence(null); setEditing(entry); }
@@ -422,12 +429,12 @@ function EntriesPanel({ agency, canManageSurveys }: { agency: AgencyManageOut; c
     if (item.source === "survey" && canManageSurveys) setSurveyEdit(item);
     else if (item.source === "google" && item.agency_id === agency.id) setGoogleEdit(item);
   };
-  const calendarBusy = Boolean(editing || choice || surveyEdit || googleEdit);
+  const calendarBusy = Boolean(editing || choice || surveyEdit || googleEdit || adding);
   const renderCalendarItem = (item: CalendarDisplayItem, className: string) => {
     if (item.entry) return (
       <button type="button" key={item.key} disabled={calendarBusy}
         className={className} onClick={() => chooseEntry(item.entry!, item.day)}
-        aria-label={`編輯「${item.entry.title}」`} title={item.entry.title}>
+        aria-label={projectOf(item.entry) ? `開啟「${item.entry.title}」所屬活動` : `編輯「${item.entry.title}」`} title={item.entry.title}>
         {item.entry.title}{item.entry.is_published ? "" : "（未公開）"}
       </button>
     );
@@ -444,7 +451,6 @@ function EntriesPanel({ agency, canManageSurveys }: { agency: AgencyManageOut; c
     );
   };
 
-  const router = useRouter();
   const { canAny } = usePermissions();
   const canEmail = canAny("email:send", "email:send_bulk");
   const [emailingId, setEmailingId] = useState<string | null>(null);
@@ -503,8 +509,8 @@ function EntriesPanel({ agency, canManageSurveys }: { agency: AgencyManageOut; c
                       {day && <>
                         <button type="button" disabled={calendarBusy}
                           className="flex min-h-11 w-full items-center justify-between rounded px-1 hover:bg-[var(--primary-dim)] focus-visible:outline focus-visible:outline-2 disabled:opacity-50"
-                          aria-label={`${day} 新增日程`}
-                          onClick={() => { setKind("event"); setNewDate(day); setOccurrence(null); setEditing("new"); }}>
+                          aria-label={`${day} 加到活動`}
+                          onClick={() => setAdding(day)}>
                           <span>{Number(day.slice(8))}</span><Plus size={12} className="text-[var(--text-muted)] md:hidden" aria-hidden />
                         </button>
                         {dayItems.length > 0 && <span className="block text-center text-xs text-[var(--primary-text)] md:hidden">{dayItems.length} 項</span>}
@@ -539,12 +545,13 @@ function EntriesPanel({ agency, canManageSurveys }: { agency: AgencyManageOut; c
       </div>
       <section className="md:hidden" aria-label="本月日程">
         <h3 className="font-semibold">本月日程</h3>
-        {mobileItems.length === 0 ? <p className="py-2 text-sm text-[var(--text-muted)]">這個月沒有日程，可點選上方日期新增</p> : <ul className="divide-y divide-[var(--border)]">{mobileItems.map((item) => <li key={item.key} className="flex items-start gap-3 py-2">
+        {mobileItems.length === 0 ? <p className="py-2 text-sm text-[var(--text-muted)]">這個月沒有日程，點日期可加到活動</p> : <ul className="divide-y divide-[var(--border)]">{mobileItems.map((item) => <li key={item.key} className="flex items-start gap-3 py-2">
           <time className="shrink-0 pt-2 text-sm text-[var(--text-muted)]" dateTime={item.day}>{calendarDateRange(item.day, item.end)}</time>
           {renderCalendarItem(item, "min-h-11 min-w-0 flex-1 whitespace-normal break-words py-2 text-left text-[var(--primary-text)]")}
         </li>)}</ul>}
       </section>
-      {(surveyEdit || googleEdit || choice) && <div ref={calendarActionRef} tabIndex={-1}>
+      {(surveyEdit || googleEdit || choice || adding) && <div ref={calendarActionRef} tabIndex={-1}>
+      {adding && <AddToActivity key={adding} agencyId={agency.id} day={adding} onClose={() => setAdding(null)} onAdded={() => { setAdding(null); void load(); }} />}
       {surveyEdit && <SurveyCalendarEditor key={surveyEdit.id} event={surveyEdit} onClose={() => setSurveyEdit(null)} onSaved={() => { setSurveyEdit(null); void loadExternal(); }} />}
       {googleEdit && <GoogleCalendarEditor key={googleEdit.id} agencyId={agency.id} event={googleEdit} onClose={() => setGoogleEdit(null)} onSaved={() => { setGoogleEdit(null); void loadExternal(); }} />}
       {choice && <div role="group" aria-label="選擇重複日程的編輯範圍" className="space-y-2 rounded-lg border border-[var(--border)] p-3">
@@ -587,6 +594,8 @@ function EntriesPanel({ agency, canManageSurveys }: { agency: AgencyManageOut; c
             setEditing(null);
           }}
         /></div>
+      ) : kind === "event" ? (
+        <Link href="/projects" className="btn btn-secondary">重要日程改在活動時程新增</Link>
       ) : (
         <button type="button" className="btn btn-secondary" onClick={() => { setNewDate(""); setEditing("new"); }}>
           <Plus size={16} aria-hidden /> 新增{KIND_META[kind].label}
