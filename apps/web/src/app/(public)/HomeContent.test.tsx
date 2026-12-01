@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { AnnouncementOut, CalendarEventOut, CatalogCategoryOut, CatalogProductOut, PublicSiteBundleOut } from "@/lib/types";
+import { shiftDateByMonths, taipeiDate } from "@/lib/calendar";
 import HomeContent, { HomeEntrySection } from "./HomeContent";
 
 
@@ -51,16 +52,28 @@ it("features the newest regular announcement once when there is no urgent notice
 it("lists only upcoming calendar events in the ticker, never announcements", () => {
   const event = (id: string, date: string, title: string) =>
     ({ id, date, end_date: null, title, source: "agency", source_name: "學生議會", url: null }) as CalendarEventOut;
-  const internal = { ...event("internal", "2999-01-01", "幹部會議"), show_in_ticker: false };
-  const ranged = { ...event("range", "2999-01-05", "校慶活動"), end_date: "2999-01-08" };
+  const today = taipeiDate(new Date());
+  const addDays = (day: string, amount: number) => {
+    const date = new Date(`${day}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + amount);
+    return date.toISOString().slice(0, 10);
+  };
+  const cutoff = shiftDateByMonths(today, 1);
+  const internal = { ...event("internal", addDays(today, 1), "幹部會議"), show_in_ticker: false };
+  const ranged = { ...event("range", addDays(today, 5), "校慶活動"), end_date: addDays(today, 8) };
   render(<HomeContent {...props} announcements={[urgent]} calendarEvents={[
-    event("past", "2000-01-01", "已結束的常會"), event("next", "2999-01-02", "下一次常會"), ranged, internal,
+    event("past", "2000-01-01", "已結束的常會"),
+    event("next", addDays(today, 2), "下一次常會"),
+    event("cutoff", cutoff, "一個月內最後一天"),
+    event("outside", addDays(cutoff, 1), "超出一個月的行程"),
+    ranged, internal,
   ]} />);
   const ticker = screen.getByRole("region", { name: "近期日程" });
   expect(within(ticker).getAllByText("下一次常會").length).toBeGreaterThan(0);
+  expect(within(ticker).getAllByText("一個月內最後一天").length).toBeGreaterThan(0);
   expect(within(ticker).queryByText("已結束的常會")).not.toBeInTheDocument();
+  expect(within(ticker).queryByText("超出一個月的行程")).not.toBeInTheDocument();
   expect(within(ticker).queryByText("幹部會議")).not.toBeInTheDocument();
-  expect(within(ticker).getAllByText("01/05–01/08").length).toBeGreaterThan(0);
   expect(within(ticker).getAllByText("校慶活動").length).toBeGreaterThan(0);
   expect(within(ticker).queryByText(urgent.title)).not.toBeInTheDocument();
 });

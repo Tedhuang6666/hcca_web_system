@@ -53,6 +53,7 @@ celery_app = Celery(
     backend=str(settings.CELERY_RESULT_BACKEND) or None,
     # 明確列出包含 Task 的模組（Worker 啟動時自動載入）
     include=[
+        "api.services.agency_calendar_tasks",
         "api.services.mail",
         "api.services.notification_tasks",
         "api.services.regulation_tasks",
@@ -196,6 +197,11 @@ celery_app.conf.beat_schedule = {
     "invalidate-expired-user-caches-daily": {
         "task": "api.services.permission_tasks.invalidate_expired_user_caches",
         "schedule": crontab(hour="0", minute="10"),
+    },
+    # 每日凌晨 00:15 取消已結束行程的行事曆與重要標記。
+    "clear-expired-calendar-markers-daily": {
+        "task": "api.services.agency_calendar_tasks.clear_expired_calendar_markers",
+        "schedule": crontab(hour="0", minute="15"),
     },
     # 每日 08:00 寄送通知摘要 Email（過去 24 小時未讀通知聚合）
     "send-daily-digest-at-8am": {

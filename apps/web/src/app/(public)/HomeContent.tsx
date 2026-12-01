@@ -4,7 +4,7 @@ import { ArrowRight, ShoppingBag } from "lucide-react";
 import PublicLoadFailure from "@/components/site/PublicLoadFailure";
 import HomeCalendar from "./HomeCalendar";
 import HomeTicker, { type HomeTickerItem } from "./HomeTicker";
-import { calendarDateRange, taipeiDate } from "@/lib/calendar";
+import { calendarDateRange, shiftDateByMonths, taipeiDate } from "@/lib/calendar";
 import ShopImage from "@/components/shop/ShopImage";
 import { uploadUrl } from "@/lib/config";
 import { isAnnouncementCutOff, isAnnouncementExpired } from "@/lib/announcement-expiration";
@@ -102,10 +102,13 @@ export default function HomeContent({
     .map((product) => [product.id, product])).values()).slice(0, 4);
 
   const today = taipeiDate(new Date());
+  const tickerLastDate = shiftDateByMonths(today, 1);
   // 快訊列只列近期日程；公告只在「最新消息」出現一次。
   const tickerItems: HomeTickerItem[] = [
     ...(calendarEvents ?? [])
-      .filter((event) => event.show_in_ticker !== false && (event.end_date ?? event.date) >= today)
+      .filter((event) => event.show_in_ticker !== false
+        && (event.end_date ?? event.date) >= today
+        && event.date <= tickerLastDate)
       .sort((a, b) => a.date.localeCompare(b.date))
       .slice(0, 8)
       .map((event) => ({

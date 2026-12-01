@@ -28,6 +28,15 @@ export function shiftMonth(month: string, amount: number): string {
   return date.toISOString().slice(0, 7);
 }
 
+/** 位移月份並保留日期；目標月份沒有該日時取該月最後一天。 */
+export function shiftDateByMonths(day: string, amount: number): string {
+  const [year, month, dayOfMonth] = day.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1 + amount, 1));
+  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(dayOfMonth, lastDay));
+  return date.toISOString().slice(0, 10);
+}
+
 /** 週一開頭的月曆格：每格是日期字串，非當月的格子為 null。 */
 export function monthGrid(month: string): (string | null)[][] {
   const first = monthStart(month);

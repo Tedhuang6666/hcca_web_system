@@ -7,6 +7,7 @@ import {
   googleEventUrl,
   googleSubscribeUrl,
   monthGrid,
+  shiftDateByMonths,
   shiftMonth,
   taipeiDate,
 } from "./calendar";
@@ -32,6 +33,9 @@ describe("calendar helpers", () => {
   it("shifts months across years and reads Taipei dates", () => {
     expect(shiftMonth("2026-12", 1)).toBe("2027-01");
     expect(shiftMonth("2026-01", -1)).toBe("2025-12");
+    expect(shiftDateByMonths("2026-12-01", 1)).toBe("2027-01-01");
+    expect(shiftDateByMonths("2024-01-31", 1)).toBe("2024-02-29");
+    expect(shiftDateByMonths("2026-01-31", 1)).toBe("2026-02-28");
     expect(taipeiDate(new Date("2026-12-31T16:30:00Z"))).toBe("2027-01-01");
   });
 
