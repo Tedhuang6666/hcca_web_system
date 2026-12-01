@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Protocol
 
 from sqlalchemy import Select, func, or_, select
@@ -25,7 +25,6 @@ from api.models.project import (
     ProjectMilestone,
     ProjectStatus,
     ProjectStep,
-    ProjectType,
 )
 from api.models.shop import ProductCategory
 from api.models.survey import Survey
@@ -41,6 +40,7 @@ from api.schemas.project import (
 from api.services import agency as agency_svc
 from api.services.document import check_document_access
 from api.services.permission import get_user_permission_codes
+from api.services.project_flows import TEMPLATE_LABELS, Flow, flow_for, milestone_times
 from api.services.project_time import TAIPEI_OFFSET
 from api.services.project_views import _budget_node_details as _budget_node_details
 from api.services.project_views import _ids as _ids
@@ -50,55 +50,6 @@ from api.services.project_views import next_up as next_up
 from api.services.project_views import order_stats as order_stats
 from api.services.project_views import timeline as timeline
 
-# 類型 → (名稱, 預設里程碑, 預設步驟)。步驟 action 對應前端捷徑。
-TEMPLATES: dict[str, tuple[str, list[str], list[tuple[str, str | None]]]] = {
-    ProjectType.SALE: (
-        "商品販售",
-        ["開放預購", "預購截止", "繳費截止", "發放取貨"],
-        [
-            ("連結商品分類", "link_category"),
-            ("發布預購公告", "announcement"),
-            ("催繳款項", "payment_reminder"),
-            ("確認班級收款", "class_payments"),
-            ("發放與結算", None),
-        ],
-    ),
-    ProjectType.REGISTRATION: (
-        "活動報名",
-        ["報名開始", "報名截止", "繳費截止", "活動當天"],
-        [
-            ("建立報名問卷", "survey"),
-            ("發布活動公告", "announcement"),
-            ("寄報名成功與繳費通知", "survey_email"),
-            ("活動前提醒", "calendar_email"),
-            ("活動成果紀錄", None),
-        ],
-    ),
-    ProjectType.RECRUITMENT: (
-        "幹部招募",
-        ["報名開始", "報名截止", "書審截止", "面試期間", "錄取公布", "第一次召集"],
-        [
-            ("建立報名問卷", "survey"),
-            ("發布招募公告", "announcement"),
-            ("寄書審說明", "survey_email"),
-            ("寄面試通知", "survey_email"),
-            ("指派職位並寄錄取通知", "survey_positions"),
-            ("第一次召集通知", "calendar_email"),
-        ],
-    ),
-    ProjectType.MEETING: (
-        "會議",
-        ["開會時間"],
-        [
-            ("發開會通知公文", "meeting_notice"),
-            ("寄會議通知", "document_email"),
-            ("同步到行事曆", "calendar_sync"),
-            ("會議紀錄", "meeting_record"),
-        ],
-    ),
-    ProjectType.GENERAL: ("一般事務", ["期限"], []),
-}
-
 
 class _LinkTarget(Protocol):
     id: uuid.UUID
@@ -106,10 +57,6 @@ class _LinkTarget(Protocol):
 
 class ProjectError(ValueError):
     """可顯示給使用者的業務錯誤。"""
-
-
-def template_for(project_type: str) -> tuple[str, list[str], list[tuple[str, str | None]]]:
-    return TEMPLATES.get(project_type, TEMPLATES[ProjectType.GENERAL])
 
 
 def _project_query() -> Select[tuple[Project]]:
@@ -136,19 +83,55 @@ async def list_projects(db: AsyncSession, *, include_closed: bool) -> list[Proje
 
 
 async def create_project(db: AsyncSession, data: ProjectCreate, actor_id: uuid.UUID) -> Project:
-    values = data.model_dump(exclude={"use_template", "owner_id"})
+    values = data.model_dump(exclude={"use_template", "owner_id", "flow", "anchor_date"})
     project = Project(**values, created_by_id=actor_id, owner_id=data.owner_id or actor_id)
     if data.use_template:
-        _, milestones, steps = template_for(data.project_type)
-        project.milestones = [
-            ProjectMilestone(label=label, sort_order=index)
-            for index, label in enumerate(milestones)
-        ]
-        project.steps = [
-            ProjectStep(label=label, action=action, sort_order=index)
-            for index, (label, action) in enumerate(steps)
-        ]
+        flow = flow_for(data.flow or data.project_type)
+        project.milestones = []
+        project.steps = []
+        _merge_flow(project, flow, data.anchor_date)
     db.add(project)
+    await db.flush()
+    return await reload(db, project.id)
+
+
+def _merge_flow(project: Project, flow: Flow, anchor: date | None) -> None:
+    """補上流程缺少的里程碑與步驟；既有日期不覆寫，同名未排日期者補上日期。"""
+    by_label = {item.label: item for item in project.milestones}
+    # 原類型範本留下、還沒排日期的里程碑，換成新流程的項目。
+    flow_labels = {label for label, _, _ in flow.milestones}
+    kept = [
+        item
+        for item in project.milestones
+        if item.starts_at is not None
+        or item.label in flow_labels
+        or item.label not in TEMPLATE_LABELS
+    ]
+    for label, offset, days in flow.milestones:
+        starts_at, ends_at = milestone_times(offset, days, anchor)
+        row = by_label.get(label)
+        if row is None:
+            row = ProjectMilestone(label=label)
+            kept.append(row)
+        if row.starts_at is None:
+            row.starts_at, row.ends_at = starts_at, ends_at
+    earliest = datetime.min.replace(tzinfo=UTC)
+    kept.sort(key=lambda item: (item.starts_at is None, item.starts_at or earliest))
+    for index, item in enumerate(kept):
+        item.sort_order = index
+    project.milestones = kept
+    step_labels = {item.label for item in project.steps}
+    step_actions = {item.action for item in project.steps if item.action}
+    order = len(project.steps)
+    for label, action in flow.steps:
+        if label in step_labels or (action and action in step_actions and action != "survey_email"):
+            continue
+        project.steps.append(ProjectStep(label=label, action=action, sort_order=order))
+        order += 1
+
+
+async def apply_flow(db: AsyncSession, project: Project, key: str, anchor: date | None) -> Project:
+    _merge_flow(project, flow_for(key), anchor)
     await db.flush()
     return await reload(db, project.id)
 

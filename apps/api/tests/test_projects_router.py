@@ -55,7 +55,7 @@ async def test_create_applies_template_and_reports_next_step(
     assert created.status_code == 201, created.text
     body = created.json()
     assert body["owner_id"] == str(member_user.id)
-    assert [m["label"] for m in body["milestones"]][:2] == ["報名開始", "報名截止"]
+    assert [m["label"] for m in body["milestones"]][:2] == ["幹部介紹收集", "幹部介紹發布"]
     assert body["steps"][0]["action"] == "survey"
     assert body["next"]["step_label"] == "建立報名問卷"
 
@@ -66,7 +66,67 @@ async def test_create_applies_template_and_reports_next_step(
 
     listed = await ac.get("/projects")
     row = next(item for item in listed.json() if item["id"] == body["id"])
-    assert (row["steps_done"], row["steps_total"]) == (1, 6)
+    assert (row["steps_done"], row["steps_total"]) == (1, 5)
+
+
+async def test_flow_schedules_milestones_from_the_key_date(
+    db_session, member_user, authed_client_factory
+) -> None:
+    await _grant(db_session, member_user, "project:manage")
+    ac = authed_client_factory(member_user)
+    flows = (await ac.get("/projects/templates")).json()
+    assert {"merch", "delivery", "ticketed"} <= {flow["key"] for flow in flows}
+
+    created = await ac.post(
+        "/projects",
+        json={
+            "title": "聯合舞會",
+            "project_type": "registration",
+            "flow": "ticketed",
+            "anchor_date": "2026-12-19",
+        },
+    )
+    assert created.status_code == 201, created.text
+    milestones = {m["label"]: m for m in created.json()["milestones"]}
+    # 台北時間 12/19 中午，跨日的門票販售 11/2 早上到 11/11 下午
+    assert milestones["活動當天"]["starts_at"].startswith("2026-12-19T04:00")
+    assert milestones["門票販售"]["starts_at"].startswith("2026-11-02T00:00")
+    assert milestones["門票販售"]["ends_at"].startswith("2026-11-11T09:00")
+
+    bad = await ac.post(f"/projects/{created.json()['id']}/flow", json={"flow": "nope"})
+    assert bad.status_code == 422
+
+
+async def test_applying_a_flow_keeps_dates_and_replaces_empty_template_rows(
+    db_session, member_user, authed_client_factory
+) -> None:
+    await _grant(db_session, member_user, "project:manage")
+    ac = authed_client_factory(member_user)
+    project = (await ac.post("/projects", json={"title": "校慶商品", "project_type": "sale"})).json()
+    dated = "2026-11-20T04:00:00Z"
+    await ac.put(
+        f"/projects/{project['id']}/milestones",
+        json=[
+            {"label": "發放", "starts_at": dated},
+            {"label": "開放預購"},
+            {"label": "找廠商"},
+        ],
+    )
+
+    applied = await ac.post(
+        f"/projects/{project['id']}/flow", json={"flow": "merch", "anchor_date": "2026-12-02"}
+    )
+
+    assert applied.status_code == 200, applied.text
+    body = applied.json()
+    labels = [m["label"] for m in body["milestones"]]
+    assert "開放預購" not in labels  # 範本留下的空白列換成新流程
+    assert "找廠商" in labels  # 使用者自訂的保留
+    assert labels.count("發放") == 1
+    issued = next(m for m in body["milestones"] if m["label"] == "發放")
+    assert issued["starts_at"].startswith("2026-11-20T04:00")  # 已排的日期不覆寫
+    assert [s["action"] for s in body["steps"]].count("survey") == 1
+    assert [s["action"] for s in body["steps"]].count("link_category") == 1
 
 
 async def test_other_users_cannot_open_someone_elses_project(

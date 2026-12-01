@@ -9088,7 +9088,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 各類型的預設時程與步驟 */
+        /** 流程範本 */
         get: operations["list_templates_projects_templates_get"];
         put?: never;
         post?: never;
@@ -9145,6 +9145,23 @@ export interface paths {
         put?: never;
         /** 依名稱找出並連結相關資料 */
         post: operations["discover_links_projects__project_id__discover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 套用流程範本 */
+        post: operations["apply_flow_projects__project_id__flow_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -27042,8 +27059,18 @@ export interface components {
         ProjectCreate: {
             /** Agency Id */
             agency_id?: string | null;
+            /**
+             * Anchor Date
+             * @description 關鍵日；提供時依流程推算各里程碑日期
+             */
+            anchor_date?: string | null;
             /** Description */
             description?: string | null;
+            /**
+             * Flow
+             * @description 流程範本代號，預設依類型
+             */
+            flow?: string | null;
             /** Location */
             location?: string | null;
             /** Org Id */
@@ -27058,6 +27085,13 @@ export interface components {
              * @default true
              */
             use_template: boolean;
+        };
+        /** ProjectFlowApply */
+        ProjectFlowApply: {
+            /** Anchor Date */
+            anchor_date?: string | null;
+            /** Flow */
+            flow: string;
         };
         /** ProjectLinkCreate */
         ProjectLinkCreate: {
@@ -27271,12 +27305,27 @@ export interface components {
             /** Done */
             done: boolean;
         };
+        /** ProjectTemplateMilestone */
+        ProjectTemplateMilestone: {
+            /** Days */
+            days: number;
+            /** Label */
+            label: string;
+            /** Offset Days */
+            offset_days: number;
+        };
         /** ProjectTemplateOut */
         ProjectTemplateOut: {
+            /** Anchor Label */
+            anchor_label: string;
+            /** Hint */
+            hint: string;
+            /** Key */
+            key: string;
             /** Label */
             label: string;
             /** Milestones */
-            milestones: string[];
+            milestones: components["schemas"]["ProjectTemplateMilestone"][];
             /** Project Type */
             project_type: string;
             /** Steps */
@@ -54108,6 +54157,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_flow_projects__project_id__flow_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectFlowApply"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

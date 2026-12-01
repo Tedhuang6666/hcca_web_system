@@ -608,6 +608,8 @@ export type {
   ProjectStepOut,
   ProjectStepPatch,
   ProjectTemplateOut,
+  ProjectFlowApply,
+  ProjectTemplateMilestone,
   ProjectTimelineItem,
   ProjectType,
   ProjectUpdate,

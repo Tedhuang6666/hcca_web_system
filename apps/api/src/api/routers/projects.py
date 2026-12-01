@@ -16,6 +16,7 @@ from api.models.user import User
 from api.schemas.project import (
     ProjectCalendarSyncOut,
     ProjectCreate,
+    ProjectFlowApply,
     ProjectLinkCreate,
     ProjectListItem,
     ProjectMilestoneIn,
@@ -24,6 +25,7 @@ from api.schemas.project import (
     ProjectStepIn,
     ProjectStepOut,
     ProjectStepPatch,
+    ProjectTemplateMilestone,
     ProjectTemplateOut,
     ProjectUpdate,
 )
@@ -31,6 +33,7 @@ from api.services import agency as agency_svc
 from api.services import audit as audit_svc
 from api.services import project as project_svc
 from api.services.permission import get_user_permission_codes
+from api.services.project_flows import FLOWS
 
 router = APIRouter(prefix="/projects", tags=["活動與事情"])
 
@@ -102,17 +105,30 @@ async def _audit(db: AsyncSession, user: User, project: Project, action: str, su
     )
 
 
-@router.get("/templates", response_model=list[ProjectTemplateOut], summary="各類型的預設時程與步驟")
+@router.get("/templates", response_model=list[ProjectTemplateOut], summary="流程範本")
 async def list_templates(_: CurrentUser) -> list[ProjectTemplateOut]:
     return [
         ProjectTemplateOut(
-            project_type=project_type,
-            label=label,
-            milestones=milestones,
-            steps=[ProjectStepIn(label=step, action=action) for step, action in steps],
+            key=key,
+            project_type=flow.project_type,
+            label=flow.label,
+            hint=flow.hint,
+            anchor_label=flow.anchor_label,
+            milestones=[
+                ProjectTemplateMilestone(label=label, offset_days=offset, days=days)
+                for label, offset, days in flow.milestones
+            ],
+            steps=[ProjectStepIn(label=step, action=action) for step, action in flow.steps],
         )
-        for project_type, (label, milestones, steps) in project_svc.TEMPLATES.items()
+        for key, flow in FLOWS.items()
     ]
+
+
+def _check_flow(key: str | None) -> None:
+    if key is not None and key not in FLOWS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="沒有這個流程範本"
+        )
 
 
 @router.get("", response_model=list[ProjectListItem], summary="列出活動與事情")
@@ -160,10 +176,22 @@ async def create_project(body: ProjectCreate, db: DbDep, user: CurrentUser) -> P
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="需要權限：project:manage"
         )
+    _check_flow(body.flow)
     project = await project_svc.create_project(db, body, user.id)
     if await project_svc.discover(db, project, user):
         project = await project_svc.reload(db, project.id)
     await _audit(db, user, project, "create", f"新增活動「{project.title}」")
+    return await _out(db, project)
+
+
+@router.post("/{project_id}/flow", response_model=ProjectOut, summary="套用流程範本")
+async def apply_flow(
+    project_id: uuid.UUID, body: ProjectFlowApply, db: DbDep, user: CurrentUser
+) -> ProjectOut:
+    _check_flow(body.flow)
+    project = await _project_for(db, user, project_id)
+    project = await project_svc.apply_flow(db, project, body.flow, body.anchor_date)
+    await _audit(db, user, project, "flow", f"「{project.title}」套用{FLOWS[body.flow].label}流程")
     return await _out(db, project)
 
 

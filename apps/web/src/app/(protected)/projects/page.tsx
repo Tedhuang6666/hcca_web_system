@@ -7,7 +7,7 @@ import { Loader2, Plus } from "lucide-react";
 import { apiErrorMessage, projectsApi } from "@/lib/api";
 import type { ProjectListItem, ProjectType } from "@/lib/types";
 import { usePermissions } from "@/hooks/usePermissions";
-import { TYPE_META } from "@/components/projects/projectMeta";
+import FlowPicker, { useFlows, type FlowChoice } from "@/components/projects/FlowPicker";
 import ProjectRow from "@/components/projects/ProjectRow";
 
 export default function ProjectsPage() {
@@ -72,16 +72,22 @@ export default function ProjectsPage() {
 
 function CreateProject({ onCancel }: { onCancel: () => void }) {
   const router = useRouter();
+  const { flows, error } = useFlows();
   const [title, setTitle] = useState("");
-  const [projectType, setProjectType] = useState<ProjectType>("sale");
+  const [choice, setChoice] = useState<FlowChoice>({ flow: "sale", anchor: "" });
   const [busy, setBusy] = useState(false);
+  const flow = flows?.find(item => item.key === choice.flow);
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!flow) return;
     setBusy(true);
     try {
-      const project = await projectsApi.create({ title: title.trim(), project_type: projectType, use_template: true });
-      toast.success("已建立，接著設定時程");
+      const project = await projectsApi.create({
+        title: title.trim(), project_type: flow.project_type as ProjectType, use_template: true,
+        flow: flow.key, anchor_date: choice.anchor || null,
+      });
+      toast.success(choice.anchor ? "已建立並排好時程" : "已建立，接著設定時程");
       router.push(`/projects/${project.id}`);
     } catch (cause) {
       toast.error(apiErrorMessage(cause, "建立失敗"));
@@ -96,25 +102,12 @@ function CreateProject({ onCancel }: { onCancel: () => void }) {
         <input required autoFocus maxLength={200} className="input min-h-11 w-full" value={title}
           onChange={event => setTitle(event.target.value)} placeholder="例如：聖誕傳情" />
       </label>
-      <fieldset>
-        <legend className="mb-2 text-sm font-medium text-fg-primary!">類型</legend>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {(Object.keys(TYPE_META) as ProjectType[]).map(type => (
-            <label key={type}
-              className={`flex min-h-11 cursor-pointer flex-col rounded-lg border px-3 py-2 ${projectType === type ? "border-[var(--primary)] bg-accent-soft!" : "border-border!"}`}>
-              <span className="flex items-center gap-2 text-sm font-medium text-fg-primary!">
-                <input type="radio" name="project-type" value={type} checked={projectType === type}
-                  onChange={() => setProjectType(type)} />
-                {TYPE_META[type].label}
-              </span>
-              <span className="mt-0.5 pl-6 text-xs text-fg-muted!">{TYPE_META[type].hint}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {error ? <p role="alert" className="text-sm text-danger!">{error}</p>
+        : flows === null ? <Loader2 size={20} className="animate-spin text-[var(--text-disabled)]" aria-label="載入中" />
+        : <FlowPicker flows={flows} value={choice} onChange={setChoice} />}
       <div className="flex justify-end gap-2">
         <button type="button" className="btn btn-ghost min-h-11" onClick={onCancel}>取消</button>
-        <button type="submit" className="btn btn-primary min-h-11" disabled={busy || !title.trim()}>
+        <button type="submit" className="btn btn-primary min-h-11" disabled={busy || !title.trim() || !flow}>
           {busy ? "建立中…" : "建立"}
         </button>
       </div>

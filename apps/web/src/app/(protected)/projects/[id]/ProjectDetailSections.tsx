@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { CalendarCheck, Check, Link2, Loader2, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { CalendarCheck, Check, Link2, Loader2, Pencil, Plus, Search, Trash2, Wand2, X } from "lucide-react";
 import { agenciesApi, apiErrorMessage, projectsApi } from "@/lib/api";
 import type {
   AgencyManageOut, ProjectLinkCreate, ProjectLinkOut, ProjectMilestoneIn, ProjectOut, ProjectStepOut, ProjectUpdate,
@@ -14,6 +14,7 @@ import {
   LINK_META, STATUS_META, TYPE_META, formatDateTime, fromLocalInput, linkedIds, nameMatches, relativeTime, stepDone, toLocalInput,
 } from "@/components/projects/projectMeta";
 import { useLinkCandidates } from "@/components/projects/useLinkCandidates";
+import FlowPicker, { useFlows, type FlowChoice } from "@/components/projects/FlowPicker";
 
 export function Header({ project, onChange, onDeleted }: { project: ProjectOut; onChange: (p: ProjectOut) => void; onDeleted: () => void }) {
   const [title, setTitle] = useState(project.title);
@@ -155,6 +156,7 @@ export function Milestones({ project, onChange, onSync }: { project: ProjectOut;
   const [rows, setRows] = useState<MilestoneDraft[]>(() => toDrafts(project));
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(() => !project.milestones.some(item => item.starts_at) && project.timeline.length === 0);
+  const [applying, setApplying] = useState(false);
   const [agencies, setAgencies] = useState<AgencyManageOut[] | null>(null);
   const milestonesKey = JSON.stringify(project.milestones);
   // 只在時程本身變動時重設，勾選步驟等其他更新不會清掉尚未儲存的時程
@@ -198,13 +200,19 @@ export function Milestones({ project, onChange, onSync }: { project: ProjectOut;
     <section aria-label="時程" className="space-y-3 rounded-[var(--radius-lg)] border border-border! bg-surface! p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-fg-primary!">時程</h2>
-        {!editing && (
-          <button type="button" className="btn btn-ghost min-h-11" onClick={() => setEditing(true)}>
-            <Pencil size={14} aria-hidden /> 編輯時程
-          </button>
+        {!editing && !applying && (
+          <div className="flex flex-wrap gap-1">
+            <button type="button" className="btn btn-ghost min-h-11" onClick={() => setApplying(true)}>
+              <Wand2 size={14} aria-hidden /> 套用流程
+            </button>
+            <button type="button" className="btn btn-ghost min-h-11" onClick={() => setEditing(true)}>
+              <Pencil size={14} aria-hidden /> 編輯時程
+            </button>
+          </div>
         )}
       </div>
-      {!editing && <Timeline project={project} onEdit={() => setEditing(true)} />}
+      {!editing && !applying && <Timeline project={project} onEdit={() => setEditing(true)} />}
+      {applying && <ApplyFlow project={project} onDone={saved => { setApplying(false); if (saved) { onChange(saved); if (saved.agency_id) onSync(); } }} />}
       {editing && <>
       <ul className="space-y-2">
         {rows.map(row => (
@@ -254,6 +262,35 @@ export function Milestones({ project, onChange, onSync }: { project: ProjectOut;
         )}
       </div>
     </section>
+  );
+}
+
+function ApplyFlow({ project, onDone }: { project: ProjectOut; onDone: (saved: ProjectOut | null) => void }) {
+  const { flows, error } = useFlows();
+  const [choice, setChoice] = useState<FlowChoice>({ flow: project.project_type, anchor: "" });
+  const [busy, setBusy] = useState(false);
+  const apply = async () => {
+    setBusy(true);
+    try {
+      onDone(await projectsApi.applyFlow(project.id, { flow: choice.flow, anchor_date: choice.anchor || null }));
+      toast.success("已套用流程，原本排好的日期沒有變動");
+    } catch (cause) {
+      toast.error(apiErrorMessage(cause, "套用失敗"));
+      setBusy(false);
+    }
+  };
+  if (error) return <p role="alert" className="text-sm text-danger!">{error}</p>;
+  if (!flows) return <Loader2 size={20} className="animate-spin text-[var(--text-disabled)]" aria-label="載入中" />;
+  return (
+    <div className="space-y-3">
+      <FlowPicker flows={flows} value={choice} onChange={setChoice} />
+      <div className="flex justify-end gap-2">
+        <button type="button" className="btn btn-ghost min-h-11" onClick={() => onDone(null)}>取消</button>
+        <button type="button" className="btn btn-primary min-h-11" disabled={busy} onClick={() => void apply()}>
+          {busy ? "套用中…" : "套用"}
+        </button>
+      </div>
+    </div>
   );
 }
 

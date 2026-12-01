@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
@@ -17,8 +17,10 @@ class ProjectCreate(BaseModel):
     org_id: uuid.UUID | None = None
     owner_id: uuid.UUID | None = None
     agency_id: uuid.UUID | None = None
-    # 依類型帶入預設時程與步驟
+    # 依類型（或指定流程）帶入預設時程與步驟
     use_template: bool = True
+    flow: str | None = Field(None, max_length=30, description="流程範本代號，預設依類型")
+    anchor_date: date | None = Field(None, description="關鍵日；提供時依流程推算各里程碑日期")
 
 
 class ProjectUpdate(BaseModel):
@@ -170,8 +172,22 @@ class ProjectCalendarSyncOut(BaseModel):
     skipped: int
 
 
+class ProjectTemplateMilestone(BaseModel):
+    label: str
+    offset_days: int
+    days: int
+
+
 class ProjectTemplateOut(BaseModel):
+    key: str
     project_type: str
     label: str
-    milestones: list[str]
+    hint: str
+    anchor_label: str
+    milestones: list[ProjectTemplateMilestone]
     steps: list[ProjectStepIn]
+
+
+class ProjectFlowApply(BaseModel):
+    flow: str = Field(min_length=1, max_length=30)
+    anchor_date: date | None = None

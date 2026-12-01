@@ -1,6 +1,7 @@
 import type {
   ProjectCalendarSyncOut,
   ProjectCreate,
+  ProjectFlowApply,
   ProjectLinkCreate,
   ProjectListItem,
   ProjectMilestoneIn,
@@ -28,6 +29,7 @@ export const projectsApi = {
   addLink: (id: string, body: ProjectLinkCreate) => post<ProjectOut>(`${base(id)}/links`, body),
   removeLink: (id: string, linkId: string) =>
     del<ProjectOut>(`${base(id)}/links/${encodeURIComponent(linkId)}`),
+  applyFlow: (id: string, body: ProjectFlowApply) => post<ProjectOut>(`${base(id)}/flow`, body),
   discover: (id: string) => post<ProjectOut>(`${base(id)}/discover`, {}),
   syncCalendar: (id: string, publish = false) =>
     post<ProjectCalendarSyncOut>(`${base(id)}/calendar-sync${publish ? "?publish=true" : ""}`, {}),
