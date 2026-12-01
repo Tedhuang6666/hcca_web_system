@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -121,18 +123,38 @@ async def _create_assisted_orders(
     return result
 
 
+_ORDER_DATA_CLEAR_ENVIRONMENTS = frozenset({"development", "dev", "test", "testing"})
+_ENABLED_ENV_VALUES = frozenset({"1", "true", "yes"})
+
+
+def _may_clear_all_order_data(user: User) -> bool:
+    environment = os.getenv("ENVIRONMENT", "").strip().lower()
+    enabled = os.getenv("ENABLE_DANGEROUS_ORDER_CLEAR", "").strip().lower()
+    return (
+        user.is_superuser
+        and environment in _ORDER_DATA_CLEAR_ENVIRONMENTS
+        and enabled in _ENABLED_ENV_VALUES
+    )
+
+
 @router.delete(
     "/orders",
     response_model=ShopOrdersClearOut,
     summary="清除全部商品訂購資料",
     description=(
-        "僅限商品管理者。刪除所有商品訂單與訂單明細，清除相關應收款及尚未寄出的確認通知，"
+        "僅限非正式環境系統管理者，且須啟用 ENABLE_DANGEROUS_ORDER_CLEAR。"
+        "刪除所有商品訂單與訂單明細，清除相關應收款及尚未寄出的確認通知，"
         "並回補仍占用的有限庫存與優惠使用次數；商品目錄和稽核紀錄保留。"
         "仍有已收款訂單時拒絕執行（409），避免一併刪除金流紀錄。"
     ),
     dependencies=[Depends(require_permission(PermissionCode.SHOP_MANAGE))],
 )
 async def clear_all_order_data(session: DbDep, current_user: CurrentUser) -> ShopOrdersClearOut:
+    if not _may_clear_all_order_data(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="清除全部訂購資料僅限啟用旗標的本機開發／測試環境系統管理者",
+        )
     try:
         deleted_order_count = await shop_svc.clear_all_orders(session)
     except ValueError as exc:

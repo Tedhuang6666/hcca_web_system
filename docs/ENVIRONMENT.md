@@ -14,6 +14,11 @@ CI 若已提供 `TEST_DATABASE_URL` 與 loopback `REDIS_URL`，會沿用 CI 服�
 SQLite 僅能透過明確 URL 與 `ALLOW_SQLITE_TEST_DB=true` 選用，其結果不能視為 PostgreSQL 或
 migration 驗證。
 
+`DELETE /shop/orders` 會硬刪全部未收款商品訂單，預設停用。只有 `ENVIRONMENT` 明確為
+`development`、`dev`、`test` 或 `testing`，並設定 `ENABLE_DANGEROUS_ORDER_CLEAR=true`，
+同時由系統管理者呼叫時才會執行；正式或未知環境一律拒絕。若仍有任何已收款訂單，API
+也會拒絕清除。此旗標只應用於可重建的開發／測試資料。
+
 PostgreSQL 測試 schema 從 Alembic 基線建立，之後清空 migration 種子列，讓行為案例自行建立資料。
 基線與完整歷史的 schema、trigger、序號及種子資料另以 migration 回歸比較。
 新空庫使用 `alembic -x baseline=true upgrade head`；舊庫繼續使用 `alembic upgrade head`。

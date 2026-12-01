@@ -3587,9 +3587,45 @@ async def test_clear_all_order_data_requires_authentication(client) -> None:
     assert response.status_code == 401
 
 
-async def test_clear_all_order_data_removes_orders_and_restores_derived_data(
-    db_session, member_user, authed_client_factory
+async def test_clear_all_order_data_requires_superuser(
+    db_session, member_user, authed_client_factory, monkeypatch
 ) -> None:
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("ENABLE_DANGEROUS_ORDER_CLEAR", "true")
+    await _grant_permission(db_session, member_user, "shop:manage")
+    order = await _paid_class_order(db_session)
+
+    response = await authed_client_factory(member_user).delete("/shop/orders")
+
+    assert response.status_code == 403
+    assert await db_session.get(Order, order.id) is not None
+
+
+@pytest.mark.parametrize(
+    ("environment", "enabled"),
+    [("development", "false"), ("production", "true"), ("unknown", "true")],
+)
+async def test_clear_all_order_data_requires_explicit_safe_environment(
+    db_session, member_user, authed_client_factory, monkeypatch, environment, enabled
+) -> None:
+    member_user.is_superuser = True
+    await _grant_permission(db_session, member_user, "shop:manage")
+    monkeypatch.setenv("ENVIRONMENT", environment)
+    monkeypatch.setenv("ENABLE_DANGEROUS_ORDER_CLEAR", enabled)
+    order = await _paid_class_order(db_session)
+
+    response = await authed_client_factory(member_user).delete("/shop/orders")
+
+    assert response.status_code == 403
+    assert await db_session.get(Order, order.id) is not None
+
+
+async def test_clear_all_order_data_removes_orders_and_restores_derived_data(
+    db_session, member_user, authed_client_factory, monkeypatch
+) -> None:
+    member_user.is_superuser = True
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("ENABLE_DANGEROUS_ORDER_CLEAR", "true")
     await _grant_permission(db_session, member_user, "shop:manage")
     school_class = await _make_class(db_session, start="11501", end="11540")
     cadre = await _bare_user(db_session, student_id="11501")
@@ -4597,8 +4633,11 @@ async def _paid_class_order(db_session, *, price: int = 40, quantity: int = 2):
 
 
 async def test_clear_all_order_data_refuses_when_money_was_collected(
-    db_session, member_user, authed_client_factory
+    db_session, member_user, authed_client_factory, monkeypatch
 ) -> None:
+    member_user.is_superuser = True
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.setenv("ENABLE_DANGEROUS_ORDER_CLEAR", "true")
     await _grant_permission(db_session, member_user, "shop:manage")
     order = await _paid_class_order(db_session)
     await shop_svc.set_order_paid(db_session, order, is_paid=True, actor_id=member_user.id)
