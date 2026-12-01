@@ -524,6 +524,17 @@ async def test_calendar_topics_share_links_and_enforce_agency_scope(
             topics_url, json={"name": "bad", "links": [{"label": "bad", "url": "//evil.test"}]}
         )
     ).status_code == 422
+    from api.models.project import Project
+
+    project = Project(title="傳情", project_type="sale")
+    db_session.add(project)
+    await db_session.flush()
+    mapped = await ac.put(f"{topics_url}/{topic_id}", json={**body, "project_id": str(project.id)})
+    assert mapped.status_code == 200 and mapped.json()["project_id"] == str(project.id)
+    missing = await ac.put(
+        f"{topics_url}/{topic_id}", json={**body, "project_id": str(uuid.uuid4())}
+    )
+    assert missing.status_code == 422
     outsider = await make_user()
     assert (await authed_client_factory(outsider).get(topics_url)).status_code == 403
     admin = await make_user(is_superuser=True)

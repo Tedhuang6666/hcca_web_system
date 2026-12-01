@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Iterable
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from typing import cast
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.models.agency import AgencyEntry, AgencyProfile
+from api.models.agency import AgencyCalendarTopic, AgencyEntry, AgencyProfile
 from api.models.announcement import Announcement
 from api.models.document import Document
 from api.models.email_message import EmailMessage
@@ -25,6 +26,7 @@ from api.schemas.project import (
     ProjectTimelineItem,
 )
 from api.services import finance_budget as finance_budget_svc
+from api.services.agency_recurrence import monthly_occurrences
 from api.services.project_time import TAIPEI
 
 
@@ -203,6 +205,21 @@ async def _budget_node_details(db: AsyncSession, nodes: dict) -> dict[uuid.UUID,
 _SURVEY_STATUS = {"draft": "草稿", "open": "開放中", "closed": "已截止"}
 
 
+_NAME_NOISE = re.compile(r"[\s\-_｜|：:（）()【】「」]")
+
+
+def _normalize(text: str) -> str:
+    return _NAME_NOISE.sub("", text).lower()
+
+
+def names_match(project_title: str, candidate: str) -> bool:
+    """候選名稱包含活動名稱，或活動名稱包含夠長的候選名稱（避免「活動」這類泛稱）。"""
+    key, other = _normalize(project_title), _normalize(candidate)
+    if len(key) < 2 or len(other) < 2:
+        return False
+    return key in other or (len(other) >= 3 and other in key)
+
+
 def _entry_start(starts_at: datetime | None, occurred_on: date | None) -> datetime | None:
     if starts_at:
         return starts_at
@@ -346,5 +363,88 @@ async def timeline(db: AsyncSession, project: Project) -> list[ProjectTimelineIt
         ).one()
         add("商品開賣", sale_start, ProjectLinkType.PRODUCT_CATEGORY, "/shop")
         add("商品截止訂購", sale_end, ProjectLinkType.PRODUCT_CATEGORY, "/shop")
+    items.extend(await topic_timeline(db, project))
     items.sort(key=lambda item: item.starts_at)
     return items
+
+
+# 重複項目展開的範圍
+_TOPIC_WINDOW = (timedelta(days=180), timedelta(days=400))
+
+
+async def topic_timeline(db: AsyncSession, project: Project) -> list[ProjectTimelineItem]:
+    """行事曆主題（活動標籤）對應到這個活動時，主題下的已發布項目自動列入時程。
+
+    主題有指定活動就照指定；沒指定時以同名活動對應。
+    """
+    topics = (
+        await db.execute(
+            select(AgencyCalendarTopic.id, AgencyCalendarTopic.name, AgencyCalendarTopic.project_id)
+        )
+    ).all()
+    topic_ids = [
+        topic_id
+        for topic_id, name, project_id in topics
+        if project_id == project.id or (project_id is None and names_match(project.title, name))
+    ]
+    if not topic_ids:
+        return []
+    already = set(_ids(project, ProjectLinkType.AGENCY_ENTRY))
+    rows = await db.execute(
+        select(AgencyEntry, AgencyProfile.slug)
+        .join(AgencyProfile, AgencyProfile.id == AgencyEntry.agency_id)
+        .where(AgencyEntry.topic_id.in_(topic_ids), AgencyEntry.is_published.is_(True))
+    )
+    today = datetime.now(TAIPEI).date()
+    items: list[ProjectTimelineItem] = []
+    for entry, slug in rows.all():
+        if entry.id in already or entry.occurred_on is None:
+            continue
+        days = (
+            monthly_occurrences(
+                entry.occurred_on,
+                today - _TOPIC_WINDOW[0],
+                today + _TOPIC_WINDOW[1],
+                entry.repeat_rule,
+                entry.repeat_until,
+            )
+            if entry.repeat_rule
+            else [entry.occurred_on]
+        )
+        for day in days:
+            if day.isoformat() in entry.excluded_dates:
+                continue
+            offset = day - entry.occurred_on
+            starts_at, ends_at, all_day = _entry_times(entry)
+            items.append(
+                ProjectTimelineItem(
+                    label=entry.title,
+                    starts_at=starts_at + offset,
+                    ends_at=ends_at + offset if ends_at else None,
+                    source_type="calendar_topic",
+                    href=f"/agencies/{slug}",
+                    all_day=all_day,
+                )
+            )
+    return items
+
+
+def _entry_times(entry: AgencyEntry) -> tuple[datetime, datetime | None, bool]:
+    assert entry.occurred_on is not None
+    if entry.starts_at:
+        return entry.starts_at, entry.ends_at, False
+    if entry.time_slots:
+        slot = entry.time_slots[0]
+        first = datetime.combine(
+            entry.occurred_on, time.fromisoformat(slot["start_time"]), tzinfo=TAIPEI
+        )
+        last_day = entry.end_on or entry.occurred_on
+        return (
+            first,
+            datetime.combine(last_day, time.fromisoformat(slot["end_time"]), tzinfo=TAIPEI),
+            False,
+        )
+    start = datetime.combine(entry.occurred_on, time(), tzinfo=TAIPEI)
+    if entry.end_on and entry.end_on > entry.occurred_on:
+        return start, datetime.combine(entry.end_on, time(23, 59), tzinfo=TAIPEI), True
+    return start, None, True

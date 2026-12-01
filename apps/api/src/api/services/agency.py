@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.core.clock import TAIPEI
@@ -237,7 +237,11 @@ async def list_entries(
         )
     )
     if published_only:
-        stmt = stmt.where(AgencyEntry.is_published.is_(True))
+        internal = select(AgencyCalendarTopic.id).where(AgencyCalendarTopic.is_public.is_(False))
+        stmt = stmt.where(
+            AgencyEntry.is_published.is_(True),
+            or_(AgencyEntry.topic_id.is_(None), AgencyEntry.topic_id.not_in(internal)),
+        )
     return list((await db.scalars(stmt)).all())
 
 

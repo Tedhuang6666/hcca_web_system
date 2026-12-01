@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Protocol
@@ -44,8 +43,10 @@ from api.services.project_flows import TEMPLATE_LABELS, Flow, flow_for, mileston
 from api.services.project_time import TAIPEI_OFFSET
 from api.services.project_views import _budget_node_details as _budget_node_details
 from api.services.project_views import _ids as _ids
+from api.services.project_views import _normalize as _normalize
 from api.services.project_views import describe_links as describe_links
 from api.services.project_views import finance_budget_svc as finance_budget_svc
+from api.services.project_views import names_match as names_match
 from api.services.project_views import next_up as next_up
 from api.services.project_views import order_stats as order_stats
 from api.services.project_views import timeline as timeline
@@ -445,19 +446,6 @@ _MODULE_OF = {
     ProjectLinkType.DOCUMENT: "documents",
     ProjectLinkType.BUDGET_NODE: "finance",
 }
-_NAME_NOISE = re.compile(r"[\s\-_｜|：:（）()【】「」]")
-
-
-def _normalize(text: str) -> str:
-    return _NAME_NOISE.sub("", text).lower()
-
-
-def names_match(project_title: str, candidate: str) -> bool:
-    """候選名稱包含活動名稱，或活動名稱包含夠長的候選名稱（避免「活動」這類泛稱）。"""
-    key, other = _normalize(project_title), _normalize(candidate)
-    if len(key) < 2 or len(other) < 2:
-        return False
-    return key in other or (len(other) >= 3 and other in key)
 
 
 async def closed_modules() -> set[str]:

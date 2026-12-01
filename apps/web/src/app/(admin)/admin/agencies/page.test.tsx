@@ -54,6 +54,7 @@ vi.mock("@/lib/api", () => ({
   orgsApi: { list: mocks.orgs },
   surveysApi: { get: mocks.surveyGet, update: mocks.surveyUpdate },
   announcementsApi: { list: mocks.announcementsList },
+  projectsApi: { list: async () => [{ id: "p1", title: "聖誕傳情" }] },
   apiErrorMessage: (_: unknown, fallback: string) => fallback,
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -148,8 +149,13 @@ describe("機關專頁維護", () => {
     fireEvent.click(screen.getByRole("button", { name: "新增連結" }));
     fireEvent.change(screen.getByLabelText("連結名稱 1"), { target: { value: "販售頁" } });
     fireEvent.change(screen.getByLabelText("連結網址 1"), { target: { value: "/shop/christmas" } });
+    fireEvent.change(screen.getByLabelText("對應活動"), { target: { value: "p1" } });
+    fireEvent.click(screen.getByLabelText("公開到網站行事曆"));
     fireEvent.submit(screen.getByRole("form", { name: "新增日程主題" }));
-    await waitFor(() => expect(mocks.createCalendarTopic).toHaveBeenCalledWith("a1", { name: "聖誕傳情", links: [{ label: "販售頁", url: "/shop/christmas" }] }));
+    await waitFor(() => expect(mocks.createCalendarTopic).toHaveBeenCalledWith("a1", {
+      name: "聖誕傳情", project_id: "p1", is_public: false, links: [{ label: "販售頁", url: "/shop/christmas" }],
+    }));
+    expect(await screen.findByText(/僅內部/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: `${taipeiDate(new Date())} 新增日程` }));
     expect(screen.getByRole("option", { name: "聖誕傳情" })).toBeInTheDocument();
   });
@@ -170,7 +176,7 @@ describe("機關專頁維護", () => {
     fireEvent.change(select, { target: { value: "public" } });
     fireEvent.submit(screen.getByRole("form", { name: "新增日程主題" }));
     await waitFor(() => expect(mocks.createCalendarTopic).toHaveBeenCalledWith("a1", {
-      name: "聖誕傳情", links: [{ label: "現場加購提醒", url: "/announcements/public" }],
+      name: "聖誕傳情", project_id: null, is_public: true, links: [{ label: "現場加購提醒", url: "/announcements/public" }],
     }));
   });
   it("creates and edits a calendar entry from its date", async () => {

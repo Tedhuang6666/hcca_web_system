@@ -11,7 +11,7 @@ import type {
 import { confirmAction } from "@/components/ui/ConfirmDialog";
 import Toggle from "@/components/ui/Toggle";
 import {
-  LINK_META, STATUS_META, TYPE_META, formatDateTime, fromLocalInput, linkedIds, nameMatches, relativeTime, stepDone, toLocalInput,
+  LINK_META, STATUS_META, TYPE_META, formatDate, formatDateTime, fromLocalInput, linkedIds, nameMatches, relativeTime, stepDone, toLocalInput,
 } from "@/components/projects/projectMeta";
 import { useLinkCandidates } from "@/components/projects/useLinkCandidates";
 import FlowPicker, { useFlows, type FlowChoice } from "@/components/projects/FlowPicker";
@@ -300,11 +300,11 @@ function Timeline({ project, onEdit }: { project: ProjectOut; onEdit: () => void
   const entries = [
     ...project.milestones.flatMap(item => item.starts_at ? [{
       key: item.id, label: item.label, at: item.starts_at, end: item.ends_at,
-      repeatDaily: item.repeat_daily, source: null as string | null, href: null as string | null,
+      repeatDaily: item.repeat_daily, source: null as string | null, href: null as string | null, allDay: false,
     }] : []),
     ...project.timeline.map((item, index) => ({
       key: `auto-${index}`, label: item.label, at: item.starts_at, end: item.ends_at ?? null,
-      repeatDaily: false, source: item.source_type, href: item.href ?? null,
+      repeatDaily: false, source: item.source_type, href: item.href ?? null, allDay: Boolean(item.all_day),
     })),
   ].sort((a, b) => a.at.localeCompare(b.at));
   const undated = project.milestones.filter(item => !item.starts_at);
@@ -321,7 +321,9 @@ function Timeline({ project, onEdit }: { project: ProjectOut; onEdit: () => void
                 <time dateTime={entry.at} className={`shrink-0 tabular-nums ${entry.repeatDaily ? "max-w-full" : "w-28"}`}>
                   {entry.repeatDaily && entry.end
                     ? `${formatDateTime(entry.at)}–${formatDateTime(entry.end)}（每日）`
-                    : formatDateTime(entry.at)}
+                    : entry.allDay
+                      ? entry.end ? `${formatDate(entry.at)}–${formatDate(entry.end)}` : formatDate(entry.at)
+                      : formatDateTime(entry.at)}
                 </time>
                 {entry.href ? <Link href={entry.href} className="min-w-0 flex-1">{entry.label}</Link> : <span className="min-w-0 flex-1">{entry.label}</span>}
                 <span className="text-xs text-fg-muted!">{entry.source ? LINK_META[entry.source] ?? entry.source : ""}{!past && `${entry.source ? "・" : ""}${relativeTime(entry.at)}`}</span>

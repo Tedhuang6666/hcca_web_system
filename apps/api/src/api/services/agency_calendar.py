@@ -68,6 +68,8 @@ async def _agency_entries(db: AsyncSession, start: date, end: date) -> list[Cale
             AgencyEntry.show_on_calendar.is_(True),
             AgencyEntry.is_published.is_(True),
             AgencyProfile.is_published.is_(True),
+            # 設為只給內部使用的主題不出現在網站行事曆
+            or_(AgencyCalendarTopic.id.is_(None), AgencyCalendarTopic.is_public.is_(True)),
             or_(
                 AgencyEntry.repeat_rule.is_not(None),
                 func.coalesce(AgencyEntry.end_on, AgencyEntry.occurred_on) >= start,

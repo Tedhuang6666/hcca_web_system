@@ -159,6 +159,9 @@ class CalendarTopicLink(BaseModel):
 class AgencyCalendarTopicCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     links: list[CalendarTopicLink] = Field(default_factory=list, max_length=20)
+    project_id: uuid.UUID | None = Field(None, description="對應的活動；未指定時以同名活動對應")
+    # 關閉時主題下的日程只列入活動時程，不出現在網站行事曆與機關頁
+    is_public: bool = True
 
 
 class AgencyCalendarTopicOut(AgencyCalendarTopicCreate):

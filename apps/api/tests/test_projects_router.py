@@ -6,7 +6,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from api.core.clock import local_today
-from api.models.agency import AgencyEntry, AgencyProfile
+from api.models.agency import AgencyCalendarTopic, AgencyEntry, AgencyProfile
 from api.models.announcement import Announcement
 from api.models.org import Org, Permission, Position, UserPosition
 from api.models.shop import Order, OrderStatus, ProductCategory
@@ -102,7 +102,9 @@ async def test_applying_a_flow_keeps_dates_and_replaces_empty_template_rows(
 ) -> None:
     await _grant(db_session, member_user, "project:manage")
     ac = authed_client_factory(member_user)
-    project = (await ac.post("/projects", json={"title": "校慶商品", "project_type": "sale"})).json()
+    project = (
+        await ac.post("/projects", json={"title": "校慶商品", "project_type": "sale"})
+    ).json()
     dated = "2026-11-20T04:00:00Z"
     await ac.put(
         f"/projects/{project['id']}/milestones",
@@ -610,3 +612,88 @@ async def test_manager_cannot_link_records_the_owner_cannot_see(
         json={"target_type": "survey", "target_id": str(records["survey"].id)},
     )
     assert denied.status_code == 404
+
+
+async def test_calendar_topic_entries_fill_the_timeline_in_order(
+    db_session, member_user, authed_client_factory, client
+) -> None:
+    await _grant(db_session, member_user, "project:manage")
+    ac = authed_client_factory(member_user)
+    agency = AgencyProfile(slug="exec-topic", branch="executive", name="學生會", is_published=True)
+    db_session.add(agency)
+    await db_session.flush()
+    dance = AgencyCalendarTopic(agency_id=agency.id, name="聯合舞會")
+    ministers = AgencyCalendarTopic(agency_id=agency.id, name="部長／長級會議")
+    db_session.add_all([dance, ministers])
+    await db_session.flush()
+    base = datetime(2027, 1, 5, 4, tzinfo=UTC)
+    db_session.add_all(
+        [
+            AgencyEntry(
+                agency_id=agency.id,
+                kind="event",
+                title="舞會一彩",
+                topic_id=dance.id,
+                occurred_on=base.date(),
+                starts_at=base,
+                is_published=True,
+                show_on_calendar=True,
+            ),
+            AgencyEntry(
+                agency_id=agency.id,
+                kind="event",
+                title="門票販售",
+                topic_id=dance.id,
+                occurred_on=(base - timedelta(days=20)).date(),
+                end_on=(base - timedelta(days=12)).date(),
+                is_published=True,
+                show_on_calendar=True,
+            ),
+            AgencyEntry(
+                agency_id=agency.id,
+                kind="event",
+                title="舞會草稿",
+                topic_id=dance.id,
+                occurred_on=base.date(),
+                starts_at=base,
+                is_published=False,
+            ),
+            AgencyEntry(
+                agency_id=agency.id,
+                kind="event",
+                title="第一次部長會議",
+                topic_id=ministers.id,
+                occurred_on=base.date(),
+                starts_at=base,
+                is_published=True,
+                show_on_calendar=True,
+            ),
+        ]
+    )
+    await db_session.flush()
+
+    dance_project = (
+        await ac.post("/projects", json={"title": "聯合舞會", "project_type": "registration"})
+    ).json()
+    timeline = (await ac.get(f"/projects/{dance_project['id']}")).json()["timeline"]
+    assert [(i["label"], i["source_type"], i["all_day"]) for i in timeline] == [
+        ("門票販售", "calendar_topic", True),
+        ("舞會一彩", "calendar_topic", False),
+    ]
+
+    # 名稱不同的主題在行事曆設定指定活動後也會列入
+    meeting = (
+        await ac.post("/projects", json={"title": "例行會報", "project_type": "meeting"})
+    ).json()
+    assert (await ac.get(f"/projects/{meeting['id']}")).json()["timeline"] == []
+    ministers.project_id = uuid.UUID(meeting["id"])
+    ministers.is_public = False
+    await db_session.flush()
+    timeline = (await ac.get(f"/projects/{meeting['id']}")).json()["timeline"]
+    assert [i["label"] for i in timeline] == ["第一次部長會議"]
+
+    # 只給內部用的主題不出現在網站行事曆與機關頁
+    public = await client.get("/agencies/calendar?start=2027-01-01&end=2027-01-31")
+    assert {e["title"] for e in public.json()} == {"舞會一彩"}
+    page = await client.get("/agencies/exec-topic")
+    assert "第一次部長會議" not in page.text and "舞會一彩" in page.text

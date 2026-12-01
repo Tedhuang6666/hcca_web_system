@@ -23,6 +23,8 @@ export const LINK_META: Record<string, string> = {
   budget_node: "預算",
   email_message: "寄出的信",
   agency_entry: "行事曆",
+  calendar_topic: "行事曆",
+  calendar_feed: "內部行事曆",
 };
 
 /** 手動勾選或依連結資料判定完成都算完成。 */
@@ -53,6 +55,10 @@ export function formatDateTime(value: string | null | undefined): string {
     month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit",
     hour12: false, timeZone: "Asia/Taipei",
   });
+}
+
+export function formatDate(value: string): string {
+  return new Date(value).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric", weekday: "short", timeZone: "Asia/Taipei" });
 }
 
 /** datetime-local 欄位值（台北時間）與 ISO 互轉。 */

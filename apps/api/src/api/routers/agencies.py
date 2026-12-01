@@ -23,6 +23,7 @@ from api.models.agency import (
     AgencyProfile,
     UserGoogleCalendarConfig,
 )
+from api.models.project import Project
 from api.models.user import User
 from api.schemas.agency import (
     AgencyCalendarTopicCreate,
@@ -242,6 +243,14 @@ async def _managed_topic(
     return topic
 
 
+async def _check_topic_project(db: AsyncSession, project_id: uuid.UUID | None) -> None:
+    if project_id is None:
+        return
+    project = await db.get(Project, project_id)
+    if project is None or not project.is_active:
+        raise HTTPException(status_code=422, detail="找不到要對應的活動")
+
+
 @router.get("/manage/{agency_id}/calendar-topics", response_model=list[AgencyCalendarTopicOut])
 async def list_calendar_topics(
     agency_id: uuid.UUID, db: DbDep, user: CurrentUser
@@ -257,6 +266,7 @@ async def create_calendar_topic(
     agency_id: uuid.UUID, data: AgencyCalendarTopicCreate, db: DbDep, user: CurrentUser
 ) -> AgencyCalendarTopic:
     await _managed_agency(db, user, agency_id)
+    await _check_topic_project(db, data.project_id)
     topic = AgencyCalendarTopic(agency_id=agency_id, **data.model_dump())
     db.add(topic)
     await db.flush()
@@ -283,8 +293,11 @@ async def update_calendar_topic(
 ) -> AgencyCalendarTopic:
     await _managed_agency(db, user, agency_id)
     topic = await _managed_topic(db, agency_id, topic_id)
+    await _check_topic_project(db, data.project_id)
     topic.name = data.name
     topic.links = [link.model_dump() for link in data.links]
+    topic.project_id = data.project_id
+    topic.is_public = data.is_public
     await db.flush()
     await audit_svc.record(
         db,

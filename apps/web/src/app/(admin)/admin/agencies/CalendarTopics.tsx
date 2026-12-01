@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Save, Trash2 } from "lucide-react";
 
-import { Field, TextInput } from "@/components/site/PublicSiteAdminFields";
-import { agenciesApi, announcementsApi, apiErrorMessage } from "@/lib/api";
-import type { AgencyCalendarTopicOut, AnnouncementListItem } from "@/lib/types";
+import { Field, TextInput, Toggle } from "@/components/site/PublicSiteAdminFields";
+import { agenciesApi, announcementsApi, apiErrorMessage, projectsApi } from "@/lib/api";
+import type { AgencyCalendarTopicOut, AnnouncementListItem, ProjectListItem } from "@/lib/types";
 
 export default function CalendarTopics({ agencyId, topics, onSaved }: {
   agencyId: string;
@@ -20,9 +20,16 @@ export default function CalendarTopics({ agencyId, topics, onSaved }: {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [announcements, setAnnouncements] = useState<AnnouncementListItem[] | null>(null);
+  const [projectId, setProjectId] = useState("");
+  const [isPublic, setIsPublic] = useState(true);
+  const [projects, setProjects] = useState<ProjectListItem[]>([]);
+  useEffect(() => { projectsApi.list().then(setProjects).catch(() => setProjects([])); }, []);
+  const projectTitle = (id: string | null | undefined) => projects.find((item) => item.id === id)?.title;
   const edit = (topic?: AgencyCalendarTopicOut) => {
     setEditingId(topic?.id ?? null);
     setName(topic?.name ?? "");
+    setProjectId(topic?.project_id ?? "");
+    setIsPublic(topic?.is_public ?? true);
     setLinks(topic?.links ?? []);
     setError("");
     setOpen(true);
@@ -31,7 +38,10 @@ export default function CalendarTopics({ agencyId, topics, onSaved }: {
     event.preventDefault();
     setBusy(true); setError("");
     try {
-      const body = { name: name.trim(), links: links.map((link) => ({ label: link.label.trim(), url: link.url.trim() })) };
+      const body = {
+        name: name.trim(), project_id: projectId || null, is_public: isPublic,
+        links: links.map((link) => ({ label: link.label.trim(), url: link.url.trim() })),
+      };
       const saved = editingId
         ? await agenciesApi.updateCalendarTopic(agencyId, editingId, body)
         : await agenciesApi.createCalendarTopic(agencyId, body);
@@ -53,11 +63,16 @@ export default function CalendarTopics({ agencyId, topics, onSaved }: {
     <summary className="cursor-pointer font-semibold">活動主題與相關連結</summary>
     <div className="mt-3 space-y-3">
       {topics.map((topic) => <div key={topic.id} className="flex items-center justify-between gap-3">
-        <span>{topic.name}</span><button type="button" className="btn btn-secondary" onClick={() => edit(topic)}>編輯主題</button>
+        <span>{topic.name}{projectTitle(topic.project_id) && <span className="text-sm text-[var(--text-muted)]">　→ {projectTitle(topic.project_id)}</span>}{!topic.is_public && <span className="text-sm text-[var(--text-muted)]">　僅內部</span>}</span><button type="button" className="btn btn-secondary" onClick={() => edit(topic)}>編輯主題</button>
       </div>)}
       {!open && <button type="button" className="btn btn-secondary" onClick={() => edit()}><Plus size={16} aria-hidden />新增主題</button>}
       {open && <form onSubmit={save} className="space-y-3" aria-label={editingId ? "編輯日程主題" : "新增日程主題"}>
         <Field label="主題名稱"><TextInput required maxLength={100} value={name} onChange={(event) => setName(event.target.value)} /></Field>
+        <Field label="對應活動"><select className="input" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
+          <option value="">同名的活動</option>
+          {projects.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+        </select></Field>
+        <Toggle label="公開到網站行事曆" checked={isPublic} onChange={setIsPublic} />
         {links.map((link, index) => <div key={index} className="grid items-end gap-2 sm:grid-cols-[1fr_2fr_auto]">
           <Field label={`連結名稱 ${index + 1}`}><TextInput required maxLength={100} value={link.label} onChange={(event) => setLinks(links.map((item, i) => i === index ? { ...item, label: event.target.value } : item))} /></Field>
           <Field label={`連結網址 ${index + 1}`}><TextInput required maxLength={500} value={link.url} placeholder="/announcements/…" onChange={(event) => setLinks(links.map((item, i) => i === index ? { ...item, url: event.target.value } : item))} /></Field>

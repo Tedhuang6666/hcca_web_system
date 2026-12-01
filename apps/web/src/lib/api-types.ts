@@ -13230,10 +13230,20 @@ export interface components {
         AgencyBranch: "executive" | "legislative" | "judicial" | "delegation" | "election";
         /** AgencyCalendarTopicCreate */
         AgencyCalendarTopicCreate: {
+            /**
+             * Is Public
+             * @default true
+             */
+            is_public: boolean;
             /** Links */
             links?: components["schemas"]["CalendarTopicLink"][];
             /** Name */
             name: string;
+            /**
+             * Project Id
+             * @description 對應的活動；未指定時以同名活動對應
+             */
+            project_id?: string | null;
         };
         /** AgencyCalendarTopicOut */
         AgencyCalendarTopicOut: {
@@ -13247,10 +13257,20 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Is Public
+             * @default true
+             */
+            is_public: boolean;
             /** Links */
             links?: components["schemas"]["CalendarTopicLink"][];
             /** Name */
             name: string;
+            /**
+             * Project Id
+             * @description 對應的活動；未指定時以同名活動對應
+             */
+            project_id?: string | null;
         };
         /** AgencyEntryCreate */
         AgencyEntryCreate: {
@@ -27336,6 +27356,11 @@ export interface components {
          * @description 由連結資料帶出的日期，例如問卷截止、公告發布、行事曆項目。
          */
         ProjectTimelineItem: {
+            /**
+             * All Day
+             * @default false
+             */
+            all_day: boolean;
             /** Ends At */
             ends_at?: string | null;
             /** Href */

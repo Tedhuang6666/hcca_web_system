@@ -116,6 +116,7 @@ class ProjectTimelineItem(BaseModel):
     ends_at: datetime | None = None
     source_type: str
     href: str | None = None
+    all_day: bool = False
 
 
 class ProjectOrderStats(BaseModel):

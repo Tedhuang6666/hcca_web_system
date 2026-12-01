@@ -82,6 +82,14 @@ class AgencyCalendarTopic(Base, TimestampMixin):
         index=True,
     )
     name: Mapped[str] = mapped_column(String(100), nullable=False)
+    # 主題下的日程自動列入此活動的時程；未指定時以同名活動對應
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("projects.id", ondelete="SET NULL"), nullable=True
+    )
+    # 關閉時主題下的日程只給內部活動時程使用，不公開到網站
+    is_public: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
+    )
     links: Mapped[list[dict[str, str]]] = mapped_column(
         JSONList, nullable=False, default=list, server_default="[]"
     )
