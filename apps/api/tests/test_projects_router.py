@@ -424,8 +424,25 @@ async def test_adopting_topic_entries_moves_them_into_the_schedule(
             json={"title": "部長會議", "project_type": "meeting", "agency_id": str(agency.id)},
         )
     ).json()
+    # 活動建立後又手動建了同名主題
+    duplicate = AgencyCalendarTopic(agency_id=agency.id, name="部長會議")
+    db_session.add(duplicate)
+    await db_session.flush()
+    second = AgencyEntry(
+        agency_id=agency.id,
+        kind="event",
+        title="第二次部長會議",
+        topic_id=duplicate.id,
+        occurred_on=(at + timedelta(days=7)).date(),
+        starts_at=at + timedelta(days=7),
+        is_published=True,
+        show_on_calendar=True,
+    )
+    db_session.add(second)
+    await db_session.flush()
+    timeline = (await ac.get(f"/projects/{project['id']}")).json()["timeline"]
     # 依序縮寫也算同一個主題，先顯示在時間線上
-    assert [i["label"] for i in project["timeline"]] == ["第一次部長會議"]
+    assert [i["label"] for i in timeline] == ["第一次部長會議", "第二次部長會議"]
 
     adopted = await ac.post(f"/projects/{project['id']}/adopt-calendar")
     assert adopted.status_code == 200, adopted.text
@@ -433,6 +450,11 @@ async def test_adopting_topic_entries_moves_them_into_the_schedule(
     moved = next(m for m in body["milestones"] if m["label"] == "第一次部長會議")
     assert moved["calendar_entry_id"] == str(entry.id)
     assert body["timeline"] == []
+    # 搬進來的項目都改掛活動自己的主題
+    await db_session.refresh(second)
+    assert second.topic_id == topic.id
+    await db_session.refresh(topic)
+    assert topic.project_id == uuid.UUID(project["id"])
 
     # 之後在活動改時間，原本的行事曆項目跟著改，不會重複
     later = "2030-09-16T04:00:00Z"
@@ -445,6 +467,7 @@ async def test_adopting_topic_entries_moves_them_into_the_schedule(
     count = await db_session.scalar(
         select(func.count()).select_from(AgencyEntry).where(AgencyEntry.agency_id == agency.id)
     )
+    # 第二次時程沒送出，它的行事曆項目一併刪除；第一次只更新、不重複
     assert count == 1
 
 

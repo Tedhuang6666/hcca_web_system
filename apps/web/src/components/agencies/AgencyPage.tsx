@@ -182,10 +182,12 @@ function UpcomingActivities({ entries, topicNames }: { entries: AgencyEntryOut[]
   for (const entry of entries
     .filter((item) => item.occurred_on && (item.end_on ?? item.occurred_on) >= today)
     .sort((a, b) => (a.occurred_on ?? "").localeCompare(b.occurred_on ?? "") || (a.starts_at ?? "").localeCompare(b.starts_at ?? ""))) {
-    const key = entry.topic_id && topicNames[entry.topic_id] ? entry.topic_id : `entry:${entry.id}`;
+    // 依主題名稱分組：活動自動建立的主題可能與手動建立的同名主題並存。
+    const topic = entry.topic_id ? topicNames[entry.topic_id] : undefined;
+    const key = topic ? `topic:${topic}` : `entry:${entry.id}`;
     const group = groups.get(key);
     if (group) group.more += 1;
-    else groups.set(key, { name: entry.topic_id ? topicNames[entry.topic_id] ?? entry.title : entry.title, next: entry, more: 0 });
+    else groups.set(key, { name: topic ?? entry.title, next: entry, more: 0 });
   }
   const rows = [...groups.values()].slice(0, 6);
   if (rows.length === 0) return null;

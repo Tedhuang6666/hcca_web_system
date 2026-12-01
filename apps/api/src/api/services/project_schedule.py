@@ -58,6 +58,7 @@ async def adopt_topic_entries(
     只接管操作者能維護的機關項目，接管後的項目會隨時程修改或刪除。
     """
     adopted: set[uuid.UUID] = set()
+    topic: AgencyCalendarTopic | None = None
     for entry, _ in await topic_entries(db, project, include_linked=True):
         # shortcut: 每月重複的舊項目留在原處；需要時再展開成多筆時程。
         if entry.repeat_rule or entry.agency_id not in agency_ids:
@@ -66,6 +67,12 @@ async def adopt_topic_entries(
             project.agency_id = entry.agency_id
         if entry.agency_id != project.agency_id:
             continue
+        # 改掛活動自己的主題，後台月曆才會把它當成活動的日程
+        if topic is None:
+            agency = await db.get(AgencyProfile, entry.agency_id)
+            assert agency is not None
+            topic = await ensure_topic(db, project, agency)
+        entry.topic_id = topic.id
         starts_at, ends_at, _all_day = _entry_times(entry)
         project.milestones.append(
             ProjectMilestone(
