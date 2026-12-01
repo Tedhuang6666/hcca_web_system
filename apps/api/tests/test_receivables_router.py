@@ -248,6 +248,31 @@ async def _manual(ac, payer_id, **overrides) -> str:
     return created.json()["id"]
 
 
+async def test_database_rejects_invalid_receivable_amounts(db_session) -> None:
+    from sqlalchemy.exc import IntegrityError
+
+    from api.models.receivable import Receivable
+
+    for amount, paid, refunded in ((-1, 0, 0), (100, 101, 0), (100, 80, 81)):
+        db_session.add(
+            Receivable(
+                source_type="manual",
+                source_id=uuid.uuid4(),
+                title="違規測試資料",
+                amount=amount,
+                paid_amount=paid,
+                refunded_amount=refunded,
+            )
+        )
+        try:
+            await db_session.flush()
+        except IntegrityError:
+            await db_session.rollback()
+        else:
+            await db_session.rollback()
+            raise AssertionError("應收款金額 CHECK 應拒絕不一致資料")
+
+
 async def test_mark_paid_rejects_overpayment(
     db_session, member_user, authed_client_factory, make_user
 ) -> None:

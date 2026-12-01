@@ -6,7 +6,16 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -36,6 +45,11 @@ class Receivable(Base, TimestampMixin):
     __tablename__ = "receivables"
     __table_args__ = (
         UniqueConstraint("source_type", "source_id", name="uq_receivables_source"),
+        CheckConstraint(
+            "amount >= 0 AND paid_amount >= 0 AND paid_amount <= amount "
+            "AND refunded_amount >= 0 AND refunded_amount <= paid_amount",
+            name="ck_receivables_amounts",
+        ),
         Index("ix_receivables_class_status", "class_id", "status"),
         Index("ix_receivables_user_status", "user_id", "status"),
     )
