@@ -36,6 +36,7 @@ from api.models.school_class import ClassRosterEntry, SchoolClass
 from api.models.user import User
 from api.models.user_identity import UserIdentity
 from api.schemas.cadre_import import CadreDirectoryImportOut
+from api.schemas.org import OrgMemberOut, OrgMemberTermOut
 from api.schemas.school_class import ClassRosterSummary
 from api.services import audit as audit_svc
 from api.services import cadre_import as cadre_import_svc
@@ -577,6 +578,53 @@ async def list_users(
     for detail in details:
         detail.class_roster = class_rosters.get(detail.id, [])
     return details
+
+
+@router.get(
+    "/org-members",
+    response_model=list[OrgMemberOut],
+    summary="列出組織成員與完整職位任期",
+)
+async def list_org_members(db: DbDep, _: AdminUser) -> list[OrgMemberOut]:
+    assignments = await org_svc.get_org_member_terms(db)
+    user_ids = list(dict.fromkeys(assignment.user_id for assignment in assignments))
+    permissions_by_user = await get_user_permission_codes_batch(db, user_ids) if user_ids else {}
+    members: dict[uuid.UUID, OrgMemberOut] = {}
+
+    for assignment in assignments:
+        user = assignment.user
+        position = assignment.position
+        org = position.org
+        member = members.get(user.id)
+        if member is None:
+            member = OrgMemberOut(
+                id=user.id,
+                email=user.email,
+                display_name=user.display_name,
+                student_id=user.student_id,
+                is_active=user.is_active,
+                is_superuser=user.is_superuser,
+                effective_permissions=sorted(permissions_by_user.get(user.id, ())),
+            )
+            members[user.id] = member
+        member.terms.append(
+            OrgMemberTermOut(
+                user_position_id=assignment.id,
+                position_id=position.id,
+                position_name=position.name,
+                org_id=org.id,
+                org_name=org.name,
+                position_category=position.category,
+                position_weight=position.weight,
+                start_date=assignment.start_date,
+                end_date=assignment.end_date,
+            )
+        )
+
+    return sorted(
+        members.values(),
+        key=lambda member: (member.display_name.casefold(), member.email.casefold()),
+    )
 
 
 @router.post(

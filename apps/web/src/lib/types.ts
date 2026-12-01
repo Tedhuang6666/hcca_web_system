@@ -13,6 +13,8 @@ export type RegulationOut = Omit<ApiRegulationOut, "article_count"> & { article_
 // 班級鎖單涵蓋統一期限與班聯收款；家人代訂等本地狀態未提供全域資訊時沿用 false。
 export type CloseStatusItem = Omit<ApiCloseStatusItem, "is_global"> & { is_global?: boolean };
 
+export type { OrgMemberOut, OrgMemberTermOut } from "./api-bridge";
+
 export type {
   AgencyCalendarTopicCreate,
   AgencyCalendarTopicOut,

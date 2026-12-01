@@ -74,6 +74,53 @@ def _override_user(user: User) -> None:
 
 
 @pytest.mark.asyncio
+async def test_admin_can_list_org_members_with_current_and_past_tenures(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    admin, member, org, _, _ = await _seed_admin_data(db_session)
+    past_position = Position(org_id=org.id, name="前任議長", weight=5)
+    db_session.add(past_position)
+    await db_session.flush()
+    past_start = local_today() - timedelta(days=90)
+    past_end = local_today() - timedelta(days=30)
+    db_session.add(
+        UserPosition(
+            user_id=member.id,
+            position_id=past_position.id,
+            start_date=past_start,
+            end_date=past_end,
+        )
+    )
+    await db_session.flush()
+    _override_user(admin)
+
+    response = await client.get("/admin/org-members")
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert len(payload) == 1
+    assert payload[0]["id"] == str(member.id)
+    assert {term["position_name"] for term in payload[0]["terms"]} == {"議長", "前任議長"}
+    past_term = next(term for term in payload[0]["terms"] if term["position_name"] == "前任議長")
+    assert past_term["start_date"] == past_start.isoformat()
+    assert past_term["end_date"] == past_end.isoformat()
+
+
+@pytest.mark.asyncio
+async def test_non_admin_cannot_list_org_members(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    _, member, _, _, _ = await _seed_admin_data(db_session)
+    _override_user(member)
+
+    response = await client.get("/admin/org-members")
+
+    assert response.status_code == 403, response.text
+
+
+@pytest.mark.asyncio
 async def test_admin_can_update_position_weight(
     client: AsyncClient,
     db_session: AsyncSession,

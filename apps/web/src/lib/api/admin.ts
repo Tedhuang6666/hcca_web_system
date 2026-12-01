@@ -1,5 +1,5 @@
 import type {
-  AccountMergePreview, AdminUserDetail, OrgRead, OrgWithPositions, PermissionCodeInfo, PositionCategory, PositionSummary, UserBatchPreRegisterResult,
+  AccountMergePreview, AdminUserDetail, OrgMemberOut, OrgRead, OrgWithPositions, PermissionCodeInfo, PositionCategory, PositionSummary, UserBatchPreRegisterResult,
 } from "../types";
 import { get, post, patch, del, request } from "./core";
 
@@ -22,6 +22,7 @@ export const adminApi = {
     const qs = Object.keys(p).length ? "?" + new URLSearchParams(p).toString() : "";
     return get<AdminUserDetail[]>(`/admin/users${qs}`);
   },
+  listOrgMembers: () => get<OrgMemberOut[]>("/admin/org-members"),
   getUser: (id: string) => get<AdminUserDetail>(`/admin/users/${id}`),
   preRegister: (body: {
     student_id?: string | null; email?: string | null; display_name: string;

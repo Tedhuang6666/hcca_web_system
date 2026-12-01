@@ -213,6 +213,23 @@ export interface paths {
         patch: operations["update_navigation_profile_admin_navigation_profiles__profile_id__patch"];
         trace?: never;
     };
+    "/admin/org-members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 列出組織成員與完整職位任期 */
+        get: operations["list_org_members_admin_org_members_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/orgs-with-positions": {
         parameters: {
             query?: never;
@@ -23380,6 +23397,60 @@ export interface components {
              */
             prefix?: string | null;
         };
+        /** OrgMemberOut */
+        OrgMemberOut: {
+            /** Display Name */
+            display_name: string;
+            /** Effective Permissions */
+            effective_permissions?: string[];
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Superuser */
+            is_superuser: boolean;
+            /** Student Id */
+            student_id: string | null;
+            /** Terms */
+            terms?: components["schemas"]["OrgMemberTermOut"][];
+        };
+        /** OrgMemberTermOut */
+        OrgMemberTermOut: {
+            /** End Date */
+            end_date: string | null;
+            /**
+             * Org Id
+             * Format: uuid
+             */
+            org_id: string;
+            /** Org Name */
+            org_name: string;
+            position_category: components["schemas"]["PositionCategory"];
+            /**
+             * Position Id
+             * Format: uuid
+             */
+            position_id: string;
+            /** Position Name */
+            position_name: string;
+            /** Position Weight */
+            position_weight: number;
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /**
+             * User Position Id
+             * Format: uuid
+             */
+            user_position_id: string;
+        };
         /** OrgRead */
         OrgRead: {
             /**
@@ -34556,6 +34627,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_org_members_admin_org_members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgMemberOut"][];
                 };
             };
         };

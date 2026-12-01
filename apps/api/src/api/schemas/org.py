@@ -159,3 +159,26 @@ class UserPositionRead(BaseModel):
                 obj.position_org_id = getattr(org, "id", None)
                 obj.position_org_name = getattr(org, "name", "")
         return obj
+
+
+class OrgMemberTermOut(BaseModel):
+    user_position_id: uuid.UUID
+    position_id: uuid.UUID
+    position_name: str
+    org_id: uuid.UUID
+    org_name: str
+    position_category: PositionCategory
+    position_weight: int
+    start_date: date
+    end_date: date | None
+
+
+class OrgMemberOut(BaseModel):
+    id: uuid.UUID
+    email: str
+    display_name: str
+    student_id: str | None
+    is_active: bool
+    is_superuser: bool
+    effective_permissions: list[str] = Field(default_factory=list)
+    terms: list[OrgMemberTermOut] = Field(default_factory=list)

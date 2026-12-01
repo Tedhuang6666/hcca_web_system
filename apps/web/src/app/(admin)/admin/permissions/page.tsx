@@ -26,9 +26,14 @@ import type {
   UserBatchPreRegisterResult,
 } from "@/lib/types";
 import { ListPageSkeleton } from "@/components/ui/Skeleton";
+import type { OrgMemberOut, OrgMemberTermOut } from "@/lib/types";
 
 type Mode = "orgs" | "members" | "audit";
 type OrgWithPermissionDefaults = OrgRead & { default_permission_codes: string[] };
+type OrgMember = Omit<OrgMemberOut, "effective_permissions" | "terms"> & {
+  effective_permissions: string[];
+  terms: OrgMemberTermOut[];
+};
 
 type Detail = { type: "org"; id: string } | { type: "position"; id: string } | { type: "user"; id: string };
 type ConfirmState = { title: string; body: string; action: () => Promise<unknown> } | null;
@@ -88,6 +93,13 @@ function displayError(e: unknown, fallback: string) {
 
 function searchAdminUsers(keyword: string) {
   return adminApi.listUsers({ keyword, limit: 200 });
+}
+
+function termStatus(term: Pick<OrgMemberTermOut, "start_date" | "end_date">) {
+  const currentDate = today();
+  if (term.start_date > currentDate) return "待開始";
+  if (term.end_date && term.end_date < currentDate) return "已結束";
+  return "現任";
 }
 
 function Icon({ name }: { name: "org" | "users" | "shield" | "plus" | "search" | "edit" | "trash" }) {
@@ -165,6 +177,7 @@ export default function PermissionsAdminPage() {
 
 function OrganizationPermissionPanel() {
   const [users, setUsers] = useState<AdminUserDetail[]>([]);
+  const [orgMembers, setOrgMembers] = useState<OrgMember[]>([]);
   const [positions, setPositions] = useState<PositionSummary[]>([]);
   const [permCodes, setPermCodes] = useState<PermissionCodeInfo[]>([]);
   const [orgs, setOrgs] = useState<OrgWithPermissionDefaults[]>([]);
@@ -183,14 +196,20 @@ function OrganizationPermissionPanel() {
     setLoading(true);
     const failedSections: string[] = [];
     const noteFailure = (label: string) => () => failedSections.push(label);
-    const [loadedUsers, loadedPositions, loadedPerms, loadedOrgs, loadedClasses] = await Promise.all([
+    const [loadedUsers, loadedOrgMembers, loadedPositions, loadedPerms, loadedOrgs, loadedClasses] = await Promise.all([
       withFallback(adminApi.listUsers({ limit: 200 }), [], noteFailure("使用者")),
+      withFallback(adminApi.listOrgMembers(), [], noteFailure("成員任期")),
       withFallback(adminApi.listPositions(), [], noteFailure("職位")),
       withFallback(adminApi.listPermissionCodes(), [], noteFailure("權限代碼")),
       withFallback(orgsApi.list({ active_only: true, exclude_class_orgs: true }), [], noteFailure("組織")),
       withFallback(classApi.list({ is_active: "true" }), [], noteFailure("班級")),
     ]);
     setUsers(loadedUsers);
+    setOrgMembers(loadedOrgMembers.map((member) => ({
+      ...member,
+      effective_permissions: member.effective_permissions ?? [],
+      terms: member.terms ?? [],
+    })));
     setPositions(loadedPositions);
     setPermCodes(ensurePermissionCatalog(loadedPerms));
     setOrgs(loadedOrgs as OrgWithPermissionDefaults[]);
@@ -221,9 +240,9 @@ function OrganizationPermissionPanel() {
   const selectedUser = detail?.type === "user" ? users.find((u) => u.id === detail.id) ?? null : null;
   const activeOrgs = orgs.filter((o) => o.is_active);
   const activePositions = positions.filter((p) => p.org_is_active);
-  const orphanPositions = positions.filter((p) => !users.some((u) => u.positions.some((up) => up.id === p.id)));
+  const orphanPositions = positions.filter((p) => !orgMembers.some((member) => member.terms.some((term) => term.position_id === p.id)));
   const noPermPositions = positions.filter((p) => p.permission_codes.length === 0);
-  const riskyUsers = users.filter((u) => u.is_superuser || u.effective_permissions.some(highRisk));
+  const riskyUsers = orgMembers.filter((member) => member.is_superuser || member.effective_permissions.some(highRisk));
   const expiringAssignments = users.flatMap((u) =>
     u.positions
       .filter((p) => {
@@ -292,7 +311,7 @@ function OrganizationPermissionPanel() {
             <OrgWorkbenchSidebar
               orgs={orgs}
               positions={positions}
-              users={users}
+              orgMembers={orgMembers}
               selectedOrgId={selectedOrg?.id ?? null}
               selectedPositionId={selectedPosition?.id ?? null}
               onSelectOrg={(id) => { selectDetail({ type: "org", id }); setSidebarOpen(false); }}
@@ -328,6 +347,7 @@ function OrganizationPermissionPanel() {
               org={selectedOrg}
               orgs={orgs}
               users={users}
+              orgMembers={orgMembers}
               positions={positions}
               permCodes={permCodes}
               detail={detail}
@@ -345,6 +365,7 @@ function OrganizationPermissionPanel() {
               detail={detail}
               orgs={orgs}
               users={users}
+              orgMembers={orgMembers}
               positions={positions}
               classes={classes}
               permCodes={permCodes}
@@ -376,11 +397,11 @@ function OrganizationPermissionPanel() {
 }
 
 function OrgWorkbenchSidebar({
-  orgs, positions, users, selectedOrgId, selectedPositionId, onSelectOrg, onSelectPosition,
+  orgs, positions, orgMembers, selectedOrgId, selectedPositionId, onSelectOrg, onSelectPosition,
 }: {
   orgs: OrgRead[];
   positions: PositionSummary[];
-  users: AdminUserDetail[];
+  orgMembers: OrgMember[];
   selectedOrgId: string | null;
   selectedPositionId: string | null;
   onSelectOrg: (id: string) => void;
@@ -391,7 +412,8 @@ function OrgWorkbenchSidebar({
     setExpanded(new Set(orgs.map((o) => o.id)));
   }, [orgs]);
   const childrenOf = (id: string | null) => orgs.filter((o) => o.parent_id === id);
-  const countMembers = (positionId: string) => users.filter((u) => u.positions.some((p) => p.id === positionId)).length;
+  const countMembers = (positionId: string) =>
+    orgMembers.filter((member) => member.terms.some((term) => term.position_id === positionId)).length;
   const renderOrg = (org: OrgRead, depth = 0) => {
     const children = childrenOf(org.id);
     const orgPositions = positions.filter((p) => p.org_id === org.id);
@@ -454,13 +476,14 @@ function OrgWorkbenchSidebar({
 }
 
 function WorkbenchList({
-  mode, query, org, orgs, users, positions, permCodes, detail, onSelect,
+  mode, query, org, orgs, users, orgMembers, positions, permCodes, detail, onSelect,
 }: {
   mode: Mode;
   query: string;
   org: OrgRead | null;
   orgs: OrgRead[];
   users: AdminUserDetail[];
+  orgMembers: OrgMember[];
   positions: PositionSummary[];
   permCodes: PermissionCodeInfo[];
   detail: Detail | null;
@@ -469,41 +492,63 @@ function WorkbenchList({
   const q = query.trim().toLowerCase();
   const filterText = (text: string) => !q || text.toLowerCase().includes(q);
   if (mode === "members") {
-    const rows = users.filter((u) => filterText(`${u.display_name} ${u.email} ${u.student_id ?? ""} ${u.positions.map((p) => p.name).join(" ")}`));
+    const rows = orgMembers.filter((member) => filterText(
+      `${member.display_name} ${member.email} ${member.student_id ?? ""} ${member.terms.map((term) => `${term.org_name} ${term.position_name}`).join(" ")}`,
+    ));
     return (
       <div className="flex-1 overflow-y-auto">
-        {rows.map((u) => (
-          <button key={u.id} onClick={() => onSelect({ type: "user", id: u.id })} className={`w-full flex items-start gap-3 px-4 py-3 text-left cursor-pointer transition-colors ${detail?.type === "user" && detail.id === u.id ? "bg-accent-soft!" : "border-b! border-b-border!"}`}>
-            <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 bg-elevated! text-accent-text!">{u.display_name.charAt(0)}</div>
-            <div className="min-w-0 flex-1">
+        {rows.map((member) => (
+          <div key={member.id} className={`px-4 py-3 ${detail?.type === "user" && detail.id === member.id ? "bg-accent-soft!" : "border-b! border-b-border!"}`}>
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 bg-elevated! text-accent-text!">{member.display_name.charAt(0)}</div>
+              <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <p className="text-sm font-medium text-fg-primary!">{u.display_name}</p>
-                {u.is_owner && <span className="text-xs px-1.5 py-0.5 rounded font-semibold text-danger! bg-danger-soft!">擁有者</span>}
-                {u.is_superuser && !u.is_owner && <span className="text-xs px-1.5 py-0.5 rounded text-warning! bg-warning-soft!">超管</span>}
-                {!u.is_active && <span className="text-xs px-1.5 py-0.5 rounded text-danger! bg-danger-soft!">停用</span>}
+                <p className="text-sm font-medium text-fg-primary!">{member.display_name}</p>
+                {member.is_superuser && <span className="text-xs px-1.5 py-0.5 rounded text-warning! bg-warning-soft!">超管</span>}
+                {!member.is_active && <span className="text-xs px-1.5 py-0.5 rounded text-danger! bg-danger-soft!">停用</span>}
               </div>
-              <p className="text-xs truncate text-fg-muted!">{u.email}</p>
-              <div className="flex flex-wrap gap-1 mt-1">
-                {u.positions.slice(0, 3).map((p) => <span key={p.user_position_id ?? p.id} className="text-xs px-1.5 py-0.5 rounded border! border-border! text-fg-muted!">{POSITION_CATEGORY_LABEL[p.category]} · {p.org_name} · {p.name}</span>)}
+                <p className="text-xs truncate text-fg-muted!">{member.email}</p>
               </div>
             </div>
-          </button>
+            <div className="mt-2 pl-11 space-y-1">
+              {member.terms.map((term) => {
+                const status = termStatus(term);
+                const statusClass = status === "現任" ? "bg-accent-soft! text-accent-text!" : status === "待開始" ? "bg-warning-soft! text-warning!" : "bg-elevated! text-fg-muted!";
+                return (
+                  <button
+                    key={term.user_position_id}
+                    type="button"
+                    onClick={() => onSelect({ type: "position", id: term.position_id })}
+                    className="flex w-full min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                  >
+                    <span className="min-w-0 text-xs text-fg-secondary!">{term.org_name} · {term.position_name}</span>
+                    <span className="flex items-center gap-2 text-xs">
+                      <span className="tabular-nums text-fg-muted!">{term.start_date} – {term.end_date ?? "至今"}</span>
+                      <span className={`rounded-full px-1.5 py-0.5 ${statusClass}`}>{status}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         ))}
+        {rows.length === 0 && <p className="px-4 py-6 text-center text-sm text-fg-muted!">找不到符合的成員任期</p>}
       </div>
     );
   }
   if (mode === "audit") {
+    const allUsers = Array.from(new Map([...users, ...orgMembers].map((member) => [member.id, member])).values());
     const matchingPerms = permCodes.filter((p) => filterText(`${p.group} ${p.label} ${p.code} ${p.desc}`));
     return (
       <div className="flex-1 overflow-y-auto p-3 space-y-3">
         <div className="grid grid-cols-3 gap-2">
-          <Metric label="高風險人員" value={users.filter((u) => u.is_superuser || u.effective_permissions.some(highRisk)).length} tone="warning" />
+          <Metric label="高風險人員" value={allUsers.filter((u) => u.is_superuser || u.effective_permissions.some(highRisk)).length} tone="warning" />
           <Metric label="無權限職位" value={positions.filter((p) => p.permission_codes.length === 0).length} />
-          <Metric label="空職位" value={positions.filter((p) => !users.some((u) => u.positions.some((up) => up.id === p.id))).length} />
+          <Metric label="空職位" value={positions.filter((p) => !orgMembers.some((member) => member.terms.some((term) => term.position_id === p.id))).length} />
         </div>
         {matchingPerms.map((perm) => {
           const holderPositions = positions.filter((p) => p.permission_codes.includes(perm.code));
-          const holders = users.filter((u) => u.effective_permissions.includes(perm.code));
+          const holders = allUsers.filter((u) => u.effective_permissions.includes(perm.code));
           return (
             <div key={perm.code} className="rounded-xl p-3 space-y-2 border! border-border! bg-elevated!">
               <div className="flex items-start justify-between gap-2">
@@ -530,7 +575,7 @@ function WorkbenchList({
     const orgPositionIds = new Set(
       positions.filter((position) => position.org_id === orgId).map((position) => position.id),
     );
-    return users.filter((user) => user.positions.some((position) => orgPositionIds.has(position.id))).length;
+    return orgMembers.filter((member) => member.terms.some((term) => orgPositionIds.has(term.position_id))).length;
   };
   const depthOf = (target: OrgRead) => {
     let depth = 0;
@@ -619,12 +664,13 @@ function WorkbenchList({
 }
 
 function DetailPanel({
-  detail, orgs, users, positions, classes, permCodes, selectedOrg, selectedPosition, selectedUser,
+  detail, orgs, users, orgMembers, positions, classes, permCodes, selectedOrg, selectedPosition, selectedUser,
   onRefresh, onSelect, onConfirm, metrics,
 }: {
   detail: Detail | null;
   orgs: OrgRead[];
   users: AdminUserDetail[];
+  orgMembers: OrgMember[];
   positions: PositionSummary[];
   classes: SchoolClassListItem[];
   permCodes: PermissionCodeInfo[];
@@ -637,29 +683,29 @@ function DetailPanel({
   metrics: {
     orphanPositions: PositionSummary[];
     noPermPositions: PositionSummary[];
-    riskyUsers: AdminUserDetail[];
+    riskyUsers: OrgMember[];
     expiringAssignments: { user: AdminUserDetail; position: PositionSummary }[];
   };
 }) {
   if (detail?.type === "position" && selectedPosition) {
-    return <PositionPanel position={selectedPosition} positions={positions} users={users} permCodes={permCodes} onRefresh={onRefresh} onSelect={onSelect} onConfirm={onConfirm} />;
+    return <PositionPanel position={selectedPosition} positions={positions} users={users} orgMembers={orgMembers} permCodes={permCodes} onRefresh={onRefresh} onConfirm={onConfirm} />;
   }
   if (detail?.type === "user" && selectedUser) {
     return <UserPanel user={selectedUser} users={users} positions={positions} classes={classes} permCodes={permCodes} onRefresh={onRefresh} onConfirm={onConfirm} />;
   }
   if (selectedOrg) {
-    return <OrgPanel org={selectedOrg} orgs={orgs} positions={positions} users={users} permCodes={permCodes} onRefresh={onRefresh} onSelect={onSelect} onConfirm={onConfirm} metrics={metrics} />;
+    return <OrgPanel org={selectedOrg} orgs={orgs} positions={positions} orgMembers={orgMembers} permCodes={permCodes} onRefresh={onRefresh} onSelect={onSelect} onConfirm={onConfirm} metrics={metrics} />;
   }
   return <div className="p-6 text-sm text-fg-muted!">尚無可管理資料</div>;
 }
 
 function OrgPanel({
-  org, orgs, positions, users, permCodes, onRefresh, onSelect, onConfirm, metrics,
+  org, orgs, positions, orgMembers, permCodes, onRefresh, onSelect, onConfirm, metrics,
 }: {
   org: OrgWithPermissionDefaults;
   orgs: OrgRead[];
   positions: PositionSummary[];
-  users: AdminUserDetail[];
+  orgMembers: OrgMember[];
   permCodes: PermissionCodeInfo[];
   onRefresh: () => Promise<void>;
   onSelect: (detail: Detail) => void;
@@ -667,7 +713,7 @@ function OrgPanel({
   metrics: {
     orphanPositions: PositionSummary[];
     noPermPositions: PositionSummary[];
-    riskyUsers: AdminUserDetail[];
+    riskyUsers: OrgMember[];
     expiringAssignments: { user: AdminUserDetail; position: PositionSummary }[];
   };
 }) {
@@ -679,17 +725,23 @@ function OrgPanel({
   const [defaultCodes, setDefaultCodes] = useState<string[]>(org.default_permission_codes ?? []);
   const [saving, setSaving] = useState<"details" | "permissions" | null>(null);
   const orgPositions = positions.filter((p) => p.org_id === org.id);
-  const orgMembers = users.filter((u) => orgPositions.some((p) => u.positions.some((up) => up.id === p.id)));
-  const fallbackLeader = orgMembers
+  const orgMemberRecords = orgMembers.filter((member) => member.terms.some((term) => term.org_id === org.id));
+  const orgMemberOptions: MemberSelectUser[] = orgMemberRecords.map((member) => ({
+    id: member.id,
+    display_name: member.display_name,
+    email: member.email,
+    student_id: member.student_id,
+    positions: member.terms
+      .filter((term) => term.org_id === org.id && termStatus(term) === "現任")
+      .map((term) => ({ id: term.position_id })),
+  }));
+  const fallbackLeader = orgMemberRecords
     .map((user) => {
-      const maxWeight = Math.max(
-        ...user.positions
-          .filter((position) => position.org_id === org.id)
-          .map((position) => position.weight),
-        0,
-      );
-      return { user, maxWeight };
+      const currentTerms = user.terms.filter((term) => term.org_id === org.id && termStatus(term) === "現任");
+      const termMaxWeight = Math.max(...currentTerms.map((term) => term.position_weight), 0);
+      return { user, maxWeight: termMaxWeight, activeTerms: currentTerms.length };
     })
+    .filter((entry) => entry.activeTerms > 0)
     .sort((a, b) => b.maxWeight - a.maxWeight || a.user.display_name.localeCompare(b.user.display_name, "zh-Hant"))[0]?.user;
   const descendantIds = new Set<string>();
   const collectDescendants = (parentId: string) => {
@@ -780,7 +832,7 @@ function OrgPanel({
   const confirmDelete = () => {
     onConfirm({
       title: "刪除組織",
-      body: `確定刪除「${org.name}」？此組織目前有 ${orgPositions.length} 個職位、${orgMembers.length} 位成員與 ${childCount} 個直屬下層組織。若仍關聯公文或法規，系統會引導改為停用。`,
+      body: `確定刪除「${org.name}」？此組織目前有 ${orgPositions.length} 個職位、${orgMemberRecords.length} 位成員與 ${childCount} 個直屬下層組織。若仍關聯公文或法規，系統會引導改為停用。`,
       action: async () => {
         try {
           await adminApi.deleteOrg(org.id);
@@ -827,10 +879,48 @@ function OrgPanel({
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <Metric label="職位" value={orgPositions.length} />
-        <Metric label="成員" value={orgMembers.length} />
+        <Metric label="成員" value={orgMemberRecords.length} />
         <Metric label="空職位" value={metrics.orphanPositions.filter((p) => p.org_id === org.id).length} />
-        <Metric label="高風險人員" value={metrics.riskyUsers.filter((u) => orgMembers.some((m) => m.id === u.id)).length} tone="warning" />
+        <Metric label="高風險人員" value={metrics.riskyUsers.filter((u) => orgMemberRecords.some((m) => m.id === u.id)).length} tone="warning" />
       </div>
+      <section className="rounded-xl overflow-hidden border! border-border!">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 bg-elevated! border-b! border-b-border!">
+          <h3 className="text-sm font-semibold text-fg-primary!">組織成員與任期</h3>
+          <span className="text-xs text-fg-muted!">{orgMemberRecords.length} 位成員</span>
+        </div>
+        {orgMemberRecords.length === 0 ? (
+          <p className="px-4 py-6 text-center text-sm text-fg-muted!">此組織尚無指派成員任期</p>
+        ) : (
+          <div>
+            {orgMemberRecords.map((member, index) => {
+              const terms = member.terms.filter((term) => term.org_id === org.id);
+              return (
+                <div key={member.id} className={`grid grid-cols-1 gap-2 px-4 py-3 sm:grid-cols-[minmax(150px,0.8fr)_minmax(0,1.2fr)] sm:gap-4 ${index < orgMemberRecords.length - 1 ? "border-b! border-b-border!" : ""}`}>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-fg-primary!">{member.display_name}</p>
+                    <p className="truncate text-xs text-fg-muted!">{member.email}</p>
+                  </div>
+                  <div className="space-y-1">
+                    {terms.map((term) => {
+                      const status = termStatus(term);
+                      const statusClass = status === "現任" ? "bg-accent-soft! text-accent-text!" : status === "待開始" ? "bg-warning-soft! text-warning!" : "bg-elevated! text-fg-muted!";
+                      return (
+                        <div key={term.user_position_id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md px-2 py-1.5">
+                          <span className="text-xs font-medium text-fg-secondary!">{term.position_name}</span>
+                          <span className="flex items-center gap-2 text-xs">
+                            <span className="tabular-nums text-fg-muted!">{term.start_date} – {term.end_date ?? "至今"}</span>
+                            <span className={`rounded-full px-1.5 py-0.5 ${statusClass}`}>{status}</span>
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
       <section className="rounded-xl overflow-hidden border! border-border!">
         <div className="flex items-center justify-between px-4 py-3 bg-elevated! border-b! border-b-border!">
           <div>
@@ -843,7 +933,7 @@ function OrgPanel({
         ) : (
           <div>
             {orgPositions.map((position, index) => {
-              const memberCount = orgMembers.filter((member) => member.positions.some((item) => item.id === position.id)).length;
+              const memberCount = orgMemberRecords.filter((member) => member.terms.some((term) => term.position_id === position.id)).length;
               return (
                 <button
                   key={position.id}
@@ -882,7 +972,7 @@ function OrgPanel({
             部長 / 最高權限者
             <MemberSelect
               className="mt-1"
-              users={orgMembers}
+              users={orgMemberOptions}
               value={leaderUserId}
               onChange={setLeaderUserId}
               searchUsers={searchAdminUsers}
@@ -934,14 +1024,14 @@ function OrgPanel({
 }
 
 function PositionPanel({
-  position, positions, users, permCodes, onRefresh, onSelect, onConfirm,
+  position, positions, users, orgMembers, permCodes, onRefresh, onConfirm,
 }: {
   position: PositionSummary;
   positions: PositionSummary[];
   users: AdminUserDetail[];
+  orgMembers: OrgMember[];
   permCodes: PermissionCodeInfo[];
   onRefresh: () => Promise<void>;
-  onSelect: (detail: Detail) => void;
   onConfirm: (state: ConfirmState) => void;
 }) {
   const [name, setName] = useState(position.name);
@@ -956,8 +1046,14 @@ function PositionPanel({
   const [endDate, setEndDate] = useState("");
   const orgPositions = positions.filter((p) => p.org_id === position.org_id && p.id !== position.id);
   const copySources = positions.filter((p) => p.id !== position.id);
-  const members = users.filter((u) => u.positions.some((p) => p.id === position.id));
-  const candidates = users.filter((u) => !members.some((m) => m.id === u.id));
+  const members = orgMembers.filter((member) => member.terms.some((term) => term.position_id === position.id));
+  const activeMemberIds = new Set(members
+    .filter((member) => member.terms.some((term) => term.position_id === position.id && termStatus(term) !== "已結束"))
+    .map((member) => member.id));
+  const assignments = members.flatMap((member) => member.terms
+    .filter((term) => term.position_id === position.id)
+    .map((term) => ({ member, term })));
+  const candidates = users.filter((user) => !activeMemberIds.has(user.id));
 
   useEffect(() => {
     setName(position.name);
@@ -1070,9 +1166,7 @@ function PositionPanel({
             value={memberUserId}
             onChange={setMemberUserId}
             searchUsers={searchAdminUsers}
-            filterUser={(member: MemberSelectUser) =>
-              !member.positions?.some((assignedPosition) => assignedPosition.id === position.id)
-            }
+            filterUser={(member: MemberSelectUser) => !activeMemberIds.has(member.id)}
             placeholder="搜尋姓名、Email 或學號新增成員"
             ariaLabel="選擇新增成員"
             disabled={!position.org_is_active}
@@ -1081,28 +1175,31 @@ function PositionPanel({
           <TextInput type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="[color-scheme:dark]" />
           <SmallButton onClick={addMember} tone="primary" disabled={!position.org_is_active}>新增</SmallButton>
         </div>
-        {members.map((u) => <AssignmentRow key={u.id} user={u} positionId={position.id} onRefresh={onRefresh} onSelect={onSelect} onConfirm={onConfirm} />)}
+        {assignments.map(({ member, term }) => (
+          <AssignmentRow key={term.user_position_id} member={member} term={term} onRefresh={onRefresh} onConfirm={onConfirm} />
+        ))}
       </section>
     </div>
   );
 }
 
 function AssignmentRow({
-  user, positionId, onRefresh, onSelect, onConfirm,
+  member, term, onRefresh, onConfirm,
 }: {
-  user: AdminUserDetail;
-  positionId: string;
+  member: OrgMember;
+  term: OrgMemberTermOut;
   onRefresh: () => Promise<void>;
-  onSelect: (detail: Detail) => void;
   onConfirm: (state: ConfirmState) => void;
 }) {
-  const assignment = user.positions.find((p) => p.id === positionId);
-  const [start, setStart] = useState(today());
-  const [end, setEnd] = useState("");
-  if (!assignment?.user_position_id) return null;
+  const [start, setStart] = useState(term.start_date);
+  const [end, setEnd] = useState(term.end_date ?? "");
+  useEffect(() => {
+    setStart(term.start_date);
+    setEnd(term.end_date ?? "");
+  }, [term.end_date, term.start_date]);
   const save = async () => {
     try {
-      await adminApi.updateUserPosition(user.id, assignment.user_position_id!, { start_date: start, end_date: end || null });
+      await adminApi.updateUserPosition(member.id, term.user_position_id, { start_date: start, end_date: end || null });
       toast.success("任期已更新");
       await onRefresh();
     } catch (e) {
@@ -1111,19 +1208,19 @@ function AssignmentRow({
   };
   return (
     <div className="grid grid-cols-1 sm:grid-cols-[1fr_130px_130px_auto_auto] gap-2 items-center px-4 py-3 border-b! border-b-border!">
-      <button onClick={() => onSelect({ type: "user", id: user.id })} className="text-left min-w-0 cursor-pointer">
-        <p className="text-sm font-medium truncate text-fg-primary!">{user.display_name}</p>
-        <p className="text-xs truncate text-fg-muted!">{user.email}</p>
-      </button>
-      <TextInput type="date" value={start} onChange={(e) => setStart(e.target.value)} className="[color-scheme:dark]" />
-      <TextInput type="date" value={end} onChange={(e) => setEnd(e.target.value)} className="[color-scheme:dark]" />
+      <div className="min-w-0">
+        <p className="text-sm font-medium truncate text-fg-primary!">{member.display_name}</p>
+        <p className="text-xs truncate text-fg-muted!">{member.email}</p>
+      </div>
+      <TextInput aria-label={`${member.display_name}任期開始日`} type="date" value={start} onChange={(e) => setStart(e.target.value)} className="[color-scheme:dark]" />
+      <TextInput aria-label={`${member.display_name}任期結束日`} type="date" value={end} onChange={(e) => setEnd(e.target.value)} className="[color-scheme:dark]" />
       <SmallButton onClick={save}>儲存</SmallButton>
       <SmallButton
         tone="danger"
         onClick={() => onConfirm({
           title: "移除職位任期",
-          body: `確定移除「${user.display_name}」的「${assignment.name}」任期？`,
-          action: () => adminApi.removeUserPosition(user.id, assignment.user_position_id!),
+          body: `確定移除「${member.display_name}」的「${term.position_name}」任期？`,
+          action: () => adminApi.removeUserPosition(member.id, term.user_position_id),
         })}
       >
         移除

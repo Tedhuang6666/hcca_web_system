@@ -14,6 +14,7 @@ from api.models.document import Document
 from api.models.org import Org, Permission, Position, UserPosition
 from api.models.regulation import Regulation
 from api.models.school_class import SchoolClass
+from api.models.user import User
 from api.schemas.org import (
     OrgCreate,
     OrgTree,
@@ -287,6 +288,25 @@ async def get_user_positions(db: AsyncSession, user_id: uuid.UUID) -> list[UserP
         .where(UserPosition.user_id == user_id)
         .options(selectinload(UserPosition.position).selectinload(Position.org))
         .order_by(UserPosition.start_date.desc())
+    )
+    return list(result.scalars().all())
+
+
+async def get_org_member_terms(db: AsyncSession) -> list[UserPosition]:
+    result = await db.execute(
+        select(UserPosition)
+        .join(UserPosition.position)
+        .join(UserPosition.user)
+        .options(
+            selectinload(UserPosition.user),
+            selectinload(UserPosition.position).selectinload(Position.org),
+        )
+        .order_by(
+            User.display_name,
+            Position.name,
+            UserPosition.start_date.desc(),
+            UserPosition.id,
+        )
     )
     return list(result.scalars().all())
 
