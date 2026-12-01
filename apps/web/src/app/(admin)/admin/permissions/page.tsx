@@ -13,6 +13,7 @@ import { today } from "@/lib/dateUtils";
 import Modal from "@/components/ui/Modal";
 import { AccountMergeSection } from "@/components/admin/AccountMergeSection";
 import MemberSelect, { type MemberSelectUser } from "@/components/admin/MemberSelect";
+import { OrgPanelOverview, termStatus } from "@/components/admin/OrgPanelOverview";
 import MobileBackToList from "@/components/ui/MobileBackToList";
 import { adminApi, ApiError, apiErrorMessage, authApi, classApi, orgsApi, withFallback } from "@/lib/api";
 import { cacheCurrentUser } from "@/lib/auth-cache";
@@ -93,13 +94,6 @@ function displayError(e: unknown, fallback: string) {
 
 function searchAdminUsers(keyword: string) {
   return adminApi.listUsers({ keyword, limit: 200 });
-}
-
-function termStatus(term: Pick<OrgMemberTermOut, "start_date" | "end_date">) {
-  const currentDate = today();
-  if (term.start_date > currentDate) return "待開始";
-  if (term.end_date && term.end_date < currentDate) return "已結束";
-  return "現任";
 }
 
 function Icon({ name }: { name: "org" | "users" | "shield" | "plus" | "search" | "edit" | "trash" }) {
@@ -877,50 +871,7 @@ function OrgPanel({
           <SmallButton tone="danger" onClick={confirmDelete}><Icon name="trash" />刪除</SmallButton>
         </div>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Metric label="職位" value={orgPositions.length} />
-        <Metric label="成員" value={orgMemberRecords.length} />
-        <Metric label="空職位" value={metrics.orphanPositions.filter((p) => p.org_id === org.id).length} />
-        <Metric label="高風險人員" value={metrics.riskyUsers.filter((u) => orgMemberRecords.some((m) => m.id === u.id)).length} tone="warning" />
-      </div>
-      <section className="rounded-xl overflow-hidden border! border-border!">
-        <div className="flex items-center justify-between gap-3 px-4 py-3 bg-elevated! border-b! border-b-border!">
-          <h3 className="text-sm font-semibold text-fg-primary!">組織成員與任期</h3>
-          <span className="text-xs text-fg-muted!">{orgMemberRecords.length} 位成員</span>
-        </div>
-        {orgMemberRecords.length === 0 ? (
-          <p className="px-4 py-6 text-center text-sm text-fg-muted!">此組織尚無指派成員任期</p>
-        ) : (
-          <div>
-            {orgMemberRecords.map((member, index) => {
-              const terms = member.terms.filter((term) => term.org_id === org.id);
-              return (
-                <div key={member.id} className={`grid grid-cols-1 gap-2 px-4 py-3 sm:grid-cols-[minmax(150px,0.8fr)_minmax(0,1.2fr)] sm:gap-4 ${index < orgMemberRecords.length - 1 ? "border-b! border-b-border!" : ""}`}>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-fg-primary!">{member.display_name}</p>
-                    <p className="truncate text-xs text-fg-muted!">{member.email}</p>
-                  </div>
-                  <div className="space-y-1">
-                    {terms.map((term) => {
-                      const status = termStatus(term);
-                      const statusClass = status === "現任" ? "bg-accent-soft! text-accent-text!" : status === "待開始" ? "bg-warning-soft! text-warning!" : "bg-elevated! text-fg-muted!";
-                      return (
-                        <div key={term.user_position_id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md px-2 py-1.5">
-                          <span className="text-xs font-medium text-fg-secondary!">{term.position_name}</span>
-                          <span className="flex items-center gap-2 text-xs">
-                            <span className="tabular-nums text-fg-muted!">{term.start_date} – {term.end_date ?? "至今"}</span>
-                            <span className={`rounded-full px-1.5 py-0.5 ${statusClass}`}>{status}</span>
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+      <OrgPanelOverview org={org} positions={orgPositions} members={orgMemberRecords} metrics={metrics} />
       <section className="rounded-xl overflow-hidden border! border-border!">
         <div className="flex items-center justify-between px-4 py-3 bg-elevated! border-b! border-b-border!">
           <div>

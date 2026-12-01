@@ -16,7 +16,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.core.clock import local_today
 from api.core.config import settings
 from api.core.database import get_db
-from api.core.permission_codes import PermissionCode
 from api.dependencies.auth import get_current_active_user, get_optional_user
 from api.models.agency import (
     AgencyCalendarTopic,
@@ -24,7 +23,6 @@ from api.models.agency import (
     AgencyProfile,
     UserGoogleCalendarConfig,
 )
-from api.models.project import Project
 from api.models.user import User
 from api.schemas.agency import (
     AgencyCalendarTopicCreate,
@@ -51,7 +49,6 @@ from api.services import audit as audit_svc
 from api.services import google_calendar_edit
 from api.services._base import apply_updates
 from api.services.agency_recurrence import monthly_occurrences
-from api.services.permission import get_user_permission_codes
 
 router = APIRouter(prefix="/agencies", tags=["自治機關"])
 
@@ -247,14 +244,7 @@ async def _managed_topic(
 
 async def _check_topic_project(db: AsyncSession, user: User, project_id: uuid.UUID | None) -> None:
     """只能對應到自己開得了的活動（負責人或活動管理者），避免把日程塞進別人的活動。"""
-    if project_id is None:
-        return
-    project = await db.get(Project, project_id)
-    allowed = project is not None and project.is_active
-    if allowed and project is not None and project.owner_id != user.id and not user.is_superuser:
-        codes = await get_user_permission_codes(db, user.id)
-        allowed = PermissionCode.PROJECT_MANAGE in codes or PermissionCode.ADMIN_ALL in codes
-    if not allowed:
+    if not await agency_svc.can_assign_project_to_calendar_topic(db, user, project_id):
         raise HTTPException(status_code=422, detail="找不到要對應的活動")
 
 

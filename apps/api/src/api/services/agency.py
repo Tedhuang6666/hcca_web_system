@@ -20,6 +20,7 @@ from api.models.agency import (
 from api.models.council_proposal import CouncilProposal, CouncilProposalStatus
 from api.models.judicial_petition import JudicialPetition, JudicialPetitionStatus
 from api.models.org import Org
+from api.models.project import Project
 from api.models.user import User
 from api.schemas.agency import (
     BRANCH_ENTRY_KINDS,
@@ -83,6 +84,20 @@ async def list_calendar_topics(db: AsyncSession, agency_id: uuid.UUID) -> list[A
             )
         ).all()
     )
+
+
+async def can_assign_project_to_calendar_topic(
+    db: AsyncSession, user: User, project_id: uuid.UUID | None
+) -> bool:
+    if project_id is None:
+        return True
+    project = await db.get(Project, project_id)
+    if project is None or not project.is_active:
+        return False
+    if project.owner_id == user.id or user.is_superuser:
+        return True
+    codes = await get_user_permission_codes(db, user.id)
+    return bool(codes & {PermissionCode.PROJECT_MANAGE, PermissionCode.ADMIN_ALL})
 
 
 async def get_entry(
