@@ -7,7 +7,16 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -41,6 +50,20 @@ class WorkflowInstance(Base, TimestampMixin):
     __tablename__ = "workflow_instances"
     __table_args__ = (
         UniqueConstraint("source_type", "source_id", name="uq_workflow_instances_source"),
+        CheckConstraint(
+            "(source_type <> 'council_proposal' OR status IN "
+            "('submitted', 'committee_review', 'scheduled', 'council_review', "
+            "'passed', 'rejected', 'withdrawn', 'published')) AND "
+            "(source_type <> 'judicial_petition' OR status IN "
+            "('submitted', 'docketing_review', 'accepted', 'in_review', "
+            "'decided', 'dismissed', 'withdrawn', 'published'))",
+            name="ck_workflow_instances_source_status",
+        ),
+        CheckConstraint(
+            "workflow_type = source_type AND workflow_type IN "
+            "('council_proposal', 'judicial_petition')",
+            name="ck_workflow_instances_supported_types",
+        ),
         Index("ix_workflow_instances_type_status", "workflow_type", "status"),
         Index("ix_workflow_instances_source", "source_type", "source_id"),
     )

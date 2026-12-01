@@ -18,7 +18,11 @@ WHERE (source_type = 'council_proposal' AND status NOT IN
         'passed', 'rejected', 'withdrawn', 'published'))
    OR (source_type = 'judicial_petition' AND status NOT IN
        ('submitted', 'docketing_review', 'accepted', 'in_review',
-        'decided', 'dismissed', 'withdrawn', 'published'));
+        'decided', 'dismissed', 'withdrawn', 'published'))
+UNION ALL
+SELECT 'workflow_type_source_mismatch', count(*) FROM workflow_instances
+WHERE workflow_type NOT IN ('council_proposal', 'judicial_petition')
+   OR workflow_type <> source_type;
 
 -- 供受權處理人員定位違規資料；不顯示姓名、金額或案件內容。
 SELECT 'receivable_amounts' AS invariant, id FROM receivables
@@ -40,4 +44,8 @@ WHERE (source_type = 'council_proposal' AND status NOT IN
    OR (source_type = 'judicial_petition' AND status NOT IN
        ('submitted', 'docketing_review', 'accepted', 'in_review',
         'decided', 'dismissed', 'withdrawn', 'published'))
+UNION ALL
+SELECT 'workflow_type_source_mismatch', id FROM workflow_instances
+WHERE workflow_type NOT IN ('council_proposal', 'judicial_petition')
+   OR workflow_type <> source_type
 ORDER BY invariant, id;

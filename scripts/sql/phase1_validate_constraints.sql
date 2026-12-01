@@ -5,4 +5,5 @@ ALTER TABLE receivables VALIDATE CONSTRAINT ck_receivables_amounts;
 ALTER TABLE council_proposals VALIDATE CONSTRAINT ck_council_proposals_status;
 ALTER TABLE judicial_petitions VALIDATE CONSTRAINT ck_judicial_petitions_status;
 ALTER TABLE workflow_instances VALIDATE CONSTRAINT ck_workflow_instances_source_status;
+ALTER TABLE workflow_instances VALIDATE CONSTRAINT ck_workflow_instances_supported_types;
 COMMIT;

@@ -281,6 +281,50 @@ async def test_transition_rejects_unknown_status(
     assert council.status == "submitted"
 
 
+async def test_workflow_instance_rejects_status_outside_workflow_type(
+    db_session: AsyncSession,
+) -> None:
+    from sqlalchemy.exc import IntegrityError
+
+    db_session.add(
+        WorkflowInstance(
+            workflow_type="council_proposal",
+            source_type="council_proposal",
+            source_id=uuid.uuid4(),
+            title="狀態不屬於此類型",
+            status="decided",
+        )
+    )
+    try:
+        await db_session.flush()
+    except IntegrityError:
+        await db_session.rollback()
+    else:
+        raise AssertionError("council_proposal 不可儲存司法陳情狀態")
+
+
+async def test_workflow_instance_requires_matching_workflow_and_source_types(
+    db_session: AsyncSession,
+) -> None:
+    from sqlalchemy.exc import IntegrityError
+
+    db_session.add(
+        WorkflowInstance(
+            workflow_type="council_proposal",
+            source_type="judicial_petition",
+            source_id=uuid.uuid4(),
+            title="工作流與來源類型不一致",
+            status="submitted",
+        )
+    )
+    try:
+        await db_session.flush()
+    except IntegrityError:
+        await db_session.rollback()
+    else:
+        raise AssertionError("工作流類型必須與來源類型一致")
+
+
 async def test_council_manager_can_transition_council_workflow(
     authed_client_factory: Callable[[User], AsyncClient],
     member_user: User,
