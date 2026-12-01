@@ -38,7 +38,11 @@ from api.schemas.finance import (
     JournalCreate,
 )
 from api.services.finance_core import _claim_item_total, validate_evidence_key
-from api.services.finance_journal import create_journal, validate_period
+from api.services.finance_journal import (
+    _assert_independent_expense_reviewer,
+    create_journal,
+    validate_period,
+)
 
 
 async def return_expense_claim(
@@ -48,6 +52,7 @@ async def return_expense_claim(
         raise HTTPException(400, "只有報帳案件可以退回")
     if entry.status != JournalStatus.PENDING_REVIEW:
         raise HTTPException(400, "僅待覆核報帳可以退回")
+    await _assert_independent_expense_reviewer(db, entry, reviewer_id)
     entry.status = JournalStatus.RETURNED
     entry.claim_status = ExpenseClaimStatus.RETURNED
     entry.reviewed_by_id = reviewer_id
@@ -166,10 +171,8 @@ async def reimburse_expense_claim(
             ],
         ),
         user_id,
+        pending=True,
     )
-    reimbursement.status = JournalStatus.POSTED
-    reimbursement.reviewed_by_id = user_id
-    reimbursement.posted_at = datetime.now(UTC)
     entry.reimbursement_entry_id = reimbursement.id
     entry.payment_status = body.payment_status
     entry.payment_by_id = user_id

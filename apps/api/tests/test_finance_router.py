@@ -281,49 +281,161 @@ async def test_expense_claim_with_multiple_items_creates_pending_journal(
     ]
 
 
-async def test_expense_claim_creator_can_review_and_return_own_submission(
-    db_session, member_user, authed_client_factory
+async def test_expense_claim_review_requires_independent_reviewer(
+    db_session, member_user, make_user, authed_client_factory
 ) -> None:
-    org = await _grant_many(db_session, [member_user], ["finance:expense_claim", "finance:review"])
+    from api.models.finance import JournalEntry, JournalStatus
+
+    advancee = await make_user(email=f"advancee-{uuid.uuid4().hex[:8]}@school.edu")
+    reviewer = await make_user(email=f"reviewer-{uuid.uuid4().hex[:8]}@school.edu")
+    org = await _grant_many(
+        db_session,
+        [member_user, advancee, reviewer],
+        ["finance:expense_claim", "finance:review"],
+    )
     ledger, period, fund, expense = await _make_ledger(db_session, org)
     fund_account_id = await db_session.scalar(
         select(FundAccount.id).where(FundAccount.chart_account_id == fund.id)
     )
-    ac = authed_client_factory(member_user)
+    creator_client = authed_client_factory(member_user)
+    advancee_client = authed_client_factory(advancee)
+    reviewer_client = authed_client_factory(reviewer)
 
-    async def create_claim(description: str) -> str:
-        response = await ac.post(
+    async def create_claim(
+        client, description: str, *, advanced_by_id: uuid.UUID | None = None
+    ) -> str:
+        payload = {
+            "period_id": str(period.id),
+            "entry_date": "2026-07-18",
+            "fund_account_id": str(fund_account_id),
+            "expense_account_id": str(expense.id),
+            "description": description,
+            "items": [
+                {
+                    "name": "文具",
+                    "unit_price": 100,
+                    "quantity": 1,
+                    "budget_exception_note": "尚未編列預算",
+                }
+            ],
+        }
+        if advanced_by_id is not None:
+            payload.update({"payment_method": "advance", "advanced_by_id": str(advanced_by_id)})
+        response = await client.post(
             f"/finance/ledgers/{ledger.id}/expense-claims",
-            json={
-                "period_id": str(period.id),
-                "entry_date": "2026-07-18",
-                "fund_account_id": str(fund_account_id),
-                "expense_account_id": str(expense.id),
-                "description": description,
-                "items": [
-                    {
-                        "name": "文具",
-                        "unit_price": 100,
-                        "quantity": 1,
-                        "budget_exception_note": "尚未編列預算",
-                    }
-                ],
-            },
+            json=payload,
         )
         assert response.status_code == 201
         return response.json()["id"]
 
-    own_review = await create_claim("自己覆核的報帳")
-    reviewed = await ac.post(f"/finance/journals/{own_review}/post")
+    claim_id = await create_claim(
+        creator_client, "建立者與代墊人不得覆核", advanced_by_id=advancee.id
+    )
+    for client in (creator_client, advancee_client):
+        reviewed = await client.post(f"/finance/journals/{claim_id}/post")
+        assert reviewed.status_code == 403
+        returned = await client.post(
+            f"/finance/journals/{claim_id}/return", json={"note": "請補上憑證說明"}
+        )
+        assert returned.status_code == 403
+
+    claim = await db_session.get(JournalEntry, uuid.UUID(claim_id))
+    assert claim is not None
+    await db_session.refresh(claim)
+    assert claim.status == JournalStatus.PENDING_REVIEW
+    assert claim.reviewed_by_id is None
+
+    reviewed = await reviewer_client.post(f"/finance/journals/{claim_id}/post")
     assert reviewed.status_code == 200
     assert reviewed.json()["claim_status"] == "approved"
 
-    own_return = await create_claim("自己退回的報帳")
-    returned = await ac.post(
-        f"/finance/journals/{own_return}/return", json={"note": "請補上憑證說明"}
+    returned_claim = await create_claim(creator_client, "獨立覆核人退回報帳")
+    returned = await reviewer_client.post(
+        f"/finance/journals/{returned_claim}/return", json={"note": "請補上憑證說明"}
     )
     assert returned.status_code == 200
     assert returned.json()["claim_status"] == "returned"
+
+
+async def test_advance_reimbursement_waits_for_independent_posting(
+    db_session, member_user, make_user, authed_client_factory
+) -> None:
+    from api.models.finance import JournalEntry, JournalStatus
+
+    advancee = await make_user(email=f"advancee-{uuid.uuid4().hex[:8]}@school.edu")
+    payer = await make_user(email=f"payer-{uuid.uuid4().hex[:8]}@school.edu")
+    reviewer = await make_user(email=f"reviewer-{uuid.uuid4().hex[:8]}@school.edu")
+    org = await _grant_many(
+        db_session,
+        [member_user, advancee, payer, reviewer],
+        ["finance:expense_claim", "finance:review", "finance:dues_payment"],
+    )
+    ledger, period, fund, expense = await _make_ledger(db_session, org)
+    fund_account_id = await db_session.scalar(
+        select(FundAccount.id).where(FundAccount.chart_account_id == fund.id)
+    )
+    creator_client = authed_client_factory(member_user)
+    advancee_client = authed_client_factory(advancee)
+    payer_client = authed_client_factory(payer)
+    reviewer_client = authed_client_factory(reviewer)
+
+    created = await creator_client.post(
+        f"/finance/ledgers/{ledger.id}/expense-claims",
+        json={
+            "period_id": str(period.id),
+            "entry_date": "2026-07-18",
+            "fund_account_id": str(fund_account_id),
+            "expense_account_id": str(expense.id),
+            "description": "待獨立覆核的代墊報帳",
+            "payment_method": "advance",
+            "advanced_by_id": str(advancee.id),
+            "items": [
+                {
+                    "name": "活動耗材",
+                    "unit_price": 100,
+                    "quantity": 1,
+                    "budget_exception_note": "尚未編列預算",
+                }
+            ],
+        },
+    )
+    assert created.status_code == 201
+    claim_id = created.json()["id"]
+    approved = await reviewer_client.post(f"/finance/journals/{claim_id}/post")
+    assert approved.status_code == 200
+
+    claim = await db_session.get(JournalEntry, uuid.UUID(claim_id))
+    assert claim is not None
+    claim.budget_included = True
+    await db_session.flush()
+
+    reimbursed = await payer_client.post(
+        f"/finance/journals/{claim_id}/reimburse-advance",
+        json={
+            "period_id": str(period.id),
+            "entry_date": "2026-07-18",
+            "fund_account_id": str(fund_account_id),
+            "payment_status": "dues_paid",
+        },
+    )
+    assert reimbursed.status_code == 200
+    await db_session.refresh(claim)
+    assert claim.reimbursement_entry_id is not None
+    reimbursement = await db_session.get(JournalEntry, claim.reimbursement_entry_id)
+    assert reimbursement is not None
+    assert reimbursement.status == JournalStatus.PENDING_REVIEW
+    assert reimbursement.reviewed_by_id is None
+    assert reimbursement.created_by_id == payer.id
+
+    for client in (creator_client, advancee_client, payer_client):
+        rejected = await client.post(f"/finance/journals/{reimbursement.id}/post")
+        assert rejected.status_code == 403
+
+    posted = await reviewer_client.post(f"/finance/journals/{reimbursement.id}/post")
+    assert posted.status_code == 200
+    await db_session.refresh(reimbursement)
+    assert reimbursement.status == JournalStatus.POSTED
+    assert reimbursement.reviewed_by_id == reviewer.id
 
 
 async def test_create_expense_claim_without_permission_returns_403(

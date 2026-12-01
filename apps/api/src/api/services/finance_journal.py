@@ -238,6 +238,32 @@ async def submit_journal(db: AsyncSession, entry: JournalEntry) -> JournalEntry:
     return entry
 
 
+async def _assert_independent_expense_reviewer(
+    db: AsyncSession,
+    entry: JournalEntry,
+    reviewer_id: uuid.UUID,
+) -> None:
+    if entry.source_type not in {"expense_claim", "expense_reimbursement"}:
+        return
+
+    involved_user_ids = {entry.created_by_id}
+    if entry.advanced_by_id is not None:
+        involved_user_ids.add(entry.advanced_by_id)
+
+    if entry.source_type == "expense_reimbursement":
+        source_claim = (
+            await db.get(JournalEntry, entry.source_id) if entry.source_id is not None else None
+        )
+        if source_claim is None or source_claim.source_type != "expense_claim":
+            raise HTTPException(409, "找不到代墊報帳來源，無法覆核償還分錄")
+        involved_user_ids.add(source_claim.created_by_id)
+        if source_claim.advanced_by_id is not None:
+            involved_user_ids.add(source_claim.advanced_by_id)
+
+    if reviewer_id in involved_user_ids:
+        raise HTTPException(403, "報帳人、代墊人或付款人不得覆核自己的報帳或償還分錄")
+
+
 async def post_journal(
     db: AsyncSession, entry: JournalEntry, reviewer_id: uuid.UUID
 ) -> JournalEntry:
@@ -250,6 +276,7 @@ async def post_journal(
     entry = locked_entry
     if entry.status != JournalStatus.PENDING_REVIEW:
         raise HTTPException(400, "僅待覆核傳票可過帳")
+    await _assert_independent_expense_reviewer(db, entry, reviewer_id)
     await validate_period(db, entry.ledger_id, entry.period_id, entry.entry_date)
     lines = list(
         (await db.execute(select(JournalLine).where(JournalLine.entry_id == entry.id))).scalars()
