@@ -1,8 +1,15 @@
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 
+import pytest
+from sqlalchemy.exc import OperationalError
+
+from api.core import database
 from api.core.celery_app import celery_app
 from api.models.site import PublicLink
+from api.services import site as site_service
 from api.services.site import sync_scheduled_link_statuses
+from api.services.site_tasks import sync_public_link_schedules
 
 
 def test_public_link_schedule_task_is_loaded_and_runs_every_15_seconds() -> None:
@@ -12,6 +19,51 @@ def test_public_link_schedule_task_is_loaded_and_runs_every_15_seconds() -> None
     assert "api.services.site_tasks" in celery_app.conf.include
     assert schedule["task"] == task_name
     assert schedule["schedule"] == 15.0
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        OperationalError("SELECT 1", {}, OSError("database unavailable")),
+        OSError("database unavailable"),
+    ],
+)
+def test_public_link_schedule_task_rolls_back_and_retries_database_errors(
+    monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    class Session:
+        rolled_back = False
+
+        async def rollback(self) -> None:
+            self.rolled_back = True
+
+    session = Session()
+    retries: list[tuple[Exception, int]] = []
+
+    @asynccontextmanager
+    async def task_session():
+        yield session
+
+    async def fail_sync(_session) -> None:
+        raise error
+
+    class RetryRequested(Exception):
+        pass
+
+    def retry(_task, *, exc: Exception, countdown: int) -> None:
+        retries.append((exc, countdown))
+        raise RetryRequested
+
+    monkeypatch.setattr(database, "task_session", task_session)
+    monkeypatch.setattr(site_service, "sync_scheduled_link_statuses", fail_sync)
+    task = sync_public_link_schedules._get_current_object()
+    monkeypatch.setattr(type(task), "retry", retry)
+
+    with pytest.raises(RetryRequested):
+        task.run()
+
+    assert session.rolled_back
+    assert retries == [(error, 15)]
 
 
 async def test_sync_scheduled_link_statuses_updates_boundaries_and_preserves_manual_pause(

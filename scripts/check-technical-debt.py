@@ -17,7 +17,9 @@ DB_METHODS = {"execute", "scalar", "scalars", "get"}
 INCREASE_ALLOWANCE = {"lines_over_600": 50, "inline_styles": 5}
 
 
-def python_metrics(source: str, *, router: bool, service: bool) -> dict[str, int]:
+def python_metrics(
+    source: str, *, router: bool, service: bool, task_owned_transaction: bool = False
+) -> dict[str, int]:
     tree = ast.parse(source)
     counts = {}
     queries = commits = exceptions = http_imports = 0
@@ -26,7 +28,8 @@ def python_metrics(source: str, *, router: bool, service: bool) -> dict[str, int
             receiver = node.func.value
             if isinstance(receiver, ast.Name) and receiver.id in {"db", "session"}:
                 queries += router and node.func.attr in DB_METHODS
-                commits += node.func.attr == "commit"
+                if node.func.attr == "commit" and not task_owned_transaction:
+                    commits += 1
         elif isinstance(node, ast.ExceptHandler):
             exceptions += node.type is None or (
                 isinstance(node.type, ast.Name) and node.type.id in {"Exception", "BaseException"}
@@ -77,7 +80,10 @@ def collect(root: Path) -> dict[str, dict[str, int]]:
         if path.suffix == ".py":
             counts.update(
                 python_metrics(
-                    source, router="/routers/" in relative, service="/services/" in relative
+                    source,
+                    router="/routers/" in relative,
+                    service="/services/" in relative,
+                    task_owned_transaction=path.name.endswith("_tasks.py"),
                 )
             )
         elif path.suffix in {".ts", ".tsx"}:

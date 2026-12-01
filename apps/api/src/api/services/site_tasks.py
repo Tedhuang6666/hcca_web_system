@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import asyncio
 
+from celery import Task
+from sqlalchemy.exc import SQLAlchemyError
+
 from api.core.celery_app import celery_app
 
 
@@ -13,7 +16,7 @@ from api.core.celery_app import celery_app
     max_retries=3,
     ignore_result=True,
 )
-def sync_public_link_schedules(self) -> None:  # noqa: ANN001
+def sync_public_link_schedules(self: Task) -> None:
     """每 15 秒同步 Linktree 連結的排程狀態。"""
 
     async def _run() -> None:
@@ -24,11 +27,11 @@ def sync_public_link_schedules(self) -> None:  # noqa: ANN001
             try:
                 await sync_scheduled_link_statuses(session)
                 await session.commit()
-            except Exception:
+            except (SQLAlchemyError, OSError):
                 await session.rollback()
                 raise
 
     try:
         asyncio.run(_run())
-    except Exception as exc:
+    except (SQLAlchemyError, OSError) as exc:
         raise self.retry(exc=exc, countdown=15) from exc
