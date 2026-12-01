@@ -162,8 +162,7 @@ function SortTh({
       aria-sort={active ? (descending ? "descending" : "ascending") : "none"}>
       <button
         type="button"
-        className="-m-2 inline-flex min-h-11 items-center gap-1 rounded px-2 text-xs font-semibold"
-        style={{ color: active ? "var(--primary-text)" : "var(--text-muted)" }}
+        className={`-m-2 inline-flex min-h-11 items-center gap-1 rounded px-2 text-xs font-semibold ${active ? "text-primary-text!" : "text-fg-muted!"}`}
         aria-label={`${label}，${direction}。點擊切換排序方向`}
         title={`${label}：${direction}，點擊切換`}
         onClick={() => onToggle(sk)}>
@@ -171,6 +170,12 @@ function SortTh({
       </button>
     </th>
   );
+}
+
+function filterOptionClass(isActive: boolean) {
+  return `min-h-11 rounded-full border px-3 text-xs transition-colors ${isActive
+    ? "border-border-strong! bg-[var(--primary-dim)]! text-primary-text!"
+    : "border-border! text-fg-muted!"}`;
 }
 
 export default function DocumentListClient({
@@ -713,14 +718,17 @@ export default function DocumentListClient({
   const hasDocumentQuery = Boolean(search.trim() || hasActiveFilters || activeTab !== "all");
 
   return (
-    <div className="documents-page app-page-width space-y-5">
+    <div className="documents-page app-page-width space-y-6">
 
       {/* 頁首 */}
       <div className="workspace-header flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-fg-primary!">
-            公文
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold text-fg-primary!">
+            公文管理
           </h1>
+          <p className="mt-1 text-sm leading-6 text-fg-muted!">
+            搜尋、篩選並處理可存取的公文。
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           {can("document:approve") && (
@@ -807,7 +815,7 @@ export default function DocumentListClient({
               <line x1="21" y1="21" x2="16.65" y2="16.65" />
             </svg>
             <input type="search" value={search} onChange={e => setSearch(e.target.value)}
-              placeholder="搜尋公文標題或字號…" className="input min-h-11 w-full" style={{ paddingLeft: "2.25rem" }} aria-label="搜尋公文" />
+              placeholder="搜尋公文標題或字號…" className="input min-h-11 w-full pl-9" aria-label="搜尋公文" />
           </div>
 
           {/* Tab 切換 */}
@@ -818,10 +826,9 @@ export default function DocumentListClient({
               return (
                 <button key={key} role="tab" aria-selected={active}
                   onClick={() => setActiveTab(key)}
-                  className="document-tab min-h-11 min-w-0 flex-1 px-3 rounded-lg text-xs font-medium whitespace-nowrap"
-                  style={active
-                    ? { background: "var(--primary-dim)", color: "var(--primary-text)", border: "1px solid var(--primary-dim)" }
-                    : { color: "var(--text-muted)", border: "1px solid transparent" }}>
+                  className={`document-tab min-h-11 min-w-0 flex-1 border px-3 rounded-lg text-xs font-medium whitespace-nowrap ${active
+                    ? "bg-[var(--primary-dim)]! text-primary-text!"
+                    : "border-transparent! text-fg-muted!"}`}>
                   {label}
                 </button>
               );
@@ -831,10 +838,11 @@ export default function DocumentListClient({
           <div className="document-filter-actions flex w-full flex-wrap items-center gap-2">
             {/* 進階篩選開關 */}
             {canViewAll && <button onClick={() => setShowFilters(f => !f)}
-              className="document-filter-toggle relative min-h-11 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5"
-              style={showFilters || hasActiveFilters
-                ? { color: "var(--primary-text)", background: "var(--primary-dim)", border: "1px solid var(--border-strong)" }
-                : { color: "var(--text-muted)", border: "1px solid var(--border)" }}>
+              aria-expanded={showFilters}
+              aria-controls="documents-advanced-filters"
+              className={`document-filter-toggle relative min-h-11 border px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 ${showFilters || hasActiveFilters
+                ? "border-border-strong! bg-[var(--primary-dim)]! text-primary-text!"
+                : "border-border! text-fg-muted!"}`}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
                 <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
               </svg>
@@ -847,8 +855,7 @@ export default function DocumentListClient({
 
             {canViewAll && hasActiveFilters && (
               <button onClick={clearFilters}
-                className="document-filter-toggle min-h-11 text-xs px-3 rounded-lg text-danger!"
-                style={{ border: "1px solid rgba(220,38,38,0.3)", background: "rgba(220,38,38,0.06)" }}>
+                className="document-filter-toggle min-h-11 border border-danger-border! bg-danger-soft! text-danger! text-xs px-3 rounded-lg">
                 清除篩選
               </button>
             )}
@@ -864,37 +871,33 @@ export default function DocumentListClient({
         </div>
 
         {/* 進階篩選面板 */}
-        {canViewAll && showFilters && (
-          <div className="card p-4 space-y-4">
-            <div className="flex flex-wrap gap-5">
+        {canViewAll && (
+          <div
+            id="documents-advanced-filters"
+            className={`card p-4 sm:p-5 space-y-4 ${showFilters ? "block" : "hidden"}`}>
+            <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {/* 字號前綴 */}
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <p className="text-xs font-semibold text-fg-muted!">字號前綴</p>
                 <input
                   value={filters.serialPrefix}
                   onChange={e => dispatchFilter({ type: "set", key: "serialPrefix", value: e.target.value })}
                   placeholder="例：嶺代生字第"
-                  className="min-h-11 w-56 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
+                  className="min-h-11 w-full min-w-0 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
                 />
               </div>
 
               {/* 類別 */}
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <p className="text-xs font-semibold text-fg-muted!">公文類別</p>
                 <div className="flex flex-wrap gap-1.5">
-                  <button type="button" onClick={() => dispatchFilter({ type: "set", key: "category", value: "" })}
-                    className="min-h-11 rounded-full px-3 text-xs transition-[color,background-color,border-color,opacity,box-shadow,transform]"
-                    style={!filters.category
-                      ? { background: "var(--primary-dim)", color: "var(--primary-text)", border: "1px solid var(--border-strong)" }
-                      : { color: "var(--text-muted)", border: "1px solid var(--border)" }}>
+                  <button type="button" aria-pressed={!filters.category} onClick={() => dispatchFilter({ type: "set", key: "category", value: "" })}
+                    className={filterOptionClass(!filters.category)}>
                     全部
                   </button>
                   {DOC_CATEGORIES.map(c => (
-                    <button key={c.key} type="button" onClick={() => dispatchFilter({ type: "set", key: "category", value: c.key === filters.category ? "" : c.key })}
-                      className="min-h-11 rounded-full px-3 text-xs transition-[color,background-color,border-color,opacity,box-shadow,transform]"
-                      style={filters.category === c.key
-                        ? { background: "var(--primary-dim)", color: "var(--primary-text)", border: "1px solid var(--border-strong)" }
-                        : { color: "var(--text-muted)", border: "1px solid var(--border)" }}>
+                    <button key={c.key} type="button" aria-pressed={filters.category === c.key} onClick={() => dispatchFilter({ type: "set", key: "category", value: c.key === filters.category ? "" : c.key })}
+                      className={filterOptionClass(filters.category === c.key)}>
                       {c.label}
                     </button>
                   ))}
@@ -902,22 +905,16 @@ export default function DocumentListClient({
               </div>
 
               {/* 密等 */}
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <p className="text-xs font-semibold text-fg-muted!">密等</p>
                 <div className="flex flex-wrap gap-1.5">
-                  <button type="button" onClick={() => dispatchFilter({ type: "set", key: "classification", value: "" })}
-                    className="min-h-11 rounded-full px-3 text-xs transition-[color,background-color,border-color,opacity,box-shadow,transform]"
-                    style={!filters.classification
-                      ? { background: "var(--primary-dim)", color: "var(--primary-text)", border: "1px solid var(--border-strong)" }
-                      : { color: "var(--text-muted)", border: "1px solid var(--border)" }}>
+                  <button type="button" aria-pressed={!filters.classification} onClick={() => dispatchFilter({ type: "set", key: "classification", value: "" })}
+                    className={filterOptionClass(!filters.classification)}>
                     全部
                   </button>
                   {DOC_CLASSIFICATIONS.map(c => (
-                    <button key={c.key} type="button" onClick={() => dispatchFilter({ type: "set", key: "classification", value: c.key === filters.classification ? "" : c.key })}
-                      className="min-h-11 rounded-full px-3 text-xs transition-[color,background-color,border-color,opacity,box-shadow,transform]"
-                      style={filters.classification === c.key
-                        ? { background: "var(--primary-dim)", color: "var(--primary-text)", border: "1px solid var(--border-strong)" }
-                        : { color: "var(--text-muted)", border: "1px solid var(--border)" }}>
+                    <button key={c.key} type="button" aria-pressed={filters.classification === c.key} onClick={() => dispatchFilter({ type: "set", key: "classification", value: c.key === filters.classification ? "" : c.key })}
+                      className={filterOptionClass(filters.classification === c.key)}>
                       {c.label}
                     </button>
                   ))}
@@ -925,22 +922,16 @@ export default function DocumentListClient({
               </div>
 
               {/* 可見度 */}
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <p className="text-xs font-semibold text-fg-muted!">可見度</p>
                 <div className="flex flex-wrap gap-1.5">
-                  <button type="button" onClick={() => dispatchFilter({ type: "set", key: "visibility", value: "" })}
-                    className="min-h-11 rounded-full px-3 text-xs transition-[color,background-color,border-color,opacity,box-shadow,transform]"
-                    style={!filters.visibility
-                      ? { background: "var(--primary-dim)", color: "var(--primary-text)", border: "1px solid var(--border-strong)" }
-                      : { color: "var(--text-muted)", border: "1px solid var(--border)" }}>
+                  <button type="button" aria-pressed={!filters.visibility} onClick={() => dispatchFilter({ type: "set", key: "visibility", value: "" })}
+                    className={filterOptionClass(!filters.visibility)}>
                     全部
                   </button>
                   {DOC_VISIBILITIES.map(v => (
-                    <button key={v.key} type="button" onClick={() => dispatchFilter({ type: "set", key: "visibility", value: v.key === filters.visibility ? "" : v.key })}
-                      className="min-h-11 rounded-full px-3 text-xs transition-[color,background-color,border-color,opacity,box-shadow,transform]"
-                      style={filters.visibility === v.key
-                        ? { background: "var(--primary-dim)", color: "var(--primary-text)", border: "1px solid var(--border-strong)" }
-                        : { color: "var(--text-muted)", border: "1px solid var(--border)" }}>
+                    <button key={v.key} type="button" aria-pressed={filters.visibility === v.key} onClick={() => dispatchFilter({ type: "set", key: "visibility", value: v.key === filters.visibility ? "" : v.key })}
+                      className={filterOptionClass(filters.visibility === v.key)}>
                       {v.label}
                     </button>
                   ))}
@@ -948,29 +939,29 @@ export default function DocumentListClient({
               </div>
 
               {/* 日期範圍 */}
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <p className="text-xs font-semibold text-fg-muted!">建立日期</p>
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   <input type="date" value={filters.dateFrom} onChange={e => dispatchFilter({ type: "set", key: "dateFrom", value: e.target.value })}
-                    className="min-h-11 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
+                    className="min-h-11 w-full min-w-0 flex-1 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
                      />
                   <span className="text-xs text-fg-muted!">至</span>
                   <input type="date" value={filters.dateTo} onChange={e => dispatchFilter({ type: "set", key: "dateTo", value: e.target.value })}
-                    className="min-h-11 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
+                    className="min-h-11 w-full min-w-0 flex-1 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
                      />
                 </div>
               </div>
 
               {/* 發文日期範圍 */}
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <p className="text-xs font-semibold text-fg-muted!">發文日期</p>
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   <input type="date" value={filters.issuedFrom} onChange={e => dispatchFilter({ type: "set", key: "issuedFrom", value: e.target.value })}
-                    className="min-h-11 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
+                    className="min-h-11 w-full min-w-0 flex-1 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
                      />
                   <span className="text-xs text-fg-muted!">至</span>
                   <input type="date" value={filters.issuedTo} onChange={e => dispatchFilter({ type: "set", key: "issuedTo", value: e.target.value })}
-                    className="min-h-11 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
+                    className="min-h-11 w-full min-w-0 flex-1 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
                      />
                 </div>
               </div>
@@ -983,40 +974,40 @@ export default function DocumentListClient({
                   value={filters.rocYear}
                   onChange={e => dispatchFilter({ type: "set", key: "rocYear", value: e.target.value.replace(/[^\d]/g, "").slice(0, 3) })}
                   placeholder="例：115"
-                  className="min-h-11 w-28 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
+                  className="min-h-11 w-full max-w-28 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
                 />
               </div>
 
               {/* 受文者 */}
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <p className="text-xs font-semibold text-fg-muted!">受文者</p>
                 <input
                   value={filters.recipientKeyword}
                   onChange={e => dispatchFilter({ type: "set", key: "recipientKeyword", value: e.target.value })}
                   placeholder="搜尋受文者名稱"
-                  className="min-h-11 w-56 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
+                  className="min-h-11 w-full min-w-0 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
                 />
               </div>
 
               {/* 承辦人 */}
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <p className="text-xs font-semibold text-fg-muted!">承辦人/單位</p>
                 <input
                   value={filters.handlerKeyword}
                   onChange={e => dispatchFilter({ type: "set", key: "handlerKeyword", value: e.target.value })}
                   placeholder="姓名/單位/Email"
-                  className="min-h-11 w-56 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
+                  className="min-h-11 w-full min-w-0 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
                 />
               </div>
 
               {/* 組織篩選 */}
               {orgs.length > 0 && (
-                <div className="space-y-1.5">
+                <div className="min-w-0 space-y-1.5">
                   <p className="text-xs font-semibold text-fg-muted!">發文組織</p>
                   <select
                     value={filters.orgId}
                     onChange={e => dispatchFilter({ type: "set", key: "orgId", value: e.target.value })}
-                    className="min-h-11 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
+                    className="min-h-11 w-full min-w-0 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
                     >
                     <option value="">全部組織</option>
                     {orgs.map(o => <option key={o.id} value={o.id}>{orgDisplayName(o, orgs)}</option>)}
@@ -1025,15 +1016,15 @@ export default function DocumentListClient({
               )}
 
               {/* 僅顯示我的 */}
-              <div className="space-y-1.5">
+              <div className="min-w-0 space-y-1.5">
                 <p className="text-xs font-semibold text-fg-muted!">其他</p>
                 <button type="button" onClick={() => dispatchFilter({ type: "toggleMyOnly" })}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs transition-[color,background-color,border-color,opacity,box-shadow,transform]"
-                  style={filters.myOnly
-                    ? { background: "var(--primary-dim)", color: "var(--primary-text)", border: "1px solid var(--border-strong)" }
-                    : { color: "var(--text-muted)", border: "1px solid var(--border)" }}>
+                  aria-pressed={filters.myOnly}
+                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-xs transition-colors ${filters.myOnly
+                    ? "border-border-strong! bg-[var(--primary-dim)]! text-primary-text!"
+                    : "border-border! text-fg-muted!"}`}>
                   <span className={`w-3 h-3 rounded border flex items-center justify-center flex-shrink-0 ${filters.myOnly ? "bg-primary border-primary" : "border-muted"}`}
-                    style={filters.myOnly ? { background: "var(--primary)", borderColor: "var(--primary)" } : { borderColor: "var(--border-strong)" }}>
+                  >
                     {filters.myOnly && <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>}
                   </span>
                   僅顯示我的公文
@@ -1132,7 +1123,7 @@ export default function DocumentListClient({
       {!loading && (
         <div className="flex items-center gap-3">
           <p className="text-xs text-fg-muted!">
-            共 <span style={{ fontWeight: 600 }} className="text-fg-primary!">{sorted.length}</span> 筆公文符合查詢條件
+            共 <span className="font-semibold text-fg-primary!">{sorted.length}</span> 筆公文符合查詢條件
           </p>
         </div>
       )}
@@ -1200,7 +1191,7 @@ export default function DocumentListClient({
           >
             {/* 桌機表格（md 以上顯示） */}
             <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-sm" role="table" aria-label="公文列表">
+              <table className="w-full min-w-[900px] text-sm" role="table" aria-label="公文列表">
                 <thead>
                   <tr className="border-b! border-b-border! bg-hover!">
                     {canBatch && <th className="px-5 py-3.5 text-left" scope="col">
@@ -1226,11 +1217,8 @@ export default function DocumentListClient({
                   {sorted.map((doc, idx) => (
                     <tr
                       key={doc.id}
-                      className="document-list-row hover:[background:var(--bg-hover)]"
-                      style={{
-                        ...(idx < docs.length - 1 ? { borderBottom: "1px solid var(--border)" } : {}),
-                        ["--result-index" as string]: idx,
-                      } as CSSProperties}>
+                      className="document-list-row border-b border-border! last:border-b-0 hover:[background:var(--bg-hover)]"
+                      style={{ ["--result-index" as string]: idx } as CSSProperties}>
                       {canBatch && <td className="px-5 py-4">
                         <input
                           type="checkbox"
@@ -1280,9 +1268,8 @@ export default function DocumentListClient({
                           );
                           const isOverdue = urg === "overdue";
                           return (
-                            <span className="flex items-center gap-1.5 font-medium"
-                              style={{ color: isOverdue ? "var(--danger)" : "#fb923c" }}>
-                              <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: isOverdue ? "var(--danger)" : "var(--warning)" }} />
+                            <span className={`flex items-center gap-1.5 font-medium ${isOverdue ? "text-danger!" : "text-warning!"}`}>
+                              <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${isOverdue ? "bg-danger!" : "bg-warning!"}`} />
                               {formatTaipeiDate(doc.due_date)}
                             </span>
                           );
@@ -1373,9 +1360,8 @@ export default function DocumentListClient({
                           發文 {formatTaipeiDate(doc.submitted_at ?? doc.created_at)}
                         </p>
                         {doc.due_date && (isOverdue || isSoon) && (
-                          <p className="flex items-center gap-1 text-xs mt-0.5 font-medium"
-                            style={{ color: isOverdue ? "var(--danger)" : "#fb923c" }}>
-                            <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: isOverdue ? "var(--danger)" : "var(--warning)" }} />
+                          <p className={`flex items-center gap-1 text-xs mt-0.5 font-medium ${isOverdue ? "text-danger!" : "text-warning!"}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${isOverdue ? "bg-danger!" : "bg-warning!"}`} />
                             限辦 {formatTaipeiDate(doc.due_date)}
                             {isOverdue && " · 已逾期"}
                           </p>
@@ -1413,7 +1399,7 @@ export default function DocumentListClient({
         <div className="flex flex-col items-center gap-3 pt-6 pb-4">
           {sorted.length > 0 && (
             <p className="text-sm text-fg-muted!">
-              已顯示 <span style={{ fontWeight: 500 }} className="text-accent-text!">{sorted.length}</span> 筆
+              已顯示 <span className="font-medium text-accent-text!">{sorted.length}</span> 筆
               {hasMore && " · 向下捲動或點擊按鈕載入更多"}
             </p>
           )}

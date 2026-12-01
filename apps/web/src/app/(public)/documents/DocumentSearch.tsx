@@ -91,9 +91,12 @@ export default function DocumentSearch({ initialDocs = [] }: { initialDocs?: Doc
 
   return (
     <div className="administrative-index">
-      <header className="administrative-page-heading">
-        <h1 className="text-xl font-semibold">公文查詢</h1>
-        {canManage && <button type="button" className="btn btn-secondary" onClick={() => setWorkspace(true)}>公文管理</button>}
+      <header className="administrative-page-heading administrative-document-heading">
+        <div className="administrative-document-heading-copy">
+          <h1>公文查詢</h1>
+          <p>依主旨、發文字號與日期，查詢可公開閱覽的公文。</p>
+        </div>
+        {canManage && <button type="button" className="administrative-button" onClick={() => setWorkspace(true)}>公文管理</button>}
       </header>
       <form className="administrative-search administrative-document-search" role="search" onSubmit={submit}>
         <label className="administrative-keyword">主旨或關鍵字
@@ -128,7 +131,7 @@ export default function DocumentSearch({ initialDocs = [] }: { initialDocs?: Doc
           }}>清除條件</button>
         </div>
       </form>
-      <div className="administrative-results-heading">
+      <div className="administrative-results-heading administrative-document-results-heading">
         <p role="status" aria-live="polite">{loading ? "檢索中…" : <>已載入 <strong>{documents.length}</strong> 筆</>}</p>
       </div>
       {error && <div className="administrative-feedback" role="alert">{error}<button type="button" onClick={() => {
