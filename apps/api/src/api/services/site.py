@@ -7,7 +7,7 @@ import uuid
 from datetime import UTC, date, datetime
 from typing import Any
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -76,6 +76,18 @@ DEFAULT_SETTINGS = {
 
 class InvalidPublicLinkSchedule(ValueError):
     """公開連結的啟用時間區間不合法。"""
+
+
+def _is_link_schedule_active(
+    starts_at: datetime | None,
+    ends_at: datetime | None,
+    *,
+    now: datetime,
+) -> bool:
+    starts_at = _with_utc_timezone(starts_at)
+    ends_at = _with_utc_timezone(ends_at)
+    now = _with_utc_timezone(now) or now
+    return (starts_at is None or starts_at <= now) and (ends_at is None or ends_at > now)
 
 
 def _with_utc_timezone(value: datetime | None) -> datetime | None:
@@ -164,10 +176,24 @@ async def list_links(db: AsyncSession, active_only: bool = False) -> list[Public
     )
     if active_only:
         now = func.now()
-        stmt = stmt.where(
-            PublicLink.is_active.is_(True),
+        scheduled = or_(PublicLink.starts_at.is_not(None), PublicLink.ends_at.is_not(None))
+        in_schedule = and_(
             or_(PublicLink.starts_at.is_(None), PublicLink.starts_at <= now),
             or_(PublicLink.ends_at.is_(None), PublicLink.ends_at > now),
+        )
+        stmt = stmt.where(
+            or_(
+                and_(
+                    PublicLink.is_active.is_(True),
+                    PublicLink.starts_at.is_(None),
+                    PublicLink.ends_at.is_(None),
+                ),
+                and_(
+                    scheduled,
+                    PublicLink.schedule_paused_manually.is_(False),
+                    in_schedule,
+                ),
+            )
         )
     return list((await db.execute(stmt)).scalars().all())
 
@@ -182,7 +208,17 @@ async def get_link(db: AsyncSession, link_id: uuid.UUID) -> PublicLink | None:
 
 
 async def create_link(db: AsyncSession, data: PublicLinkCreate) -> PublicLink:
-    link = PublicLink(**data.model_dump())
+    link_data = data.model_dump()
+    has_schedule = data.starts_at is not None or data.ends_at is not None
+    if has_schedule:
+        if "schedule_paused_manually" not in data.model_fields_set and not data.is_active:
+            link_data["schedule_paused_manually"] = True
+        link_data["is_active"] = not link_data[
+            "schedule_paused_manually"
+        ] and _is_link_schedule_active(data.starts_at, data.ends_at, now=datetime.now(UTC))
+    else:
+        link_data["schedule_paused_manually"] = False
+    link = PublicLink(**link_data)
     db.add(link)
     await db.flush()
     return await get_link(db, link.id) or link
@@ -195,8 +231,51 @@ async def update_link(db: AsyncSession, link: PublicLink, data: PublicLinkUpdate
     if starts_at is not None and ends_at is not None and ends_at <= starts_at:
         raise InvalidPublicLinkSchedule("停用時間必須晚於啟用時間")
     apply_updates(link, data)
+    has_schedule = starts_at is not None or ends_at is not None
+    if has_schedule:
+        if (
+            "schedule_paused_manually" in updates
+            and updates["schedule_paused_manually"] is not None
+        ):
+            link.schedule_paused_manually = updates["schedule_paused_manually"]
+        elif "is_active" in updates:
+            link.schedule_paused_manually = not updates["is_active"]
+        link.is_active = not link.schedule_paused_manually and _is_link_schedule_active(
+            starts_at, ends_at, now=datetime.now(UTC)
+        )
+    else:
+        link.schedule_paused_manually = False
     await db.flush()
     return await get_link(db, link.id) or link
+
+
+async def sync_scheduled_link_statuses(db: AsyncSession, *, now: datetime | None = None) -> int:
+    """依排程更新連結狀態，回傳異動筆數。"""
+    current = _with_utc_timezone(now or datetime.now(UTC)) or datetime.now(UTC)
+    scheduled = or_(PublicLink.starts_at.is_not(None), PublicLink.ends_at.is_not(None))
+    in_schedule = and_(
+        or_(PublicLink.starts_at.is_(None), PublicLink.starts_at <= current),
+        or_(PublicLink.ends_at.is_(None), PublicLink.ends_at > current),
+    )
+    outside_schedule = or_(
+        and_(PublicLink.starts_at.is_not(None), PublicLink.starts_at > current),
+        and_(PublicLink.ends_at.is_not(None), PublicLink.ends_at <= current),
+    )
+    eligible = (
+        scheduled,
+        PublicLink.schedule_paused_manually.is_(False),
+    )
+    activated = await db.execute(
+        update(PublicLink)
+        .where(*eligible, PublicLink.is_active.is_(False), in_schedule)
+        .values(is_active=True)
+    )
+    deactivated = await db.execute(
+        update(PublicLink)
+        .where(*eligible, PublicLink.is_active.is_(True), outside_schedule)
+        .values(is_active=False)
+    )
+    return (activated.rowcount or 0) + (deactivated.rowcount or 0)
 
 
 async def reorder_links(db: AsyncSession, link_ids: list[uuid.UUID]) -> list[PublicLink]:

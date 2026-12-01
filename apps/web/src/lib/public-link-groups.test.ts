@@ -27,6 +27,7 @@ function link(id: string, category: PublicLinkCategoryOut | null): PublicLinkOut
     icon_key: null,
     sort_order: 0,
     is_active: true,
+    schedule_paused_manually: false,
     starts_at: null,
     ends_at: null,
     created_at: "2026-01-01T00:00:00Z",

@@ -134,6 +134,7 @@ celery_app.conf.include = list(celery_app.conf.include or []) + [
     "api.services.discord_sync_tasks",
     "api.services.metrics_tasks",
     "api.services.incident_tasks",
+    "api.services.site_tasks",
     "api.services.observability_tasks",
 ]
 
@@ -141,6 +142,10 @@ celery_app.conf.beat_schedule = {
     "sync-gallery-drive-every-minute": {
         "task": "api.services.gallery_tasks.sync_gallery",
         "schedule": 60.0,
+    },
+    "sync-public-link-schedules-every-15s": {
+        "task": "api.services.site_tasks.sync_public_link_schedules",
+        "schedule": 15.0,
     },
     "sync-regulation-sources-every-minute": {
         "task": "api.services.regulation_tasks.sync_regulation_sources",

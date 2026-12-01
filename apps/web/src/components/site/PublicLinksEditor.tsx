@@ -9,14 +9,45 @@ import { GripVertical, Pencil, Trash2 } from "lucide-react";
 
 import type { PublicLinkCategoryOut, PublicLinkOut } from "@/lib/types";
 
+export function isPublicLinkScheduled(link: Pick<PublicLinkOut, "starts_at" | "ends_at">) {
+  return Boolean(link.starts_at || link.ends_at);
+}
+
+export function isPublicLinkActiveNow(link: PublicLinkOut, now = Date.now()) {
+  if (!isPublicLinkScheduled(link)) return link.is_active;
+  if (link.schedule_paused_manually) return false;
+
+  const startsAt = link.starts_at ? Date.parse(link.starts_at) : null;
+  const endsAt = link.ends_at ? Date.parse(link.ends_at) : null;
+  return (startsAt === null || startsAt <= now) && (endsAt === null || endsAt > now);
+}
+
+function publicLinkStatus(link: PublicLinkOut, now: number) {
+  if (!isPublicLinkScheduled(link)) {
+    return {
+      label: link.is_active ? "手動啟用" : "手動停用",
+      active: link.is_active,
+    };
+  }
+  if (link.schedule_paused_manually) return { label: "手動暫停", active: false };
+
+  const startsAt = link.starts_at ? Date.parse(link.starts_at) : null;
+  const endsAt = link.ends_at ? Date.parse(link.ends_at) : null;
+  if (startsAt !== null && startsAt > now) return { label: "等待啟用", active: false };
+  if (endsAt !== null && endsAt <= now) return { label: "排程已結束", active: false };
+  return { label: "排程公開中", active: true };
+}
+
 export function SortablePublicLinkRow({
   link,
+  now,
   disabled,
   onEdit,
   onDelete,
   onToggle,
 }: {
   link: PublicLinkOut;
+  now: number;
   disabled: boolean;
   onEdit: () => void;
   onDelete: () => void;
@@ -27,7 +58,8 @@ export function SortablePublicLinkRow({
     disabled,
     data: { type: "link", categoryId: link.category_id ?? null },
   });
-  const isManuallyEnabled = link.is_active;
+  const status = publicLinkStatus(link, now);
+  const scheduled = isPublicLinkScheduled(link);
 
   return (
     <div
@@ -61,11 +93,11 @@ export function SortablePublicLinkRow({
             <span
               className="rounded-full px-2 py-1"
               style={{
-                background: isManuallyEnabled ? "var(--success-dim)" : "var(--bg-surface)",
-                color: isManuallyEnabled ? "var(--success)" : "var(--text-secondary)",
+                background: status.active ? "var(--success-dim)" : "var(--bg-surface)",
+                color: status.active ? "var(--success)" : "var(--text-secondary)",
               }}
             >
-              {isManuallyEnabled ? "手動啟用" : "手動停用"}
+              {status.label}
             </span>
             {link.starts_at && (
               <span>啟用：{new Date(link.starts_at).toLocaleString("zh-TW")}</span>
@@ -84,7 +116,9 @@ export function SortablePublicLinkRow({
           <Trash2 size={14} aria-hidden /> 刪除
         </button>
         <button type="button" className="btn btn-sm btn-ghost justify-center" onClick={onToggle}>
-          {link.is_active ? "手動停用" : "手動啟用"}
+          {scheduled
+            ? (link.schedule_paused_manually ? "恢復排程" : "手動暫停")
+            : (link.is_active ? "手動停用" : "手動啟用")}
         </button>
       </div>
     </div>
@@ -121,6 +155,7 @@ export const linkTreeCollisionDetection: CollisionDetection = (args) => {
 export function SortablePublicLinkCategory({
   category,
   links,
+  now,
   disabled,
   onDelete,
   onEditLink,
@@ -129,6 +164,7 @@ export function SortablePublicLinkCategory({
 }: {
   category: PublicLinkCategoryOut;
   links: PublicLinkOut[];
+  now: number;
   disabled: boolean;
   onDelete: () => void;
   onEditLink: (link: PublicLinkOut) => void;
@@ -202,6 +238,7 @@ export function SortablePublicLinkCategory({
                 <SortablePublicLinkRow
                   key={link.id}
                   link={link}
+                  now={now}
                   disabled={disabled}
                   onEdit={() => onEditLink(link)}
                   onDelete={() => onDeleteLink(link)}
@@ -218,12 +255,14 @@ export function SortablePublicLinkCategory({
 
 export function UnassignedPublicLinks({
   links,
+  now,
   disabled,
   onEditLink,
   onDeleteLink,
   onToggleLink,
 }: {
   links: PublicLinkOut[];
+  now: number;
   disabled: boolean;
   onEditLink: (link: PublicLinkOut) => void;
   onDeleteLink: (link: PublicLinkOut) => void;
@@ -258,6 +297,7 @@ export function UnassignedPublicLinks({
               <SortablePublicLinkRow
                 key={link.id}
                 link={link}
+                now={now}
                 disabled={disabled}
                 onEdit={() => onEditLink(link)}
                 onDelete={() => onDeleteLink(link)}

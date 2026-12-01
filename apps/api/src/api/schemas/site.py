@@ -119,6 +119,7 @@ class PublicLinkBase(BaseModel):
     icon_key: str | None = Field(None, max_length=40)
     sort_order: int = 0
     is_active: bool = True
+    schedule_paused_manually: bool = False
     starts_at: AwareDatetime | None = None
     ends_at: AwareDatetime | None = None
 
@@ -145,11 +146,17 @@ class PublicLinkUpdate(BaseModel):
     icon_key: str | None = Field(None, max_length=40)
     sort_order: int | None = None
     is_active: bool | None = None
+    schedule_paused_manually: bool | None = None
     starts_at: AwareDatetime | None = None
     ends_at: AwareDatetime | None = None
 
     @model_validator(mode="after")
     def validate_schedule(self) -> PublicLinkUpdate:
+        if (
+            "schedule_paused_manually" in self.model_fields_set
+            and self.schedule_paused_manually is None
+        ):
+            raise ValueError("手動暫停狀態不可為 null")
         if (
             self.starts_at is not None
             and self.ends_at is not None

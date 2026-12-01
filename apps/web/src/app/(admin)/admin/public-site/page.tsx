@@ -53,7 +53,13 @@ import { uploadUrl } from "@/lib/config";
 import MarkdownBlock from "@/components/site/MarkdownBlock";
 import ArticleMarkdownEditor from "@/components/site/ArticleMarkdownEditor";
 import PublicNavIcon from "@/components/site/PublicNavIcon";
-import { linkTreeCollisionDetection, SortablePublicLinkCategory, UnassignedPublicLinks } from "@/components/site/PublicLinksEditor";
+import {
+  isPublicLinkActiveNow,
+  isPublicLinkScheduled,
+  linkTreeCollisionDetection,
+  SortablePublicLinkCategory,
+  UnassignedPublicLinks,
+} from "@/components/site/PublicLinksEditor";
 import AnimatedFileUpload from "@/components/ui/AnimatedFileUpload";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import DraftStatus from "@/components/ui/DraftStatus";
@@ -293,6 +299,7 @@ export default function PublicSiteAdminPage() {
   const [savingPage, setSavingPage] = useState(false);
   const [categories, setCategories] = useState<PublicLinkCategoryOut[]>([]);
   const [links, setLinks] = useState<PublicLinkOut[]>([]);
+  const [scheduleStatusNow, setScheduleStatusNow] = useState(0);
   const [candidates, setCandidates] = useState<PublicOfficerCandidateOut[]>([]);
   const [profiles, setProfiles] = useState<PublicOfficerProfileOut[]>([]);
   const [specialAgreement, setSpecialAgreement] = useState<PublicSpecialAgreementContent>(DEFAULT_SPECIAL_AGREEMENT_CONTENT);
@@ -347,6 +354,7 @@ export default function PublicSiteAdminPage() {
     category_id: "",
     icon_key: "",
     is_active: true,
+    schedule_paused_manually: false,
     starts_at: "",
     ends_at: "",
   });
@@ -398,6 +406,13 @@ export default function PublicSiteAdminPage() {
   }, [syncBlocksJson, syncThemeJson]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    setScheduleStatusNow(Date.now());
+    if (tab !== "links" || !links.some(isPublicLinkScheduled)) return;
+    const timer = window.setInterval(() => setScheduleStatusNow(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, [links, tab]);
 
 
   const saveSettingsFields = async (body: PublicSiteSettingsUpdate) => {
@@ -695,13 +710,15 @@ export default function PublicSiteAdminPage() {
     }
 
     try {
+      const hasSchedule = Boolean(startsAt || endsAt);
       const body = {
         title: linkDraft.title,
         url: linkDraft.url,
         description: linkDraft.description || null,
         category_id: linkDraft.category_id || null,
         icon_key: linkDraft.icon_key || null,
-        is_active: linkDraft.is_active,
+        is_active: hasSchedule ? true : linkDraft.is_active,
+        schedule_paused_manually: hasSchedule ? linkDraft.schedule_paused_manually : false,
         starts_at: startsAt,
         ends_at: endsAt,
       };
@@ -716,7 +733,7 @@ export default function PublicSiteAdminPage() {
         toast.success("連結已新增");
       }
       setEditingLinkId(null);
-      setLinkDraft({ title: "", url: "", description: "", category_id: "", icon_key: "", is_active: true, starts_at: "", ends_at: "" });
+      setLinkDraft({ title: "", url: "", description: "", category_id: "", icon_key: "", is_active: true, schedule_paused_manually: false, starts_at: "", ends_at: "" });
       await load();
     } catch (error) {
       displayError(error, editingLinkId ? "更新連結失敗" : "新增連結失敗");
@@ -834,6 +851,7 @@ export default function PublicSiteAdminPage() {
       category_id: link.category_id ?? "",
       icon_key: link.icon_key ?? "",
       is_active: link.is_active,
+      schedule_paused_manually: link.schedule_paused_manually,
       starts_at: toLocalDateTimeInput(link.starts_at),
       ends_at: toLocalDateTimeInput(link.ends_at),
     });
@@ -841,7 +859,7 @@ export default function PublicSiteAdminPage() {
 
   const cancelEditLink = () => {
     setEditingLinkId(null);
-    setLinkDraft({ title: "", url: "", description: "", category_id: "", icon_key: "", is_active: true, starts_at: "", ends_at: "" });
+    setLinkDraft({ title: "", url: "", description: "", category_id: "", icon_key: "", is_active: true, schedule_paused_manually: false, starts_at: "", ends_at: "" });
   };
 
   const persistLinkTree = async (
@@ -1010,7 +1028,7 @@ export default function PublicSiteAdminPage() {
   }
 
   const publishedPages = pages.filter((page) => page.is_published).length;
-  const activeLinks = links.filter((link) => link.is_active).length;
+  const activeLinks = links.filter((link) => isPublicLinkActiveNow(link, scheduleStatusNow)).length;
   const visibleOfficers = profiles.filter((profile) => profile.is_visible).length;
 
   return (
@@ -1575,9 +1593,21 @@ export default function PublicSiteAdminPage() {
                 </Field>
               </div>
               <p className="-mt-2 text-xs leading-5 text-[var(--text-muted)]">
-                時間使用此裝置的本機時區；留空代表不設定該時間。連結須手動啟用，且在排程時間範圍內才會公開顯示。
+                時間使用此裝置的本機時區；留空代表不設定該時間。排程會自動公開或下架，手動暫停會略過排程。
               </p>
-              <Toggle label="手動啟用" checked={linkDraft.is_active} onChange={(value) => setLinkDraft({ ...linkDraft, is_active: value })} />
+              {linkDraft.starts_at || linkDraft.ends_at ? (
+                <Toggle
+                  label="暫停自動排程"
+                  checked={linkDraft.schedule_paused_manually}
+                  onChange={(value) => setLinkDraft({ ...linkDraft, schedule_paused_manually: value })}
+                />
+              ) : (
+                <Toggle
+                  label="手動啟用"
+                  checked={linkDraft.is_active}
+                  onChange={(value) => setLinkDraft({ ...linkDraft, is_active: value })}
+                />
+              )}
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={createLink} className="btn btn-primary" disabled={savingLinkTree}>
                   {editingLinkId ? <Save size={16} aria-hidden /> : <Plus size={16} aria-hidden />}
@@ -1615,19 +1645,31 @@ export default function PublicSiteAdminPage() {
                         key={category.id}
                         category={category}
                         links={links.filter((link) => link.category_id === category.id)}
+                        now={scheduleStatusNow}
                         disabled={savingLinkTree}
                         onDelete={() => siteApi.deleteLinkCategory(category.id).then(load).catch((error) => displayError(error, "刪除類別失敗"))}
                         onEditLink={startEditLink}
                         onDeleteLink={(link) => void deleteLink(link)}
-                        onToggleLink={(link) => patchLink(link, { is_active: !link.is_active }).catch((error) => displayError(error, "更新連結失敗"))}
+                        onToggleLink={(link) => patchLink(
+                          link,
+                          isPublicLinkScheduled(link)
+                            ? { schedule_paused_manually: !link.schedule_paused_manually }
+                            : { is_active: !link.is_active },
+                        ).catch((error) => displayError(error, "更新連結失敗"))}
                       />
                     ))}
                     <UnassignedPublicLinks
                       links={links.filter((link) => !link.category_id)}
+                      now={scheduleStatusNow}
                       disabled={savingLinkTree}
                       onEditLink={startEditLink}
                       onDeleteLink={(link) => void deleteLink(link)}
-                      onToggleLink={(link) => patchLink(link, { is_active: !link.is_active }).catch((error) => displayError(error, "更新連結失敗"))}
+                      onToggleLink={(link) => patchLink(
+                        link,
+                        isPublicLinkScheduled(link)
+                          ? { schedule_paused_manually: !link.schedule_paused_manually }
+                          : { is_active: !link.is_active },
+                      ).catch((error) => displayError(error, "更新連結失敗"))}
                     />
                   </div>
                 </SortableContext>

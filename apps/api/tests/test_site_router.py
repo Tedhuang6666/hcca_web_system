@@ -105,12 +105,22 @@ async def test_public_links_respect_scheduled_visibility(db_session, client) -> 
         url="https://example.com/disabled",
         is_active=False,
     )
-    db_session.add_all([available, scheduled, expired, disabled])
+    scheduled_inactive_flag = PublicLink(
+        title="排程已到但狀態待同步",
+        url="https://example.com/scheduled-inactive-flag",
+        is_active=False,
+        starts_at=now - timedelta(minutes=1),
+        ends_at=now + timedelta(minutes=1),
+    )
+    db_session.add_all([available, scheduled, expired, disabled, scheduled_inactive_flag])
     await db_session.flush()
 
     resp = await client.get("/site/links")
     assert resp.status_code == 200
-    assert [link["id"] for link in resp.json()] == [str(available.id)]
+    assert {link["id"] for link in resp.json()} == {
+        str(available.id),
+        str(scheduled_inactive_flag.id),
+    }
 
 
 async def test_public_site_refreshes_links_when_bundle_is_cached(
@@ -380,6 +390,16 @@ async def test_admin_link_crud_flow(db_session, member_user, authed_client_facto
     assert updated.status_code == 200
     assert updated.json()["title"] == "IG（改）"
 
+    paused = await ac.patch(f"/site/admin/links/{link_id}", json={"is_active": False})
+    assert paused.status_code == 200
+    assert paused.json()["is_active"] is False
+    assert paused.json()["schedule_paused_manually"] is True
+
+    resumed = await ac.patch(f"/site/admin/links/{link_id}", json={"is_active": True})
+    assert resumed.status_code == 200
+    assert resumed.json()["is_active"] is True
+    assert resumed.json()["schedule_paused_manually"] is False
+
     invalid_schedule = await ac.patch(
         f"/site/admin/links/{link_id}",
         json={"starts_at": (ends_at + timedelta(days=1)).isoformat()},
@@ -459,9 +479,7 @@ async def test_admin_update_link_tree_persists_categories_membership_and_order(
         "/site/admin/links",
         json=_link_payload(title="第二連結", category_id=second_category.json()["id"]),
     )
-    unassigned_link = await ac.post(
-        "/site/admin/links", json=_link_payload(title="未分類連結")
-    )
+    unassigned_link = await ac.post("/site/admin/links", json=_link_payload(title="未分類連結"))
 
     updated = await ac.patch(
         "/site/admin/links/tree",

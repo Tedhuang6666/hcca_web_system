@@ -27835,6 +27835,11 @@ export interface components {
              */
             is_active: boolean;
             /**
+             * Schedule Paused Manually
+             * @default false
+             */
+            schedule_paused_manually: boolean;
+            /**
              * Sort Order
              * @default 0
              */
@@ -27872,6 +27877,11 @@ export interface components {
              * @default true
              */
             is_active: boolean;
+            /**
+             * Schedule Paused Manually
+             * @default false
+             */
+            schedule_paused_manually: boolean;
             /**
              * Sort Order
              * @default 0
@@ -27930,6 +27940,8 @@ export interface components {
             icon_key?: string | null;
             /** Is Active */
             is_active?: boolean | null;
+            /** Schedule Paused Manually */
+            schedule_paused_manually?: boolean | null;
             /** Sort Order */
             sort_order?: number | null;
             /** Starts At */
