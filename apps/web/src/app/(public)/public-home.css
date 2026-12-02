@@ -278,20 +278,19 @@
 .campus-calendar-chip { display: none; }
 .campus-calendar-count { display: inline-grid; min-width: 1.15rem; height: 1.15rem; place-items: center; border-radius: 999px; background: var(--public-soft); color: var(--public-secondary); font-size: 0.625rem; font-variant-numeric: tabular-nums; }
 .campus-calendar-span { display: block; min-height: 1.4rem; margin: 0.05rem 0 0.15rem; padding: 0.1rem 0.25rem; border-radius: 0.25rem; color: var(--public-secondary); background: var(--public-soft); font-size: 0.72rem; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
-.campus-calendar-span[data-prominence="primary"] { color: var(--public-bg); background: var(--public-text); font-weight: 750; }
+.campus-calendar-span[data-prominence="primary"] { color: var(--public-accent-text); background: var(--public-accent-soft); font-weight: 700; }
 .campus-calendar-span[data-continues-before] { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .campus-calendar-span[data-continues-after] { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .campus-calendar-more { display: block; margin-top: 2px; color: var(--public-muted); font-size: 0.6875rem; }
 .campus-calendar-list ul { margin: 0; padding: 0; border-top: var(--home-hairline); list-style: none; }
 .campus-calendar-list li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) 2.75rem; align-items: start; gap: 0.75rem; padding: 1rem 0.5rem; border-bottom: var(--home-hairline); }
-.campus-calendar-list li[data-prominence="primary"] { background: var(--public-soft); }
 .campus-calendar-list time { padding-top: 0.15rem; color: var(--public-accent-text); font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .campus-calendar-event { min-width: 0; }
 .campus-calendar-list .campus-meta { display: flex; flex-wrap: wrap; gap: 0 0.75rem; margin: 0 0 0.15rem; }
 .campus-calendar-list li a:not(.campus-calendar-add), .campus-calendar-list li strong { display: block; color: var(--public-text); font-weight: 600; line-height: 1.6; text-decoration: none; overflow-wrap: anywhere; }
 .campus-calendar-list li[data-prominence="primary"] a:not(.campus-calendar-add), .campus-calendar-list li[data-prominence="primary"] strong { font-weight: 750; }
 .campus-calendar-list li[data-prominence="secondary"] > div > a:not(.campus-calendar-add), .campus-calendar-list li[data-prominence="secondary"] > div > strong { color: var(--public-secondary); font-weight: 500; }
-.campus-calendar-priority { display: inline-block; margin: 0 0 0.2rem; padding: 0.05rem 0.4rem; border-radius: 999px; color: var(--public-bg); background: var(--public-text); font-size: 0.6875rem; font-weight: 700; }
+.campus-calendar-priority { display: inline-flex; align-items: center; gap: 0.25rem; margin: 0 0 0.2rem; color: var(--public-accent-text); font-size: 0.6875rem; font-weight: 700; line-height: 1.4; }
 .campus-calendar-list li a:not(.campus-calendar-add):hover { color: var(--public-accent-text); text-decoration: underline; text-underline-offset: 0.25em; }
 .campus-calendar-event-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem; }
 .campus-calendar-add { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; border-radius: 50%; color: var(--public-secondary); text-decoration: none; }
@@ -302,7 +301,7 @@
   .campus-calendar-grid th { padding-inline: 0.35rem; text-align: left; }
   .campus-calendar-grid td { height: 5.5rem; padding: 0.375rem; }
   .campus-calendar-chip { display: block; margin-top: 2px; color: var(--public-text); font-size: 0.75rem; line-height: 1.4; overflow-wrap: anywhere; }
-  .campus-calendar-chip[data-prominence="primary"] { font-weight: 750; }
+  .campus-calendar-chip[data-prominence="primary"] { color: var(--public-accent-text); font-weight: 700; }
   .campus-calendar-chip[data-prominence="secondary"] { color: var(--public-muted); font-weight: 400; }
   .campus-calendar-count { display: none; }
   .campus-calendar-list { max-height: 34rem; overflow-y: auto; }

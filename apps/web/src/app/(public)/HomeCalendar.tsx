@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarPlus, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import PublicLoadFailure from "@/components/site/PublicLoadFailure";
@@ -226,7 +226,7 @@ export default function HomeCalendar({ events, firstMonth }: {
                         <EventTime event={event} />
                         {event.location && <span>{event.location}</span>}
                       </p>
-                      {isPrimary(event) && <span className="campus-calendar-priority">重點</span>}
+                      {isPrimary(event) && <span className="campus-calendar-priority"><Star size={12} strokeWidth={2.25} aria-hidden />重點</span>}
                       {event.url ? <Link href={event.url}>{event.title}</Link> : <strong>{event.title}</strong>}
                       {event.related_links && event.related_links.length > 0 && (
                         <div className="campus-calendar-subscribe">
