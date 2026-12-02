@@ -113,13 +113,18 @@ export default function BudgetWorkspace({ ledgerId, periods, orgs, canManage, ca
       {budgets.length > 0 && <label>目前預算<select className="input" disabled={loading || importing} value={detail?.id || ""} onChange={(event) => { setShowRecords(false); setImportResult(null); void load(event.target.value).catch(() => undefined); }}>{budgets.map((budget) => <option key={budget.id} value={budget.id}>{budget.name}</option>)}</select></label>}
       {detail && <div className="finance-simple__publication"><span>{detail.is_public ? "已公開" : "未公開"}</span>{detail.is_public && <a className="btn btn-secondary" href={`/public/budgets/${detail.id}`} target="_blank" rel="noreferrer">查看公開頁</a>}{canPublish && <button className="btn btn-secondary" disabled={publishing || importing || loading} onClick={() => void togglePublication()}>{detail.is_public ? "停止公開" : "公開資料"}</button>}</div>}
     </div>
-    {canManage && periods.some((period) => !period.is_closed) && <details className="budget-workbook__import" open={uploadOpen || (!loading && !detail)} onToggle={(event) => setUploadOpen(event.currentTarget.open)}><summary>上傳更新預算 Excel</summary><form ref={uploadFormRef} className="finance-simple__upload" onSubmit={(event) => void upload(event)}>
+    {canManage && periods.some((period) => !period.is_closed) && <details className="budget-workbook__import" open={uploadOpen || (!loading && !detail)} onToggle={(event) => setUploadOpen(event.currentTarget.open)}><summary>匯入已核准預算</summary><form ref={uploadFormRef} className="finance-simple__upload finance-budget__upload-form" onSubmit={(event) => void upload(event)}>
+      <header className="finance-budget__upload-intro"><h2>更新公開預算</h2><p>這份預算已完成核准；匯入後會立即更新並公開，已登記的收支與收據會保留。</p></header>
       <label>會計期間<select className="input" required disabled={importing} value={periodId} onChange={(event) => setPeriodId(event.target.value)}><option value="">選擇期間</option>{periods.filter((period) => !period.is_closed).map((period) => <option key={period.id} value={period.id}>{period.name}</option>)}</select></label>
       <label>Excel 預算檔<input ref={fileRef} className="input" type="file" required disabled={importing} accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(event) => { setFile(event.target.files?.[0] || null); setImportResult(null); }} /></label>
       <label>更新方式<select className="input" disabled={importing} value={fullSnapshot ? "full" : "additions"} onChange={(event) => setFullSnapshot(event.target.value === "full")}><option value="full">完整總表：取代目前預算</option><option value="additions">僅新增項目：累加預算</option></select></label>
-      <button className="btn btn-primary" disabled={loading || importing || !file || !periodId}>{importing ? "解析與更新中…" : "上傳並公開"}</button>
-      {target && <p>更新「{target.name}」；已登記收支與收據會保留。</p>}
-      {!fullSnapshot && <p>僅含新增項目的檔案才使用累加；重複上傳會再次計入。</p>}
+      <div className="finance-budget__upload-footer">
+        <div className="finance-budget__upload-notes">
+          {target && <p>本次將更新「{target.name}」。</p>}
+          {!fullSnapshot && <p className="finance-budget__upload-additions">只匯入尚未登記的新增項目；再次上傳同一檔案會重複累加。</p>}
+        </div>
+        <button className="btn btn-primary" disabled={loading || importing || !file || !periodId}>{importing ? "解析與更新中…" : "匯入並更新公開預算"}</button>
+      </div>
     </form></details>}
     {error && <div className="finance-simple__error" role="alert"><p>{error}</p><button className="btn btn-secondary" onClick={() => void load(detail?.id).catch(() => undefined)}>重新載入</button></div>}
     {importResult && <div className="finance-simple__import-result" role="status"><p>已更新 {importResult.expenses} 筆支出預算、{importResult.incomes} 筆收入預算。</p>{importResult.skipped.length > 0 && <details><summary>有 {importResult.skipped.length} 列未匯入</summary><ul>{importResult.skipped.map((row) => <li key={row}>{row}</li>)}</ul></details>}</div>}

@@ -27,14 +27,14 @@ describe("simple budget workspace", () => {
     await screen.findByText("收支總表");
     expect(screen.queryByText("建立追加草案")).not.toBeInTheDocument();
     expect(screen.queryByText("預算版本與草案編輯")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByText("上傳更新預算 Excel"));
+    await userEvent.click(screen.getByText("匯入已核准預算"));
     const file = new File(["xlsx"], "115年度上學期第二次追加預算.xlsx", { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     await userEvent.upload(screen.getByLabelText("Excel 預算檔"), file);
     expect((screen.getByLabelText("Excel 預算檔") as HTMLInputElement).files?.[0]).toBe(file);
     expect(screen.getByLabelText("會計期間")).toHaveValue("period");
     // JSDOM does not update native file-input validity. Native submission is
     // covered by the real-browser upload; dispatch the React form event here.
-    fireEvent.submit(screen.getByRole("button", { name: "上傳並公開" }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: "匯入並更新公開預算" }).closest("form")!);
     await waitFor(() => expect(financeApi.importBudget).toHaveBeenCalledWith("ledger", { file, period_id: "period", name: "學期預算", budget_id: "budget", full_snapshot: true }));
     expect(await screen.findByText("已更新 46 筆支出預算、10 筆收入預算。")).toBeVisible();
   });
@@ -42,11 +42,11 @@ describe("simple budget workspace", () => {
     vi.mocked(financeApi.importBudget).mockRejectedValueOnce(new Error("找不到預算表欄位"));
     render(<BudgetWorkspace {...props} />);
     await screen.findByText("收支總表");
-    await userEvent.click(screen.getByText("上傳更新預算 Excel"));
+    await userEvent.click(screen.getByText("匯入已核准預算"));
     const file = new File(["xlsx"], "預算.xlsx");
     await userEvent.upload(screen.getByLabelText("Excel 預算檔"), file);
-    fireEvent.submit(screen.getByRole("button", { name: "上傳並公開" }).closest("form")!);
+    fireEvent.submit(screen.getByRole("button", { name: "匯入並更新公開預算" }).closest("form")!);
     expect(await screen.findByRole("alert")).toHaveTextContent("找不到預算表欄位");
-    expect(screen.getByRole("button", { name: "上傳並公開" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "匯入並更新公開預算" })).toBeEnabled();
   });
 });
