@@ -86,6 +86,22 @@ async def test_agency_and_activity_pages_list_only_their_own_schedule(client, db
     assert event["url"] == f"/agencies/{agency.slug}/activities/{ball.id}"
 
 
+async def test_activity_needs_a_topic_from_the_agency_to_be_public(client, db_session) -> None:
+    # 活動負責人自己填了主辦機關，但機關沒有對應主題：不能借機關名義公開
+    agency = await _agency(db_session, f"exec-{uuid.uuid4().hex[:6]}")
+    other = await _agency(db_session, f"other-{uuid.uuid4().hex[:6]}")
+    project = Project(title="冒名活動", project_type="general", agency_id=agency.id)
+    db_session.add(project)
+    await db_session.flush()
+    db_session.add(AgencyCalendarTopic(agency_id=other.id, name="冒名活動", project_id=project.id))
+    await db_session.flush()
+
+    page = (await client.get(f"/agencies/{agency.slug}")).json()
+    assert page["activities"] == []
+    response = await client.get(f"/agencies/{agency.slug}/activities/{project.id}")
+    assert response.status_code == 404
+
+
 async def test_unpublished_agency_hides_its_activities(client, db_session) -> None:
     agency = await _agency(db_session, f"draft-{uuid.uuid4().hex[:6]}")
     agency.is_published = False

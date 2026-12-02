@@ -15,12 +15,20 @@ from api.schemas.agency import AgencyActivityItem
 
 
 def public_projects(agency_id: uuid.UUID) -> Select[tuple[Project]]:
-    """機關底下可公開的活動；主題設為「僅內部」的活動整個不公開。"""
-    internal = select(AgencyCalendarTopic.id).where(
-        AgencyCalendarTopic.project_id == Project.id, AgencyCalendarTopic.is_public.is_(False)
+    """機關底下可公開的活動。
+
+    活動負責人不需機關權限就能填主辦機關，所以只看 agency_id 不夠：必須有該機關的公開主題
+    對應此活動（主題只有機關維護者能建立或對應），設為「僅內部」就整個不公開。
+    """
+    topic = select(AgencyCalendarTopic.id).where(
+        AgencyCalendarTopic.project_id == Project.id, AgencyCalendarTopic.agency_id == agency_id
     )
+    internal = topic.where(AgencyCalendarTopic.is_public.is_(False))
     return select(Project).where(
-        Project.agency_id == agency_id, Project.is_active.is_(True), ~internal.exists()
+        Project.agency_id == agency_id,
+        Project.is_active.is_(True),
+        topic.exists(),
+        ~internal.exists(),
     )
 
 
