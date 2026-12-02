@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 
+import AgencyActivities from "@/components/agencies/AgencyActivities";
 import AgencyLink from "@/components/agencies/AgencyLink";
+import AgencySchedule, { entryTime, lastDay, sortEntries } from "@/components/agencies/AgencySchedule";
 import MarkdownBlock from "@/components/site/MarkdownBlock";
 import PublicOfficerDirectory from "@/components/site/PublicOfficerDirectory";
 import {
@@ -18,7 +20,7 @@ import {
   type AgencyEntryKind,
 } from "@/lib/agency-meta";
 import type { AgencyEntryOut, AgencyLinkedRecord, AgencyPublicOut } from "@/lib/types";
-import { taipeiDate, taipeiTime } from "@/lib/calendar";
+import { taipeiDate } from "@/lib/calendar";
 
 const MEMBER_HEADING = {
   executive: "團隊成員",
@@ -29,7 +31,9 @@ const MEMBER_HEADING = {
 } as const;
 
 // 日期在左的條列；其餘類型以內容為主。
-const ROW_KINDS = new Set<AgencyEntryKind>(["session", "achievement", "document", "meeting", "event"]);
+const ROW_KINDS = new Set<AgencyEntryKind>(["session", "achievement", "document", "meeting"]);
+// 機關日程先列這幾筆，其餘收起
+const SCHEDULE_PREVIEW = 8;
 const NEGATIVE = new Set(["rejected", "dismissed", "withdrawn"]);
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -48,17 +52,6 @@ function Status({ value, label }: { value: string | null | undefined; label?: st
       {label ?? STATUS_LABEL[value as keyof typeof STATUS_LABEL] ?? value}
     </span>
   );
-}
-
-function entryTimeLabel(entry: AgencyEntryOut): string {
-  if (entry.time_slots?.length) {
-    return entry.time_slots
-      .map((slot) => `${slot.start_time.slice(0, 5)}–${slot.end_time.slice(0, 5)}`)
-      .join("、");
-  }
-  return entry.starts_at
-    ? `${taipeiTime(entry.starts_at)}${entry.ends_at ? `–${taipeiTime(entry.ends_at)}` : ""}`
-    : "";
 }
 
 function EntryBody({ entry }: { entry: AgencyEntryOut }) {
@@ -93,7 +86,7 @@ function EntryList({ entries, kind }: { entries: AgencyEntryOut[]; kind: AgencyE
           {dated && (
             <time className="agency-meta" dateTime={entry.occurred_on ?? undefined}>
               {entry.occurred_on ? formatTwDate(entry.occurred_on) : ""}
-              {entryTimeLabel(entry) ? `　${entryTimeLabel(entry)}` : ""}
+              {entryTime(entry) ? `　${entryTime(entry)}` : ""}
             </time>
           )}
           <div className="agency-item">
@@ -175,38 +168,6 @@ function Decisions({ entries, records }: { entries: AgencyEntryOut[]; records: A
   );
 }
 
-/** 只列今天以後的日程，依活動（主題）合併，每個活動顯示下一個日期。 */
-function UpcomingActivities({ entries, topicNames }: { entries: AgencyEntryOut[]; topicNames: Record<string, string> }) {
-  const today = taipeiDate(new Date());
-  const groups = new Map<string, { name: string; next: AgencyEntryOut; more: number }>();
-  for (const entry of entries
-    .filter((item) => item.occurred_on && (item.end_on ?? item.occurred_on) >= today)
-    .sort((a, b) => (a.occurred_on ?? "").localeCompare(b.occurred_on ?? "") || (a.starts_at ?? "").localeCompare(b.starts_at ?? ""))) {
-    // 依主題名稱分組：活動自動建立的主題可能與手動建立的同名主題並存。
-    const topic = entry.topic_id ? topicNames[entry.topic_id] : undefined;
-    const key = topic ? `topic:${topic}` : `entry:${entry.id}`;
-    const group = groups.get(key);
-    if (group) group.more += 1;
-    else groups.set(key, { name: topic ?? entry.title, next: entry, more: 0 });
-  }
-  const rows = [...groups.values()].slice(0, 6);
-  if (rows.length === 0) return null;
-  return (
-    <ul className="agency-upcoming">
-      {rows.map(({ name, next, more }) => (
-        <li key={next.id}>
-          <time className="agency-meta" dateTime={next.occurred_on ?? undefined}>
-            {formatTwDate(next.occurred_on)}{entryTimeLabel(next) ? `　${entryTimeLabel(next)}` : ""}
-          </time>
-          <h3>{name}</h3>
-          {name !== next.title && <p className="agency-summary">{next.title}</p>}
-          {more > 0 && <p className="agency-meta">之後還有 {more} 個日程</p>}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function DelegationStages({ proposals }: { proposals: AgencyEntryOut[] }) {
   return (
     <ol className="agency-stages">
@@ -230,7 +191,18 @@ export default function AgencyPage({ data }: { data: AgencyPublicOut }) {
     "event",
     ...(branch === "judicial" ? ["procedure", "template", "decision"] as const : branch === "delegation" ? ["proposal"] as const : []),
   ]);
-  const upcoming = grouped.event && <UpcomingActivities entries={grouped.event} topicNames={data.topic_names ?? {}} />;
+  const today = taipeiDate(new Date());
+  // 機關自己的日程只列今天以後；屬於活動的日程在各活動頁
+  const schedule = sortEntries(grouped.event ?? []).filter((entry) => lastDay(entry) >= today);
+  const activities = data.activities ?? [];
+  const otherKinds = BRANCH_KINDS[branch].filter((kind) => !custom.has(kind) && grouped[kind]);
+  const contents = [
+    activities.length > 0 && { id: "activities", label: "活動" },
+    schedule.length > 0 && { id: "event", label: "重要日程" },
+    ...otherKinds.map((kind) => ({ id: kind, label: KIND_META[kind].label })),
+    members.length > 0 && { id: "members", label: MEMBER_HEADING[branch] },
+    agency.contact_md && { id: "contact", label: "聯絡方式" },
+  ].filter((item): item is { id: string; label: string } => Boolean(item));
   const membersSection = members.length > 0 && (
     <Section id="members" title={MEMBER_HEADING[branch]}>
       <PublicOfficerDirectory officers={members} />
@@ -240,9 +212,15 @@ export default function AgencyPage({ data }: { data: AgencyPublicOut }) {
   return (
     <div className="agency" data-branch={branch}>
       <header className="public-page-head agency-head">
-        <p className="agency-meta">{BRANCH_META[branch].label}</p>
-        <h1 className="text-3xl font-bold">{agency.name}</h1>
+        <Link href="/agencies" className="agency-back"><ArrowLeft size={16} aria-hidden />自治機關</Link>
+        <h1 className="agency-title">{agency.name}</h1>
         {agency.tagline && <p className="agency-tagline">{agency.tagline}</p>}
+        <p className="agency-meta">{BRANCH_META[branch].label}</p>
+        {contents.length > 2 && (
+          <nav className="agency-toc" aria-label="本頁內容">
+            {contents.map((item) => <a key={item.id} href={`#${item.id}`}>{item.label}</a>)}
+          </nav>
+        )}
       </header>
 
       {(agency.intro_md || agency.mandate_md) && (
@@ -257,7 +235,23 @@ export default function AgencyPage({ data }: { data: AgencyPublicOut }) {
         </div>
       )}
 
-      {upcoming && <Section id="event" title="近期活動">{upcoming}</Section>}
+      {activities.length > 0 && (
+        <Section id="activities" title="活動">
+          <AgencyActivities activities={activities} slug={agency.slug} today={today} />
+        </Section>
+      )}
+
+      {schedule.length > 0 && (
+        <Section id="event" title="重要日程">
+          <AgencySchedule entries={schedule.slice(0, SCHEDULE_PREVIEW)} today={today} topicNames={data.topic_names ?? {}} />
+          {schedule.length > SCHEDULE_PREVIEW && (
+            <details className="agency-more">
+              <summary>其餘 {schedule.length - SCHEDULE_PREVIEW} 個日程</summary>
+              <AgencySchedule entries={schedule.slice(SCHEDULE_PREVIEW)} today={today} topicNames={data.topic_names ?? {}} />
+            </details>
+          )}
+        </Section>
+      )}
 
       {branch === "executive" && membersSection}
 
@@ -297,7 +291,7 @@ export default function AgencyPage({ data }: { data: AgencyPublicOut }) {
         </Section>
       )}
 
-      {BRANCH_KINDS[branch].filter((kind) => !custom.has(kind) && grouped[kind]).map((kind) => (
+      {otherKinds.map((kind) => (
         <Section key={kind} id={kind} title={KIND_META[kind].label}>
           <EntryList entries={grouped[kind] ?? []} kind={kind} />
         </Section>

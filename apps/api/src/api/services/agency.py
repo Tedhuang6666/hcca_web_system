@@ -8,7 +8,7 @@ from datetime import datetime, time, timedelta
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.core.clock import TAIPEI
+from api.core.clock import TAIPEI, local_today
 from api.core.permission_codes import PermissionCode
 from api.models.agency import (
     AgencyBranch,
@@ -24,13 +24,16 @@ from api.models.project import Project
 from api.models.user import User
 from api.schemas.agency import (
     BRANCH_ENTRY_KINDS,
+    AgencyActivityOut,
     AgencyEntryCreate,
     AgencyEntryOut,
     AgencyLinkedRecord,
+    AgencyListItem,
     AgencyManageOut,
     AgencyProfileOut,
     AgencyPublicOut,
 )
+from api.services import agency_activities as activities
 from api.services import site as site_svc
 from api.services.org import get_org_descendant_ids
 from api.services.permission import get_user_permission_codes, get_user_permission_codes_by_org
@@ -335,12 +338,16 @@ async def get_public_proposal(db: AsyncSession, proposal_id: uuid.UUID) -> Counc
     )
 
 
-async def get_public(db: AsyncSession, slug: str) -> AgencyPublicOut | None:
-    agency = await db.scalar(
+async def _published(db: AsyncSession, slug: str) -> AgencyProfile | None:
+    return await db.scalar(
         select(AgencyProfile).where(
             AgencyProfile.slug == slug, AgencyProfile.is_published.is_(True)
         )
     )
+
+
+async def get_public(db: AsyncSession, slug: str) -> AgencyPublicOut | None:
+    agency = await _published(db, slug)
     if agency is None:
         return None
     members = []
@@ -353,10 +360,47 @@ async def get_public(db: AsyncSession, slug: str) -> AgencyPublicOut | None:
             AgencyCalendarTopic.agency_id == agency.id, AgencyCalendarTopic.is_public.is_(True)
         )
     )
+    owners = await activities.entry_owners(db, agency.id)
+    projects = (
+        await db.scalars(activities.public_projects(agency.id).order_by(Project.created_at))
+    ).all()
+    today = local_today()
     return AgencyPublicOut(
         agency=AgencyProfileOut.model_validate(agency),
-        entries=[AgencyEntryOut.model_validate(entry) for entry in entries],
+        # 活動的日程（含已取消、未公開活動的）只在活動頁出現
+        entries=[AgencyEntryOut.model_validate(e) for e in entries if e.id not in owners],
         members=members,
         linked_records=await _linked_records(db, AgencyBranch(agency.branch)),
         topic_names={topic_id: name for topic_id, name in topics.all()},
+        activities=[
+            activities.summarize(p, (e for e in entries if owners.get(e.id) == p.id), today)
+            for p in projects
+        ],
+    )
+
+
+async def get_public_activity(
+    db: AsyncSession, slug: str, project_id: uuid.UUID
+) -> AgencyActivityOut | None:
+    agency = await _published(db, slug)
+    if agency is None:
+        return None
+    project = await db.scalar(activities.public_projects(agency.id).where(Project.id == project_id))
+    if project is None:
+        return None
+    owners = await activities.entry_owners(db, agency.id)
+    entries = sorted(
+        (
+            e
+            for e in await list_entries(db, agency.id, published_only=True)
+            if owners.get(e.id) == project.id
+        ),
+        key=activities.entry_order,
+    )
+    return AgencyActivityOut(
+        agency=AgencyListItem.model_validate(agency),
+        activity=activities.summarize(project, entries, local_today()),
+        description=project.description,
+        location=project.location,
+        entries=[AgencyEntryOut.model_validate(e) for e in entries],
     )

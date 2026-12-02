@@ -10,15 +10,22 @@
 .agency { display: grid; gap: clamp(3rem, 5vw, 4rem); }
 /* grid 子項預設 min-width:auto，會被議案表格撐寬 */
 .agency > * { min-width: 0; }
-.agency :is(a, button):focus-visible, .agency-hub a:focus-visible { outline: 2px solid var(--public-focus); outline-offset: 4px; }
+.agency :is(a, button, summary):focus-visible, .agency-hub a:focus-visible { outline: 2px solid var(--public-focus); outline-offset: 4px; }
 .agency-meta { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; color: var(--public-muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .agency-empty { margin: 0; padding-block: 1.5rem; color: var(--public-muted); }
 .agency-status { color: var(--public-accent-text); font-weight: 700; }
 .agency-status.is-muted { color: var(--public-secondary); }
 .agency-nowrap { white-space: nowrap; }
 
-.agency-head h1 { margin: 0.25rem 0 0; }
-.agency-tagline { max-width: 40rem; margin: 0.75rem 0 0; color: var(--public-secondary); line-height: 1.8; }
+.agency-head { display: grid; justify-items: start; gap: 0.75rem; }
+.agency-head .agency-back { margin: 0; }
+.agency-title { margin: 0; font-size: clamp(2rem, 4.2vw, 2.75rem); font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+.agency-tagline { max-width: 40rem; margin: 0; color: var(--public-secondary); font-size: 1.0625rem; line-height: 1.8; }
+/* 本頁目錄：純文字錨點，細線上下收束 */
+.agency-toc { display: flex; flex-wrap: wrap; gap: 0 1.5rem; justify-self: stretch; margin-top: 0.5rem; border-block: var(--agency-hairline); }
+.agency-toc a { display: inline-flex; align-items: center; min-height: 44px; color: var(--public-secondary); font-size: 0.9375rem; text-decoration: none; }
+.agency-toc a:hover { color: var(--public-accent-text); text-decoration: underline; text-underline-offset: 0.35em; }
+.agency-section { scroll-margin-top: 5rem; }
 
 .agency-intro { display: grid; gap: 1.5rem; line-height: 1.9; }
 @media (min-width: 900px) { .agency-intro:has(.agency-mandate) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
@@ -38,11 +45,47 @@
 @media (min-width: 640px) { .agency-list.is-dated > li { grid-template-columns: 7rem minmax(0, 1fr); align-items: baseline; } }
 .agency-item { min-width: 0; }
 
-/* 近期活動：每個活動一格，只放下一個日期 */
-.agency-upcoming { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; background: var(--public-border); border: var(--agency-hairline); }
-@media (min-width: 640px) { .agency-upcoming { grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); } }
-.agency-upcoming > li { display: grid; align-content: start; gap: 0.35rem; padding: 1.25rem; background: var(--public-bg, #fff); }
-.agency-upcoming h3 { margin: 0; }
+/* 日期欄：大號等寬日數＋小字星期，活動列與日程共用 */
+.agency-day-num { font-size: clamp(1.375rem, 2.6vw, 1.75rem); font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.agency-day-weekday { color: var(--public-muted); font-size: 0.8125rem; }
+
+/* 活動：整列可點，日期在左 */
+.agency-activities, .agency-ended, .agency-schedule-list { margin: 0; padding: 0; list-style: none; }
+.agency-activities { border-top: var(--agency-hairline); }
+.agency-activity { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; gap: 0 1rem; align-items: start; padding-block: 1.25rem; border-bottom: var(--agency-hairline); color: var(--public-text); text-decoration: none; }
+@media (min-width: 640px) { .agency-activity { grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 0 1.5rem; } }
+.agency-activity-date { display: grid; gap: 0.375rem; padding-top: 0.125rem; }
+.agency-activity-body { display: grid; gap: 0.375rem; min-width: 0; }
+.agency-activity-title { font-size: clamp(1.125rem, 2vw, 1.375rem); font-weight: 700; line-height: 1.4; text-wrap: balance; }
+.agency-activity-next { color: var(--public-secondary); font-size: 0.9375rem; line-height: 1.7; }
+.agency-activity > svg { margin-top: 0.25rem; color: var(--public-muted); transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms; }
+.agency-activity:hover .agency-activity-title { color: var(--public-accent-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.25em; }
+.agency-activity:hover > svg { color: var(--public-accent-text); transform: translateX(4px); }
+.agency-section .agency-subhead { margin: 2.5rem 0 0; padding-bottom: 0.5rem; border-bottom: 1px solid var(--public-text); font-size: 0.9375rem; font-weight: 700; }
+.agency-ended a { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; min-height: 44px; padding-block: 0.75rem; border-bottom: var(--agency-hairline); color: var(--public-secondary); text-decoration: none; }
+.agency-ended-title { font-weight: 600; }
+.agency-ended a:hover .agency-ended-title { color: var(--public-accent-text); text-decoration: underline; text-underline-offset: 0.25em; }
+
+/* 日程：依月份分段 */
+.agency-schedule { display: grid; gap: 2rem; }
+.agency-schedule-month { margin: 0; padding-bottom: 0.5rem; border-bottom: 1px solid var(--public-text); font-size: 0.9375rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.agency-schedule-list > li { display: grid; grid-template-columns: 4.75rem minmax(0, 1fr); gap: 0.25rem 1rem; padding-block: 1rem; border-bottom: var(--agency-hairline); }
+@media (min-width: 640px) { .agency-schedule-list > li { grid-template-columns: 6.5rem minmax(0, 1fr) auto; gap: 0 1.5rem; align-items: baseline; } }
+.agency-schedule-day { display: flex; align-items: baseline; gap: 0.5rem; }
+.agency-schedule-body { min-width: 0; }
+.agency-schedule-body > .agency-meta { margin-top: 0.25rem; }
+.agency-schedule-title { margin: 0; font-size: 1.0625rem; font-weight: 600; line-height: 1.6; }
+.agency-schedule-state { grid-column: 2; color: var(--public-muted); font-size: 0.8125rem; }
+@media (min-width: 640px) { .agency-schedule-state { grid-column: auto; } }
+.agency-schedule-list > li[data-state="past"] :is(.agency-day-num, .agency-schedule-title) { color: var(--public-secondary); font-weight: 400; }
+.agency-schedule-list > li[data-state="next"] :is(.agency-day-num, .agency-schedule-state) { color: var(--public-accent-text); font-weight: 700; }
+.agency-more { margin-top: 1rem; }
+.agency-more > summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--public-secondary); font-size: 0.9375rem; text-decoration: underline; text-underline-offset: 0.3em; cursor: pointer; }
+.agency-more > summary:hover { color: var(--public-accent-text); }
+.agency-more[open] > summary { margin-bottom: 1.5rem; }
+.agency-past { margin: 0 0 2rem; }
+.agency-prose { max-width: 46rem; margin: 0; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .agency-activity > svg { transition: none; } }
 .agency-item > .agency-meta { margin-top: 0.25rem; }
 
 .agency-link { margin-top: 0.75rem; }

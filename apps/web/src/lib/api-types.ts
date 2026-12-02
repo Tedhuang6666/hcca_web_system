@@ -1974,6 +1974,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agencies/{slug}/activities/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 活動頁 */
+        get: operations["get_public_activity_agencies__slug__activities__project_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/analytics/announcements/participation": {
         parameters: {
             query?: never;
@@ -13001,6 +13018,45 @@ export interface paths {
         options?: never;
         head?: never;
         /** Admin Update Subscription */
+        /** AgencyActivityItem */
+        AgencyActivityItem: {
+            /** Ends On */
+            ends_on: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Next On */
+            next_on: string | null;
+            /** Next Starts At */
+            next_starts_at: string | null;
+            /** Next Title */
+            next_title: string | null;
+            /** Project Type */
+            project_type: string;
+            /** Starts On */
+            starts_on: string | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /** Total Count */
+            total_count: number;
+            /** Upcoming Count */
+            upcoming_count: number;
+        };
+        /** AgencyActivityOut */
+        AgencyActivityOut: {
+            activity: components["schemas"]["AgencyActivityItem"];
+            agency: components["schemas"]["AgencyListItem"];
+            /** Description */
+            description: string | null;
+            /** Entries */
+            entries: components["schemas"]["AgencyEntryOut"][];
+            /** Location */
+            location: string | null;
+        };
         patch: operations["admin_update_subscription_webhooks__subscription_id__patch"];
         trace?: never;
     };
@@ -13457,6 +13513,8 @@ export interface components {
         AgencyEntryUpdate: {
             /** Body Md */
             body_md?: string | null;
+            /** Activities */
+            activities?: components["schemas"]["AgencyActivityItem"][];
             /** Emphasis Audience */
             emphasis_audience?: ("none" | "all" | "agency_members") | null;
             /** End On */
@@ -37692,6 +37750,38 @@ export interface operations {
             200: {
                 headers: {
                     [name: string]: unknown;
+    get_public_activity_agencies__slug__activities__project_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgencyActivityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
                 };
                 content: {
                     "application/json": {

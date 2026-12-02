@@ -110,7 +110,9 @@ async def _agency_entries(db: AsyncSession, start: date, end: date) -> list[Cale
                     location=entry.location,
                     title=entry.title,
                     summary=entry.summary,
-                    url=f"/agencies/{quote(agency.slug)}#{entry.kind}",
+                    url=f"/agencies/{quote(agency.slug)}/activities/{topic.project_id}"
+                    if topic and topic.project_id
+                    else f"/agencies/{quote(agency.slug)}#{entry.kind}",
                     source_name=agency.name,
                     branch=agency.branch,
                     topic_name=topic.name if topic else None,

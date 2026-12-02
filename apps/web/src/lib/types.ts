@@ -22,6 +22,8 @@ export type {
   AgencyEntryCreate,
   AgencyEntryOut,
   AgencyEntryUpdate,
+  AgencyActivityItem,
+  AgencyActivityOut,
   AgencyLinkedRecord,
   AgencyListItem,
   AgencyManageOut,

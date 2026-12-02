@@ -25,6 +25,7 @@ from api.models.agency import (
 )
 from api.models.user import User
 from api.schemas.agency import (
+    AgencyActivityOut,
     AgencyCalendarTopicCreate,
     AgencyCalendarTopicOut,
     AgencyEntryCreate,
@@ -630,6 +631,14 @@ async def get_public_proposal(proposal_id: uuid.UUID, db: DbDep) -> object:
     if proposal is None:
         raise HTTPException(status_code=404, detail="議案不存在或尚未受理")
     return proposal
+
+
+@router.get("/{slug}/activities/{project_id}", response_model=AgencyActivityOut, summary="活動頁")
+async def get_public_activity(slug: str, project_id: uuid.UUID, db: DbDep) -> AgencyActivityOut:
+    page = await agency_svc.get_public_activity(db, slug, project_id)
+    if page is None:
+        raise HTTPException(status_code=404, detail="活動頁不存在")
+    return page
 
 
 @router.get("/{slug}", response_model=AgencyPublicOut, summary="公開機關專頁")

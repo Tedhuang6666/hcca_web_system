@@ -355,10 +355,34 @@ class AgencyPublicMemberOut(BaseModel):
     org_name: str
 
 
+class AgencyActivityItem(BaseModel):
+    id: uuid.UUID
+    title: str
+    project_type: str
+    status: str
+    starts_on: date | None
+    ends_on: date | None
+    next_on: date | None
+    next_title: str | None
+    next_starts_at: datetime | None
+    upcoming_count: int
+    total_count: int
+
+
 class AgencyPublicOut(BaseModel):
     agency: AgencyProfileOut
+    # 機關自己的項目；屬於活動的日程改列在活動頁
     entries: list[AgencyEntryOut]
     members: list[AgencyPublicMemberOut]
     linked_records: list[AgencyLinkedRecord]
-    # 公開主題（活動）名稱，供近期活動分組
+    # 公開主題名稱，標示機關日程的分類
     topic_names: dict[uuid.UUID, str] = Field(default_factory=dict)
+    activities: list[AgencyActivityItem] = Field(default_factory=list)
+
+
+class AgencyActivityOut(BaseModel):
+    agency: AgencyListItem
+    activity: AgencyActivityItem
+    description: str | None
+    location: str | None
+    entries: list[AgencyEntryOut]
