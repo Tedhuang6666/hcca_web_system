@@ -3,10 +3,13 @@ import { beforeEach, expect, it, vi } from "vitest";
 import SupplementOrders from "./SupplementOrders";
 
 const api = vi.hoisted(() => ({ listSupplementOrders: vi.fn(), setOrderPaid: vi.fn(), rejoinSupplementOrder: vi.fn(), downloadSupplementReceipt: vi.fn() }));
+const confirmation = vi.hoisted(() => ({ confirmAction: vi.fn(async () => true) }));
 vi.mock("@/lib/api", () => ({ shopApi: api, apiErrorMessage: (_: unknown, fallback: string) => fallback }));
+vi.mock("@/components/ui/ConfirmDialog", () => confirmation);
 const order = { id: "extra", serial_number: "EXTRA-1", user_name: "測試同學", total_price: 120, is_paid: false, is_class_collected: true, supplement_class_id: "class" };
 beforeEach(() => {
   vi.clearAllMocks();
+  confirmation.confirmAction.mockResolvedValue(true);
   api.listSupplementOrders.mockResolvedValue([order]);
   api.setOrderPaid.mockResolvedValue({ ...order, is_paid: true, class_id: "class" });
   api.rejoinSupplementOrder.mockResolvedValue({ ...order, class_id: "class", is_paid: false });
@@ -30,7 +33,6 @@ it("指定商品分類時補收款名單、金額與收款操作不包含其他�
 
 it("lets cadres return an unpaid supplement while preserving its class collection state", async () => {
   const onRejoined = vi.fn();
-  vi.spyOn(window, "confirm").mockReturnValue(true);
   render(<SupplementOrders canRejoin onRejoined={onRejoined} />);
   fireEvent.click(await screen.findByRole("button", { name: "併回班級" }));
   await waitFor(() => expect(api.rejoinSupplementOrder).toHaveBeenCalledWith("extra"));
@@ -40,7 +42,7 @@ it("lets cadres return an unpaid supplement while preserving its class collectio
 });
 
 it("does not rejoin when the cadre cancels confirmation", async () => {
-  vi.spyOn(window, "confirm").mockReturnValue(false);
+  confirmation.confirmAction.mockResolvedValue(false);
   render(<SupplementOrders canRejoin />);
   fireEvent.click(await screen.findByRole("button", { name: "併回班級" }));
   expect(api.rejoinSupplementOrder).not.toHaveBeenCalled();

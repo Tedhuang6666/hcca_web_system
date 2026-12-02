@@ -469,7 +469,9 @@ function EntriesPanel({ agency, canManageSurveys }: { agency: AgencyManageOut; c
   const remove = async (entry: AgencyEntryOut) => {
     const ok = await confirmAction({
       title: `刪除「${entry.title}」？`,
-      description: entry.repeat_rule ? "此系列及單獨調整的日程會一併刪除。" : undefined,
+      description: entry.repeat_rule
+        ? "此系列及單獨調整的日程會一併刪除。"
+        : "此活動與相關日程會一併刪除。",
       confirmLabel: "刪除", danger: true,
     });
     if (!ok) return;

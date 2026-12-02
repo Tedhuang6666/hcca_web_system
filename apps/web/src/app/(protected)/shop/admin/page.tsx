@@ -196,7 +196,11 @@ export default function ShopAdminPage() {
   }
 
   const delCategory = async (c: ProductCategoryOut) => {
-    if (!(await confirmAction({ title: `確定刪除商品分類「${c.name}」？分類下必須沒有系列或商品才能刪除。`, danger: true }))) return;
+    if (!(await confirmAction({
+      title: `確定刪除商品分類「${c.name}」？分類下必須沒有系列或商品才能刪除。`,
+      description: "分類只會在沒有系列或商品時刪除。",
+      danger: true,
+    }))) return;
     try {
       await shopApi.deleteCategory(c.id);
       loadCategories();
@@ -206,7 +210,11 @@ export default function ShopAdminPage() {
     }
   };
   const delSeries = async (s: ProductSeriesOut) => {
-    if (!(await confirmAction({ title: `確定刪除系列「${s.name}」？系列下必須沒有商品才能刪除。`, danger: true }))) return;
+    if (!(await confirmAction({
+      title: `確定刪除系列「${s.name}」？系列下必須沒有商品才能刪除。`,
+      description: "系列只會在沒有商品時刪除。",
+      danger: true,
+    }))) return;
     try {
       await shopApi.deleteSeries(s.id);
       if (cat) loadSeries(cat.id);
@@ -216,7 +224,11 @@ export default function ShopAdminPage() {
     }
   };
   const delProduct = async (p: ProductOut) => {
-    if (!(await confirmAction({ title: `確定刪除商品「${p.name}」？已有訂單紀錄的商品無法刪除。`, danger: true }))) return;
+    if (!(await confirmAction({
+      title: `確定刪除商品「${p.name}」？已有訂單紀錄的商品無法刪除。`,
+      description: "刪除後商品將從商店移除，無法復原。",
+      danger: true,
+    }))) return;
     try {
       await shopApi.deleteProduct(p.id);
       toast.success("商品已刪除");

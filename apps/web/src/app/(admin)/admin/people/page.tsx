@@ -914,7 +914,11 @@ function AffiliationRow({
     const message = isClassMembership
       ? `確定轉出「${item.class_label ?? "本班"}」？本班座號名冊及幹部任命會一併結束，歷史歸屬會保留。`
       : `確定結束「${item.title ?? KIND_LABEL[item.kind]}」？`;
-    if (!(await confirmAction({ title: message, danger: false }))) return;
+    if (!(await confirmAction({
+      title: message,
+      description: "關係結束後會從目前名單移除，既有歷史紀錄仍會保留。",
+      danger: false,
+    }))) return;
     setEnding(true);
     try {
       if (isClassMembership && item.class_id) {

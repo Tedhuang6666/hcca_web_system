@@ -5,14 +5,16 @@ import SupplementOrders from "./SupplementOrders";
 import type { OrderListItem } from "@/lib/types";
 
 const api = vi.hoisted(() => ({ orderSummary: vi.fn(), setClassPaid: vi.fn(), setOrderPaid: vi.fn(), listSupplementOrders: vi.fn() }));
+const confirmation = vi.hoisted(() => ({ confirmAction: vi.fn(async () => true) }));
 vi.mock("@/lib/api", () => ({ shopApi: api, apiErrorMessage: (_: unknown, fallback: string) => fallback }));
+vi.mock("@/components/ui/ConfirmDialog", () => confirmation);
 
 beforeEach(() => {
   vi.resetAllMocks();
   api.orderSummary.mockResolvedValue({ rows: [{ key: "class", label: "一年一班", total_amount: 3000, paid_amount: 0, unpaid_amount: 3000 }] });
   api.setClassPaid.mockResolvedValue({});
   api.setOrderPaid.mockResolvedValue({});
-  vi.spyOn(window, "confirm").mockReturnValue(true);
+  confirmation.confirmAction.mockResolvedValue(true);
 });
 
 it("輸入本次實收，預告整班尾款並傳送核對金額", async () => {

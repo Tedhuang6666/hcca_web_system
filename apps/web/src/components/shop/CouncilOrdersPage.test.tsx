@@ -53,7 +53,6 @@ beforeEach(() => {
     }] });
     return {};
   });
-  vi.spyOn(window, "confirm").mockReturnValue(true);
 });
 
 async function openPage() {

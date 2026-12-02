@@ -205,7 +205,11 @@ export default function EditAnnouncementPage() {
   };
 
   const remove = async () => {
-    if (!canEdit || !item || !(await confirmAction({ title: "確定刪除這則公告？", danger: true }))) return;
+    if (!canEdit || !item || !(await confirmAction({
+      title: "確定刪除這則公告？",
+      description: "公告將從系統移除，刪除後無法復原。",
+      danger: true,
+    }))) return;
     setSaving(true);
     try {
       await announcementsApi.delete(item.id);

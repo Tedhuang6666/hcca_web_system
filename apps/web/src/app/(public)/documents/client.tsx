@@ -457,7 +457,7 @@ export default function DocumentListClient({
   const deleteSavedFilter = async (id: string) => {
     if (!(await confirm({
       title: "刪除此常用篩選？",
-      description: "此動作無法復原。",
+      description: "只會移除這組常用篩選，不會刪除任何公文。",
       confirmLabel: "刪除",
       danger: true,
     }))) return;

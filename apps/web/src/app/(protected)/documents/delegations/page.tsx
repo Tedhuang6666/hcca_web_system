@@ -137,7 +137,11 @@ export default function DocumentDelegationsPage() {
   };
 
   const deactivate = async (id: string) => {
-    if (!(await confirmAction({ title: "確定要停用這筆代理授權嗎？", danger: true }))) return;
+    if (!(await confirmAction({
+      title: "確定要停用這筆代理授權嗎？",
+      description: "代理人將無法再以此授權處理公文。",
+      danger: true,
+    }))) return;
     try {
       await documentsApi.deleteDelegation(id);
       toast.success("代理授權已停用");

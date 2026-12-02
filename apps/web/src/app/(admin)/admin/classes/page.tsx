@@ -1059,7 +1059,11 @@ function ClassWorkspace({
   };
 
   const deleteRosterEntry = async (id: string) => {
-    if (!(await confirmAction({ title: "確定要刪除此筆座號名冊資料？", danger: true }))) return;
+    if (!(await confirmAction({
+      title: "確定要刪除此筆座號名冊資料？",
+      description: "這筆資料會從班級座號名冊中刪除。",
+      danger: true,
+    }))) return;
     try {
       await classApi.deleteRoster(classId, id);
       toast.success("名冊資料已刪除");
@@ -1291,7 +1295,13 @@ function ClassManagementPanel() {
   const runBulkAction = async (action: "activate" | "deactivate" | "delete") => {
     if (selectedClassIds.length === 0) return;
     const verb = action === "activate" ? "啟用" : action === "deactivate" ? "停用" : "刪除";
-    if (!(await confirmAction({ title: `確定要${verb} ${selectedClassIds.length} 個班級？`, danger: false }))) return;
+    if (!(await confirmAction({
+      title: `確定要${verb} ${selectedClassIds.length} 個班級？`,
+      description: action === "delete"
+        ? "所選班級資料將被刪除，且無法復原。"
+        : `所選 ${selectedClassIds.length} 個班級的啟用狀態將一併更新。`,
+      danger: action === "delete",
+    }))) return;
     setBulkBusy(true);
     try {
       const result = await classApi.bulkAction(selectedClassIds, action);

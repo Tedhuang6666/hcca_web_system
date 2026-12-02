@@ -6,14 +6,15 @@ import styles from "./InteractionMotion.module.css";
 
 interface ConfirmOptions {
   title: string;
-  description?: ReactNode;
+  description: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   /** danger=true：確認按鈕為紅色，預設為主色。 */
   danger?: boolean;
 }
 
-interface PromptOptions extends ConfirmOptions {
+interface PromptOptions extends Omit<ConfirmOptions, "description"> {
+  description?: ReactNode;
   inputLabel?: string;
   placeholder?: string;
   defaultValue?: string;
@@ -34,13 +35,11 @@ let activeConfirm: ((opts: ConfirmOptions) => Promise<boolean>) | null = null;
 
 /**
  * 在事件處理函式中直接呼叫的站內確認框（不必先取得 hook）。
- * 尚未掛載 ConfirmProvider（例如單元測試）時退回瀏覽器 confirm。
+ * 尚未掛載 ConfirmProvider 時採拒絕預設，避免繞過站內確認介面。
  */
 export function confirmAction(opts: ConfirmOptions): Promise<boolean> {
   if (activeConfirm) return activeConfirm(opts);
-  if (typeof window === "undefined") return Promise.resolve(false);
-  const detail = typeof opts.description === "string" ? opts.description : "";
-  return Promise.resolve(window.confirm([opts.title, detail].filter(Boolean).join("\n")));
+  return Promise.resolve(false);
 }
 
 interface ConfirmState extends ConfirmOptions {
@@ -61,7 +60,7 @@ type DialogState = ConfirmState | PromptState;
  *
  * 範例：
  * const confirm = useConfirm();
- * if (await confirm({ title: "確定要刪除？", danger: true })) {
+ * if (await confirm({ title: "確定要刪除？", description: "此資料將永久刪除。", danger: true })) {
  *   await api.delete(...);
  * }
  */
@@ -170,7 +169,6 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 />
               </label>
             )}
-            {state.kind === "confirm" && !state.description && state.danger && "此動作無法復原，請再次確認。"}
           </div>
         </Modal>
       )}

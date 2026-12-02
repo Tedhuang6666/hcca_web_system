@@ -10,7 +10,11 @@ function ConfirmHarness() {
 
   return (
     <>
-      <button onClick={async () => setResult(String(await confirm({ title: "刪除資料", danger: true })))}>
+      <button onClick={async () => setResult(String(await confirm({
+        title: "刪除資料",
+        description: "資料刪除後無法復原。",
+        danger: true,
+      })))}>
         開啟確認
       </button>
       <output>{result}</output>

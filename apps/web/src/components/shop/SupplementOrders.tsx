@@ -107,7 +107,11 @@ export default function SupplementOrders({ canCollect = false, canRejoin = false
   }
 
   async function rejoin(order: OrderListItem) {
-    if (busyRef.current || !(await confirmAction({ title: `確定將 ${order.serial_number} 併回原班訂單？班代收款紀錄會保留，班聯繳款仍維持未確認。`, danger: false }))) return;
+    if (busyRef.current || !(await confirmAction({
+      title: `確定將 ${order.serial_number} 併回原班訂單？班代收款紀錄會保留，班聯繳款仍維持未確認。`,
+      description: "訂單會併回原班訂單，班代收款紀錄保留，班聯款項仍待確認。",
+      danger: false,
+    }))) return;
     busyRef.current = true;
     setBusy(order.id);
     setError("");
@@ -154,7 +158,7 @@ export default function SupplementOrders({ canCollect = false, canRejoin = false
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn btn-secondary min-h-11" disabled={busy !== null} onClick={() => void download(order)}>下載班級收據</button>
               {due > 0 && canCollect && <button type="button" className="btn btn-secondary min-h-11" disabled={busy !== null}
-                onClick={async () => { if ((await confirmAction({ title: `確認已收到${label}的尾款 ${money(due)}？`, danger: false }))) void act(order); }}>
+                onClick={async () => { if ((await confirmAction({ title: `確認已收到${label}的尾款 ${money(due)}？`, description: "確認後會將這筆尾款標記為已收。", danger: false }))) void act(order); }}>
                 {busy === order.id ? "處理中…" : `收齊尾款 ${money(due)}`}
               </button>}
             </div>

@@ -523,7 +523,11 @@ export default function RegulationDetailPageClient({
             {!reg.published_at && !reg.is_repealed && reg.workflow_status !== "archived"
               && (can("regulation:publish") || can("regulation:president_publish") || can("regulation:admin")) && (
               <button type="button" className="btn btn-secondary" disabled={publishing} onClick={async () => {
-                if (!await confirm({ title: "公布此法規？", confirmLabel: "公布" })) return;
+                if (!await confirm({
+                  title: "公布此法規？",
+                  description: "法規將立即公開供所有人查閱，請確認內容與修正摘要正確。",
+                  confirmLabel: "公布",
+                })) return;
                 setPublishing(true);
                 try {
                   await regulationsApi.publish(id, { change_brief: "公布法規" });

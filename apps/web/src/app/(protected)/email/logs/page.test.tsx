@@ -27,6 +27,8 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@/components/ui/targeting", () => ({ useOrgOptions: () => [] }));
 vi.mock("@/components/ui/SmartEmptyState", () => ({ default: () => null }));
 vi.mock("@/components/ui/AnimatedDownloadButton", () => ({ default: () => null }));
+const confirmation = vi.hoisted(() => ({ confirmAction: vi.fn(async () => true) }));
+vi.mock("@/components/ui/ConfirmDialog", () => confirmation);
 vi.mock("@/components/ui/Modal", () => ({
   default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
@@ -119,7 +121,7 @@ function recentQueries() {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(Date, "now").mockReturnValue(NOW);
-  vi.spyOn(window, "confirm").mockReturnValue(true);
+  confirmation.confirmAction.mockResolvedValue(true);
   vi.mocked(authApi.me).mockResolvedValue(USER);
   vi.mocked(emailApi.listTemplates).mockResolvedValue([]);
   vi.mocked(emailApi.listMessages).mockResolvedValue([]);
@@ -161,7 +163,10 @@ describe("recent email batch resend", () => {
     for (const params of recentQueries()) {
       expect(params).toMatchObject({ date_from: CUTOFF, mine: false });
     }
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("2 封"));
+    expect(confirmation.confirmAction).toHaveBeenCalledWith(expect.objectContaining({
+      title: expect.stringContaining("2 封"),
+      description: expect.any(String),
+    }));
     expect(toast.info).not.toHaveBeenCalled();
   });
 
@@ -209,7 +214,7 @@ describe("recent email batch resend", () => {
   });
 
   it("does not resend when the user cancels confirmation", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
+    confirmation.confirmAction.mockResolvedValueOnce(false);
     vi.mocked(emailApi.listMessages).mockImplementation(async (params) => (
       params?.date_from && params.status === "failed" ? [SYSTEM_MESSAGE] : []
     ));
@@ -217,7 +222,7 @@ describe("recent email batch resend", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "批次重新寄送近三天" }));
 
-    await waitFor(() => expect(window.confirm).toHaveBeenCalled());
+    await waitFor(() => expect(confirmation.confirmAction).toHaveBeenCalled());
     expect(emailApi.resendMessage).not.toHaveBeenCalled();
   });
 });

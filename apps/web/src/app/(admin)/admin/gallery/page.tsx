@@ -139,7 +139,11 @@ export default function GalleryAdminPage() {
       {!events.length && <button type="button" onClick={() => void load()}>重新載入</button>}
       {failed && <button type="button" disabled={uploading} onClick={() => void upload(failed.files, failed.poster, failed.eventId, failed.photographer)}>重試失敗的 {failed.files.length} 張</button>}
       {!failed && events.length > 0 && <button type="button" disabled={uploading || busy} onClick={async () => {
-        if (!dirty || (await confirmAction({ title: "捨棄此頁尚未發布的變更並重新載入？", danger: true }))) void load();
+        if (!dirty || (await confirmAction({
+          title: "捨棄此頁尚未發布的變更並重新載入？",
+          description: "尚未發布的活動與照片調整會遺失，頁面將載入目前已儲存的內容。",
+          danger: true,
+        }))) void load();
       }}>重新載入</button>}
     </div>}
     {status && <p role="status">{status}</p>}
@@ -222,7 +226,11 @@ export default function GalleryAdminPage() {
             setDirty(true);
           }}>活動往前排列</button>
           <button type="button" className="btn btn-ghost" onClick={async () => {
-            if (!(await confirmAction({ title: "將「" + (active.title || "未命名活動") + "」從網站移除？發布變更後生效。", danger: true }))) return;
+            if (!(await confirmAction({
+              title: "將「" + (active.title || "未命名活動") + "」從網站移除？發布變更後生效。",
+              description: "發布前仍可復原這項調整；發布後此活動將不再顯示於網站。",
+              danger: true,
+            }))) return;
             const next = events.filter((event) => event.id !== activeId);
             setEvents(next); setActiveId(next[0]?.id ?? ""); setCredit(next[0]?.photographer ?? ""); setSelected(new Set()); setDirty(true);
           }}>移除活動</button>

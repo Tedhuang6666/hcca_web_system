@@ -63,7 +63,11 @@ export default function IntegrationsPage() {
   }
 
   async function handleDisconnect() {
-    if (!(await confirmAction({ title: "確定要解除 Google Tasks 連結？未來的工作項目將不再同步。", danger: true }))) return;
+    if (!(await confirmAction({
+      title: "確定要解除 Google Tasks 連結？未來的工作項目將不再同步。",
+      description: "解除後不會再同步新的工作項目；Google Tasks 中既有工作不會被刪除。",
+      danger: true,
+    }))) return;
     setDisconnecting(true);
     try {
       await googleTasksApi.disconnect();

@@ -143,7 +143,11 @@ export default function SerialTemplatesPage() {
   };
 
   const handleDeactivate = async (id: string, prefix: string) => {
-    if (!(await confirmAction({ title: `確定要停用字號模板「${prefix}」？停用後無法用於新公文。`, danger: true }))) return;
+    if (!(await confirmAction({
+      title: `確定要停用字號模板「${prefix}」？停用後無法用於新公文。`,
+      description: "既有公文的字號與紀錄不受影響。",
+      danger: true,
+    }))) return;
     try {
       await serialTemplatesApi.deactivate(id);
       toast.success("已停用");

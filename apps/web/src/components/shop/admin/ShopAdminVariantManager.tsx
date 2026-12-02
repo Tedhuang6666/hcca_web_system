@@ -39,7 +39,11 @@ export function VariantManager({
   );
 
   const removeGroup = async (g: ProductVariantGroupOut) => {
-    if (!(await confirmAction({ title: `確定刪除規格類別「${g.name}」？`, danger: true }))) return;
+    if (!(await confirmAction({
+      title: `確定刪除規格類別「${g.name}」？`,
+      description: "此規格類別將從商品設定中移除，無法復原。",
+      danger: true,
+    }))) return;
     try {
       await shopApi.deleteVariantGroup(g.id);
       onChanged();

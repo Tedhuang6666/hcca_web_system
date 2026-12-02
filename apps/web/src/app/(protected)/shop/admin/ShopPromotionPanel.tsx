@@ -265,7 +265,11 @@ export default function ShopPromotionPanel() {
   };
 
   const deletePromotion = async (promotion: ShopPromotionOut) => {
-    if (!(await confirmAction({ title: `確定刪除「${promotion.name}」？此操作無法復原。`, danger: true }))) return;
+    if (!(await confirmAction({
+      title: `確定刪除「${promotion.name}」？此操作無法復原。`,
+      description: "此優惠會從商店移除，無法復原。",
+      danger: true,
+    }))) return;
     setDeletingPromotionId(promotion.id);
     try {
       await shopApi.deletePromotion(promotion.id);

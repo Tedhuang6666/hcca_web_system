@@ -1008,7 +1008,11 @@ function StatsView({
   }, [responsePageCount]);
 
   const deleteResponse = async (responseId: string) => {
-    if (!(await confirmAction({ title: "確定刪除這筆回應？刪除後無法復原。", danger: true }))) return;
+    if (!(await confirmAction({
+      title: "確定刪除這筆回應？刪除後無法復原。",
+      description: "這筆填答及其答案將永久刪除。",
+      danger: true,
+    }))) return;
     setDeletingResponseId(responseId);
     try {
       await surveysApi.deleteResponse(surveyId, responseId);
@@ -1022,7 +1026,11 @@ function StatsView({
   };
 
   const clearResponses = async () => {
-    if (!(await confirmAction({ title: "確定清除這份問卷的全部回應？所有答案都會永久刪除，且無法復原。", danger: true }))) return;
+    if (!(await confirmAction({
+      title: "確定清除這份問卷的全部回應？所有答案都會永久刪除，且無法復原。",
+      description: "清除後將無法查看個別填答，也無法復原統計資料。",
+      danger: true,
+    }))) return;
     setClearingResponses(true);
     try {
       await surveysApi.clearResponses(surveyId);
@@ -1653,7 +1661,11 @@ export default function SurveyDetailClient({
   const toggleStatus = async () => {
     if (!survey) return;
     if (survey.status === "open") {
-      if (!(await confirmAction({ title: "確定關閉問卷？關閉後將不再接受新填答。", danger: true }))) return;
+      if (!(await confirmAction({
+        title: "確定關閉問卷？關閉後將不再接受新填答。",
+        description: "問卷關閉後無法再提交新答案；既有回覆會保留。",
+        danger: true,
+      }))) return;
       setClosing(true);
       try {
         await surveysApi.close(id);

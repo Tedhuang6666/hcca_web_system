@@ -349,7 +349,13 @@ export default function EmailLogsPage() {
   };
 
   const removeMessage = async (id: string, scheduled: boolean) => {
-    if (!(await confirmAction({ title: scheduled ? "確定取消這封預約郵件？" : "確定刪除這封草稿？", danger: true }))) return;
+    if (!(await confirmAction({
+      title: scheduled ? "確定取消這封預約郵件？" : "確定刪除這封草稿？",
+      description: scheduled
+        ? "這封郵件將不會依排程寄出。"
+        : "草稿內容將永久刪除，無法復原。",
+      danger: true,
+    }))) return;
     setBusyId(id);
     try {
       await emailApi.deleteMessage(id);

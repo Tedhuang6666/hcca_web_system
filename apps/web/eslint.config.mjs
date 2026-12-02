@@ -7,6 +7,17 @@ const eslintConfig = defineConfig([
   ...nextTs,
   {
     rules: {
+      "no-alert": "error",
+      "no-restricted-properties": [
+        "error",
+        ...["window", "globalThis"].flatMap((object) =>
+          ["alert", "confirm", "prompt"].map((property) => ({
+            object,
+            property,
+            message: "請使用站內通知、confirmAction/useConfirm 或 usePrompt。",
+          })),
+        ),
+      ],
       "react-hooks/set-state-in-effect": "off",
       "react-hooks/purity": "off",
       "react-hooks/immutability": "off",

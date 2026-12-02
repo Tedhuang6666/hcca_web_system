@@ -14,9 +14,11 @@ const api = vi.hoisted(() => ({
   createCategory: vi.fn(), updateCategory: vi.fn(),
 }));
 const navigation = vi.hoisted(() => ({ search: "" }));
+const confirmation = vi.hoisted(() => ({ confirmAction: vi.fn(async () => true) }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(navigation.search) }));
 vi.mock("@/lib/api", () => ({ shopApi: api, classApi: api, apiErrorMessage: (_: unknown, fallback: string) => fallback }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ can: () => true }) }));
+vi.mock("@/components/ui/ConfirmDialog", () => confirmation);
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
 const summary = (label: string) => ({ group_by: "class", total_amount: 300, paid_amount: 100, unpaid_amount: 200,
@@ -24,6 +26,7 @@ const summary = (label: string) => ({ group_by: "class", total_amount: 300, paid
 
 beforeEach(() => {
   vi.resetAllMocks();
+  confirmation.confirmAction.mockResolvedValue(true);
   navigation.search = "";
   api.listCategories.mockResolvedValue([]);
   api.listProducts.mockResolvedValue([]);
@@ -152,7 +155,7 @@ describe("商品管理與統計", () => {
     api.testProduct.mockResolvedValue({ ...product, status: "testing" });
     api.activateProduct.mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValueOnce({ ...product, status: "active" });
-    const confirmation = vi.spyOn(window, "confirm").mockReturnValue(false);
+    confirmation.confirmAction.mockResolvedValue(false);
     render(<ShopAdminPage />);
     fireEvent.click(await screen.findByRole("button", { name: /校慶商品/ }));
     fireEvent.click((await screen.findAllByRole("button", { name: /測試限定商品/ }))[0]);
@@ -160,9 +163,12 @@ describe("商品管理與統計", () => {
     await waitFor(() => expect(api.testProduct).toHaveBeenCalledWith("test-product"));
     const launch = await screen.findByRole("button", { name: "正式開放並清除測試資料" });
     fireEvent.click(launch);
-    expect(confirmation).toHaveBeenCalledWith(expect.stringContaining("測試訂單、付款／收款"));
+    expect(confirmation.confirmAction).toHaveBeenCalledWith(expect.objectContaining({
+      title: expect.stringContaining("正式開放「測試限定商品」"),
+      description: expect.stringContaining("測試訂單、付款／收款"),
+    }));
     expect(api.activateProduct).not.toHaveBeenCalled();
-    confirmation.mockReturnValue(true);
+    confirmation.confirmAction.mockResolvedValue(true);
     fireEvent.click(launch);
     expect(await screen.findByRole("alert")).toHaveTextContent("商品狀態尚未更新，請重試");
     expect(launch).toBeEnabled();
@@ -170,7 +176,6 @@ describe("商品管理與統計", () => {
     await screen.findByRole("button", { name: "下架" });
     expect(api.activateProduct).toHaveBeenCalledTimes(2);
     expect(screen.queryByText(/僅超管或具/)).not.toBeInTheDocument();
-    confirmation.mockRestore();
   });
   it("opens statistics from its URL and offers a clear return to product setup", async () => {
     navigation.search = "view=stats";

@@ -763,7 +763,11 @@ export default function EditSurveyPage() {
   }, []);
 
   const deleteQuestion = async (questionId: string) => {
-    if (!(await confirmAction({ title: "確定刪除此題？該題已有的回答也會一併移除。", danger: true }))) return;
+    if (!(await confirmAction({
+      title: "確定刪除此題？該題已有的回答也會一併移除。",
+      description: "題目及收集到的答案都會永久刪除。",
+      danger: true,
+    }))) return;
     setBusy(true);
     try {
       await surveysApi.deleteQuestion(questionId);

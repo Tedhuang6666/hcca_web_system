@@ -616,7 +616,7 @@ export default function DocumentDetailPageClient({
               onClick={async () => {
                 if (!(await confirm({
                   title: "刪除此公文？",
-                  description: "此動作無法復原。",
+                  description: "這份公文會從系統移除，之後無法查看或復原。",
                   confirmLabel: "刪除公文",
                   danger: true,
                 }))) return;

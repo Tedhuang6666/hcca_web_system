@@ -253,7 +253,11 @@ export default function DocumentTemplatesPage() {
   };
 
   const deactivate = async (item: DocumentTemplateOut) => {
-    if (!(await confirmAction({ title: `停用公文範本「${item.name}」？`, danger: true }))) return;
+    if (!(await confirmAction({
+      title: `停用公文範本「${item.name}」？`,
+      description: "停用後無法用來建立新公文，既有公文不受影響。",
+      danger: true,
+    }))) return;
     try {
       await documentTemplatesApi.deactivate(item.id);
       toast.success("公文範本已停用");
