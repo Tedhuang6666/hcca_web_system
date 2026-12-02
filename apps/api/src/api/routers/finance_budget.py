@@ -283,7 +283,6 @@ async def update_budget_name(
     dependencies=[
         Depends(
             require_budget_permission(
-                PermissionCode.FINANCE_EXPENSE_CLAIM,
                 PermissionCode.FINANCE_RECORD,
                 PermissionCode.FINANCE_BUDGET,
             )
@@ -319,7 +318,6 @@ async def create_budget_expense(
     dependencies=[
         Depends(
             require_budget_permission(
-                PermissionCode.FINANCE_EXPENSE_CLAIM,
                 PermissionCode.FINANCE_RECORD,
                 PermissionCode.FINANCE_BUDGET,
             )

@@ -5718,125 +5718,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/finance/expense-evidence/{evidence_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Download Item Evidence */
-        get: operations["download_item_evidence_finance_expense_evidence__evidence_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance/journals/{entry_id}/budget": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update Expense Budget */
-        patch: operations["update_expense_budget_finance_journals__entry_id__budget_patch"];
-        trace?: never;
-    };
-    "/finance/journals/{entry_id}/claim-items": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Claim Items */
-        get: operations["list_claim_items_finance_journals__entry_id__claim_items_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance/journals/{entry_id}/complete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Complete Expense Claim */
-        post: operations["complete_expense_claim_finance_journals__entry_id__complete_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance/journals/{entry_id}/dues-payment": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Mark Dues Payment */
-        post: operations["mark_dues_payment_finance_journals__entry_id__dues_payment_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance/journals/{entry_id}/evidence": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Download Evidence */
-        get: operations["download_evidence_finance_journals__entry_id__evidence_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance/journals/{entry_id}/expense-claim": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update Expense Claim */
-        patch: operations["update_expense_claim_finance_journals__entry_id__expense_claim_patch"];
-        trace?: never;
-    };
     "/finance/journals/{entry_id}/manual-entry": {
         parameters: {
             query?: never;
@@ -5865,74 +5746,6 @@ export interface paths {
         put?: never;
         /** Post Journal */
         post: operations["post_journal_finance_journals__entry_id__post_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance/journals/{entry_id}/procurement": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update Expense Procurement */
-        patch: operations["update_expense_procurement_finance_journals__entry_id__procurement_patch"];
-        trace?: never;
-    };
-    "/finance/journals/{entry_id}/reimburse-advance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reimburse Advance */
-        post: operations["reimburse_advance_finance_journals__entry_id__reimburse_advance_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance/journals/{entry_id}/return": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Return Expense Claim */
-        post: operations["return_expense_claim_finance_journals__entry_id__return_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance/journals/{entry_id}/school-payment": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Mark School Payment */
-        post: operations["mark_school_payment_finance_journals__entry_id__school_payment_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6078,23 +5891,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/finance/ledgers/{ledger_id}/expense-claims": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create Expense Claim */
-        post: operations["create_expense_claim_finance_ledgers__ledger_id__expense_claims_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/finance/ledgers/{ledger_id}/funds": {
         parameters: {
             query?: never;
@@ -6226,40 +6022,6 @@ export interface paths {
         };
         /** Get Public Budget Detail */
         get: operations["get_public_budget_detail_finance_public_budgets__budget_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance/public/budgets/{budget_id}/expense-claims/{entry_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Public Expense Claim Detail */
-        get: operations["get_public_expense_claim_detail_finance_public_budgets__budget_id__expense_claims__entry_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance/public/budgets/{budget_id}/expense-claims/{entry_id}/evidence/{evidence_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Download Public Expense Claim Evidence */
-        get: operations["download_public_expense_claim_evidence_finance_public_budgets__budget_id__expense_claims__entry_id__evidence__evidence_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -20495,150 +20257,6 @@ export interface components {
             /** Unsupported Reason */
             unsupported_reason?: string | null;
         };
-        /** ExpenseBudgetUpdate */
-        ExpenseBudgetUpdate: {
-            /** Included */
-            included: boolean;
-            /** Note */
-            note?: string | null;
-        };
-        /** ExpenseClaimCreate */
-        ExpenseClaimCreate: {
-            /** Advanced By Id */
-            advanced_by_id?: string | null;
-            /** Description */
-            description: string;
-            /**
-             * Entry Date
-             * Format: date
-             */
-            entry_date: string;
-            /** Evidence Url */
-            evidence_url?: string | null;
-            /**
-             * Expense Account Id
-             * Format: uuid
-             */
-            expense_account_id: string;
-            /**
-             * Fund Account Id
-             * Format: uuid
-             */
-            fund_account_id: string;
-            /** Items */
-            items: components["schemas"]["ExpenseClaimItemCreate"][];
-            /** Note */
-            note?: string | null;
-            /** @default direct */
-            payment_method: components["schemas"]["ExpensePaymentMethod"];
-            /**
-             * Period Id
-             * Format: uuid
-             */
-            period_id: string;
-            /** Proposing Org Id */
-            proposing_org_id?: string | null;
-            /** Source Url */
-            source_url?: string | null;
-        };
-        /** ExpenseClaimEvidenceIn */
-        ExpenseClaimEvidenceIn: {
-            /** Content Type */
-            content_type: string;
-            /** @default receipt */
-            evidence_type: components["schemas"]["ExpenseEvidenceType"];
-            /** File Size */
-            file_size: number;
-            /** Filename */
-            filename: string;
-            /** Note */
-            note?: string | null;
-            /** Storage Key */
-            storage_key: string;
-        };
-        /** ExpenseClaimItemCreate */
-        ExpenseClaimItemCreate: {
-            /** Budget Exception Note */
-            budget_exception_note?: string | null;
-            /** Budget Node Id */
-            budget_node_id?: string | null;
-            /** Evidence */
-            evidence?: components["schemas"]["ExpenseClaimEvidenceIn"][];
-            /** Name */
-            name: string;
-            /** Quantity */
-            quantity: number | string;
-            /**
-             * Tax Rate
-             * @default 0
-             */
-            tax_rate: number;
-            /**
-             * Unit
-             * @default 項
-             */
-            unit: string;
-            /** Unit Price */
-            unit_price: number;
-        };
-        /**
-         * ExpenseClaimStatus
-         * @enum {string}
-         */
-        ExpenseClaimStatus: "pending_review" | "approved" | "returned" | "rejected" | "completed";
-        /**
-         * ExpenseEvidenceType
-         * @enum {string}
-         */
-        ExpenseEvidenceType: "receipt" | "invoice" | "other";
-        /**
-         * ExpensePaymentMethod
-         * @enum {string}
-         */
-        ExpensePaymentMethod: "direct" | "advance";
-        /**
-         * ExpensePaymentStatus
-         * @enum {string}
-         */
-        ExpensePaymentStatus: "unpaid" | "school_paid" | "dues_paid" | "advance_reimbursed";
-        /**
-         * ExpenseProcurementStatus
-         * @enum {string}
-         */
-        ExpenseProcurementStatus: "not_required" | "requested" | "ordered" | "received";
-        /** ExpenseProcurementUpdate */
-        ExpenseProcurementUpdate: {
-            /** Note */
-            note?: string | null;
-            status: components["schemas"]["ExpenseProcurementStatus"];
-        };
-        /** ExpenseReimbursementCreate */
-        ExpenseReimbursementCreate: {
-            /**
-             * Entry Date
-             * Format: date
-             */
-            entry_date: string;
-            /**
-             * Fund Account Id
-             * Format: uuid
-             */
-            fund_account_id: string;
-            /** Note */
-            note?: string | null;
-            /** @default dues_paid */
-            payment_status: components["schemas"]["ExpensePaymentStatus"];
-            /**
-             * Period Id
-             * Format: uuid
-             */
-            period_id: string;
-        };
-        /** ExpenseReturnCreate */
-        ExpenseReturnCreate: {
-            /** Note */
-            note: string;
-        };
         /** ExportFileOut */
         ExportFileOut: {
             /** Filename */
@@ -20935,51 +20553,6 @@ export interface components {
             /** Storage Key */
             storage_key: string;
         };
-        /** FinanceExpenseClaimEvidenceOut */
-        FinanceExpenseClaimEvidenceOut: {
-            /** Content Type */
-            content_type: string;
-            evidence_type: components["schemas"]["ExpenseEvidenceType"];
-            /** File Size */
-            file_size: number;
-            /** Filename */
-            filename: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Note */
-            note: string | null;
-            /** Storage Key */
-            storage_key: string;
-            /** Url */
-            url: string;
-        };
-        /** FinanceExpenseClaimItemOut */
-        FinanceExpenseClaimItemOut: {
-            /** Budget Exception Note */
-            budget_exception_note: string | null;
-            /** Budget Node Id */
-            budget_node_id: string | null;
-            /** Evidence */
-            evidence: components["schemas"]["FinanceExpenseClaimEvidenceOut"][];
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-            /** Quantity */
-            quantity: string;
-            /** Tax Rate */
-            tax_rate: number;
-            /** Unit */
-            unit: string;
-            /** Unit Price */
-            unit_price: number;
-        };
         /** FinanceResetOut */
         FinanceResetOut: {
             /** Evidence Files Deleted */
@@ -21020,8 +20593,6 @@ export interface components {
             period_name: string;
             /** Settled Total */
             settled_total: number;
-            /** Unsettled Claim Count */
-            unsettled_claim_count: number;
         };
         /** FundAccountCreate */
         FundAccountCreate: {
@@ -21600,15 +21171,6 @@ export interface components {
         };
         /** JournalOut */
         JournalOut: {
-            /** Advanced By Id */
-            advanced_by_id?: string | null;
-            /** Budget Included */
-            budget_included: boolean | null;
-            /** Budget Included At */
-            budget_included_at: string | null;
-            /** Budget Included By Id */
-            budget_included_by_id: string | null;
-            claim_status: components["schemas"]["ExpenseClaimStatus"] | null;
             /**
              * Created By Id
              * Format: uuid
@@ -21625,11 +21187,6 @@ export interface components {
              * Format: date
              */
             entry_date: string;
-            /**
-             * Evidence Complete
-             * @default false
-             */
-            evidence_complete: boolean;
             /** Evidence Url */
             evidence_url: string | null;
             /**
@@ -21646,13 +21203,6 @@ export interface components {
             lines: components["schemas"]["JournalLineOut"][];
             /** Note */
             note: string | null;
-            /** Payment At */
-            payment_at: string | null;
-            /** Payment By Id */
-            payment_by_id: string | null;
-            /** @default direct */
-            payment_method: components["schemas"]["ExpensePaymentMethod"];
-            payment_status: components["schemas"]["ExpensePaymentStatus"] | null;
             /**
              * Period Id
              * Format: uuid
@@ -21660,17 +21210,8 @@ export interface components {
             period_id: string;
             /** Posted At */
             posted_at: string | null;
-            procurement_status: components["schemas"]["ExpenseProcurementStatus"] | null;
-            /** Procurement Updated At */
-            procurement_updated_at: string | null;
-            /** Procurement Updated By Id */
-            procurement_updated_by_id: string | null;
-            /** Proposing Org Id */
-            proposing_org_id?: string | null;
             /** Reference No */
             reference_no: string;
-            /** Reimbursement Entry Id */
-            reimbursement_entry_id?: string | null;
             /** Reviewed By Id */
             reviewed_by_id: string | null;
             /** Source Event */
@@ -27692,70 +27233,6 @@ export interface components {
             /** Title */
             title: string;
         };
-        /** PublicExpenseClaimDetailOut */
-        PublicExpenseClaimDetailOut: {
-            /**
-             * Budget Id
-             * Format: uuid
-             */
-            budget_id: string;
-            /** Budget Name */
-            budget_name: string;
-            /** Department Name */
-            department_name: string | null;
-            /**
-             * Entry Date
-             * Format: date
-             */
-            entry_date: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Items */
-            items: components["schemas"]["PublicExpenseClaimItemOut"][];
-            /** Paid At */
-            paid_at: string | null;
-            payment_method: components["schemas"]["ExpensePaymentMethod"];
-            /** Purpose */
-            purpose: string;
-            /**
-             * Reported At
-             * Format: date-time
-             */
-            reported_at: string;
-            /** Reporter Name */
-            reporter_name: string;
-            /** Supplemental Evidence */
-            supplemental_evidence?: components["schemas"]["PublicBudgetExpenseEvidenceOut"][];
-            /** Total Amount */
-            total_amount: number;
-        };
-        /** PublicExpenseClaimItemOut */
-        PublicExpenseClaimItemOut: {
-            /** Amount */
-            amount: number;
-            /** Budget Item */
-            budget_item: string;
-            /** Evidence */
-            evidence?: components["schemas"]["PublicBudgetExpenseEvidenceOut"][];
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-            /** Quantity */
-            quantity: string;
-            /** Tax Rate */
-            tax_rate: number;
-            /** Unit */
-            unit: string;
-            /** Unit Price */
-            unit_price: number;
-        };
         /** PublicExpenseOut */
         PublicExpenseOut: {
             /** Amount */
@@ -27769,8 +27246,6 @@ export interface components {
             budget_item: string;
             /** Budget Name */
             budget_name: string;
-            /** Claim Id */
-            claim_id?: string | null;
             /**
              * Entry Date
              * Format: date
@@ -27785,7 +27260,6 @@ export interface components {
             id: string;
             /** Item Name */
             item_name: string;
-            payment_method: components["schemas"]["ExpensePaymentMethod"];
             /** Purpose */
             purpose: string;
             /**
@@ -27793,11 +27267,6 @@ export interface components {
              * @default 1
              */
             quantity: number;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "pending" | "awaiting_reimbursement" | "spent";
             /**
              * Unit
              * @default 項
@@ -46868,231 +46337,6 @@ export interface operations {
             };
         };
     };
-    download_item_evidence_finance_expense_evidence__evidence_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                evidence_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_expense_budget_finance_journals__entry_id__budget_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                entry_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExpenseBudgetUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JournalOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_claim_items_finance_journals__entry_id__claim_items_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                entry_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FinanceExpenseClaimItemOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    complete_expense_claim_finance_journals__entry_id__complete_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                entry_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JournalOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    mark_dues_payment_finance_journals__entry_id__dues_payment_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                entry_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JournalOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    download_evidence_finance_journals__entry_id__evidence_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                entry_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_expense_claim_finance_journals__entry_id__expense_claim_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                entry_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExpenseClaimCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JournalOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     update_manual_journal_finance_journals__entry_id__manual_entry_patch: {
         parameters: {
             query?: never;
@@ -47129,142 +46373,6 @@ export interface operations {
         };
     };
     post_journal_finance_journals__entry_id__post_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                entry_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JournalOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_expense_procurement_finance_journals__entry_id__procurement_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                entry_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExpenseProcurementUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JournalOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reimburse_advance_finance_journals__entry_id__reimburse_advance_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                entry_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExpenseReimbursementCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JournalOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    return_expense_claim_finance_journals__entry_id__return_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                entry_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExpenseReturnCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JournalOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    mark_school_payment_finance_journals__entry_id__school_payment_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -47648,41 +46756,6 @@ export interface operations {
             };
         };
     };
-    create_expense_claim_finance_ledgers__ledger_id__expense_claims_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                ledger_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExpenseClaimCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["JournalOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_funds_finance_ledgers__ledger_id__funds_get: {
         parameters: {
             query?: never;
@@ -48021,71 +47094,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicBudgetDetailOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_public_expense_claim_detail_finance_public_budgets__budget_id__expense_claims__entry_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                budget_id: string;
-                entry_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PublicExpenseClaimDetailOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    download_public_expense_claim_evidence_finance_public_budgets__budget_id__expense_claims__entry_id__evidence__evidence_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                budget_id: string;
-                entry_id: string;
-                evidence_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

@@ -91,13 +91,9 @@ class PermissionCode(StrEnum):
     MERCHANDISE_SUBMISSION_REVIEW = "merchandise_submission:review"
 
     FINANCE_VIEW = "finance:view"
-    FINANCE_EXPENSE_CLAIM = "finance:expense_claim"
     FINANCE_RECORD = "finance:record"
     FINANCE_REVIEW = "finance:review"
     FINANCE_MANAGE = "finance:manage"
-    FINANCE_PROCUREMENT = "finance:procurement"
-    FINANCE_SCHOOL_PAYMENT = "finance:school_payment"
-    FINANCE_DUES_PAYMENT = "finance:dues_payment"
     FINANCE_BUDGET = "finance:budget"
     FINANCE_BUDGET_PROPOSE = "finance:budget_propose"
     FINANCE_BUDGET_REVIEW = "finance:budget_review"
@@ -599,15 +595,9 @@ ALL_PERMISSION_CODES: list[dict[str, str]] = [
     },
     {
         "group": "財務系統",
-        "code": PermissionCode.FINANCE_EXPENSE_CLAIM,
-        "label": "登錄支出／報帳",
-        "desc": "建立支出與報帳傳票並送覆核；另需「查看財務帳本」以使用帳本頁面",
-    },
-    {
-        "group": "財務系統",
         "code": PermissionCode.FINANCE_RECORD,
         "label": "登錄一般財務傳票",
-        "desc": "登錄期初餘額、收入與資金移轉並送覆核；包含支出／報帳權限",
+        "desc": "登錄直接支出、期初餘額、收入與資金移轉並送覆核",
     },
     {
         "group": "財務系統",
@@ -620,24 +610,6 @@ ALL_PERMISSION_CODES: list[dict[str, str]] = [
         "code": PermissionCode.FINANCE_MANAGE,
         "label": "財務設定",
         "desc": "管理帳本、會計期間、科目與資金帳戶",
-    },
-    {
-        "group": "財務系統",
-        "code": PermissionCode.FINANCE_PROCUREMENT,
-        "label": "管理校商請購",
-        "desc": "更新報帳的校商請購、下單與收貨狀態",
-    },
-    {
-        "group": "財務系統",
-        "code": PermissionCode.FINANCE_SCHOOL_PAYMENT,
-        "label": "登錄校方付款",
-        "desc": "將已覆核報帳標記為校方已支付",
-    },
-    {
-        "group": "財務系統",
-        "code": PermissionCode.FINANCE_DUES_PAYMENT,
-        "label": "登錄會費付款",
-        "desc": "將已覆核報帳標記為會費已支付",
     },
     {
         "group": "財務系統",
@@ -936,7 +908,16 @@ for _permission in ALL_PERMISSION_CODES:
 
 # 已移除功能的權限碼：不再顯示於權限目錄，但既有職位可能仍保存這些字串；
 # 視為已知可避免管理員重新儲存該職位時被判定為未知權限而失敗。
-RETIRED_PERMISSION_CODES: frozenset[str] = frozenset({"seating:manage", "seating:assign"})
+RETIRED_PERMISSION_CODES: frozenset[str] = frozenset(
+    {
+        "finance:expense_claim",
+        "finance:procurement",
+        "finance:school_payment",
+        "finance:dues_payment",
+        "seating:manage",
+        "seating:assign",
+    }
+)
 
 KNOWN_PERMISSION_CODES: frozenset[str] = (
     frozenset(item["code"] for item in ALL_PERMISSION_CODES)

@@ -13,7 +13,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.core.database import Base
 from api.models.finance import (
     ChartAccount,
-    ExpenseClaimItemEvidence,
     FinanceAccountType,
     FinanceBudget,
     FinanceBudgetAllocationEvidence,
@@ -69,7 +68,6 @@ async def clear_all_finance_data(db: AsyncSession) -> tuple[int, list[str]]:
     evidence_models = (
         FinanceBudgetAllocationEvidence,
         FinanceBudgetExpenseEvidence,
-        ExpenseClaimItemEvidence,
     )
     storage_keys: list[str] = []
     for model in evidence_models:

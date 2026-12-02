@@ -373,8 +373,9 @@ async def test_google_one_tap_rejects_invalid_credential(
     assert response.status_code == 401
 
 
+@pytest.mark.parametrize("email_verified", [False, "true"])
 async def test_google_one_tap_rejects_unverified_email(
-    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, email_verified: object
 ) -> None:
     import api.routers.auth as auth_module
 
@@ -384,7 +385,7 @@ async def test_google_one_tap_rejects_unverified_email(
         return {
             "sub": "google-sub-unverified",
             "email": "unverified@school.edu",
-            "email_verified": False,
+            "email_verified": email_verified,
         }
 
     monkeypatch.setattr(auth_module.google_id_token, "verify_oauth2_token", _fake_verify)
@@ -593,8 +594,12 @@ async def test_google_callback_commits_session_before_response_is_sent(
     assert commit_count == 1
 
 
+@pytest.mark.parametrize("email_verified", [False, "true"])
 async def test_google_callback_rejects_unverified_email(
-    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+    client: AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    email_verified: object,
 ) -> None:
     import api.routers.auth as auth_module
 
@@ -609,7 +614,7 @@ async def test_google_callback_rejects_unverified_email(
                 "userinfo": {
                     "sub": "attacker-sub",
                     "email": "owner@school.edu",
-                    "email_verified": False,
+                    "email_verified": email_verified,
                 }
             }
         ),

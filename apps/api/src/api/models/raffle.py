@@ -35,6 +35,7 @@ class RaffleEvent(Base, TimestampMixin):
     title: Mapped[str] = mapped_column(String(160), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     access_code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    access_code_salt: Mapped[str | None] = mapped_column(String(32), nullable=True)
     access_code_hint: Mapped[str] = mapped_column(String(16), nullable=False)
     status: Mapped[RaffleStatus] = mapped_column(
         String(16), nullable=False, default=RaffleStatus.DRAFT, index=True

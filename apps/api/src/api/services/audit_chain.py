@@ -22,6 +22,7 @@ import hashlib
 import hmac
 import json
 import re
+import uuid
 from datetime import UTC, datetime
 from typing import Any
 
@@ -31,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.core.config import settings
 from api.core.database import advisory_xact_lock
 from api.models.audit_log import AuditLog
+from api.models.audit_log_redaction import AuditLogRedaction
 
 GENESIS_HASH = "GENESIS" + "0" * 56  # 64 chars to match SHA-256 hex length
 _HMAC_PREFIX = "hmac-sha256:v1:"
@@ -144,7 +146,65 @@ def compute_expected_self_hash(row: AuditLog, prev_hash: str, stored_hash: str) 
     return f"{_HMAC_PREFIX}{kid}:{digest}"
 
 
-def _is_trusted_legacy_anchor(row: AuditLog) -> bool:
+def _redaction_payload(
+    audit_log_id: uuid.UUID,
+    created_at: datetime,
+    prev_hash: str,
+    self_hash: str,
+) -> bytes:
+    return json.dumps(
+        {
+            "purpose": "hcca.audit-log-redaction.v1",
+            "id": str(audit_log_id),
+            "created_at": _normalize_created_at(created_at),
+            "prev_hash": prev_hash,
+            "self_hash": self_hash,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+
+
+def compute_redaction_certificate(
+    audit_log_id: uuid.UUID,
+    created_at: datetime,
+    prev_hash: str,
+    self_hash: str,
+) -> str:
+    """Sign a content-free checkpoint for an audit record verified before erasure."""
+    key_id = settings.AUDIT_CHAIN_ACTIVE_KID
+    key = _audit_chain_keys().get(key_id)
+    if key is None:
+        raise AuditChainIntegrityError("active audit chain signing key is unavailable")
+    digest = hmac.new(
+        key.encode("utf-8"),
+        _redaction_payload(audit_log_id, created_at, prev_hash, self_hash),
+        hashlib.sha256,
+    ).hexdigest()
+    return f"{_HMAC_PREFIX}{key_id}:{digest}"
+
+
+def compute_expected_redaction_certificate(
+    redaction: AuditLogRedaction, stored_certificate: str
+) -> str | None:
+    match = _VERSIONED_HASH_RE.fullmatch(stored_certificate)
+    if match is None:
+        return None
+    key_id, _ = match.groups()
+    key = _audit_chain_keys().get(key_id)
+    if key is None:
+        return None
+    digest = hmac.new(
+        key.encode("utf-8"),
+        _redaction_payload(
+            redaction.id, redaction.created_at, redaction.prev_hash, redaction.self_hash
+        ),
+        hashlib.sha256,
+    ).hexdigest()
+    return f"{_HMAC_PREFIX}{key_id}:{digest}"
+
+
+def _is_trusted_legacy_anchor(row: AuditLog | AuditLogRedaction) -> bool:
     anchor_id = settings.AUDIT_CHAIN_LEGACY_ANCHOR_ID
     anchor_hash = settings.AUDIT_CHAIN_LEGACY_ANCHOR_HASH
     return bool(
@@ -166,15 +226,40 @@ async def get_last_hash(db: AsyncSession) -> str:
     不修改既有資料。最後一筆缺 hash、格式未知或驗證失敗時拒絕接續，
     避免寫入路徑靜默重簽已缺漏／受竄改的稽核紀錄。
     """
-    stmt = select(AuditLog).order_by(desc(AuditLog.created_at), desc(AuditLog.id)).limit(1)
-    result = await db.execute(stmt)
-    last = result.scalar_one_or_none()
-    if last is None:
+    last_log = await db.scalar(
+        select(AuditLog).order_by(desc(AuditLog.created_at), desc(AuditLog.id)).limit(1)
+    )
+    last_redaction = await db.scalar(
+        select(AuditLogRedaction)
+        .order_by(desc(AuditLogRedaction.created_at), desc(AuditLogRedaction.id))
+        .limit(1)
+    )
+    if last_log is None and last_redaction is None:
         return GENESIS_HASH
+    last: AuditLog | AuditLogRedaction = last_log or last_redaction  # type: ignore[assignment]
+    is_redaction = isinstance(last, AuditLogRedaction)
+    if (
+        last_log is not None
+        and last_redaction is not None
+        and (last_redaction.created_at, last_redaction.id) > (last_log.created_at, last_log.id)
+    ):
+        last = last_redaction
+        is_redaction = True
     if not last.prev_hash or not last.self_hash:
         raise AuditChainIntegrityError("latest audit log has a missing chain hash")
     if _LEGACY_HASH_RE.fullmatch(last.self_hash) and not _is_trusted_legacy_anchor(last):
         raise AuditChainIntegrityError("latest legacy audit log is not the trusted anchor")
+    if is_redaction:
+        expected_certificate = compute_expected_redaction_certificate(
+            last,
+            last.certificate,  # type: ignore[union-attr]
+        )
+        if expected_certificate is None or not hmac.compare_digest(
+            expected_certificate,
+            last.certificate,  # type: ignore[union-attr]
+        ):
+            raise AuditChainIntegrityError("latest audit redaction checkpoint is invalid")
+        return last.self_hash
     expected = compute_expected_self_hash(last, last.prev_hash, last.self_hash)
     if expected is None:
         raise AuditChainIntegrityError("latest audit log hash version or key is unknown")
@@ -240,13 +325,21 @@ async def verify_integrity_range(
     呼叫端通常是 Celery beat 每週六 03:00 跑全表掃描。
     """
     stmt = select(AuditLog).order_by(AuditLog.created_at, AuditLog.id)
+    redaction_stmt = select(AuditLogRedaction).order_by(
+        AuditLogRedaction.created_at, AuditLogRedaction.id
+    )
     if since is not None:
         stmt = stmt.where(AuditLog.created_at >= since)
+        redaction_stmt = redaction_stmt.where(AuditLogRedaction.created_at >= since)
     if until is not None:
         stmt = stmt.where(AuditLog.created_at < until)
+        redaction_stmt = redaction_stmt.where(AuditLogRedaction.created_at < until)
 
-    result = await db.execute(stmt)
-    rows = result.scalars().all()
+    rows = list((await db.scalars(stmt)).all())
+    redactions = list((await db.scalars(redaction_stmt)).all())
+    events: list[AuditLog | AuditLogRedaction] = sorted(
+        [*rows, *redactions], key=lambda row: (row.created_at, row.id)
+    )
 
     issues: list[dict[str, Any]] = []
     full_scan = since is None and until is None
@@ -255,7 +348,8 @@ async def verify_integrity_range(
     anchor_seen = False
     prev_hash: str | None = GENESIS_HASH if since is None else None
 
-    for row in rows:
+    for row in events:
+        is_redaction = isinstance(row, AuditLogRedaction)
         is_legacy = bool(row.self_hash and _LEGACY_HASH_RE.fullmatch(row.self_hash))
         is_anchor = bool(anchor_id and str(row.id).lower() == anchor_id.lower())
         if full_scan:
@@ -341,19 +435,26 @@ async def verify_integrity_range(
                 }
             )
 
-        expected_self = (
-            compute_expected_self_hash(row, row.prev_hash, row.self_hash)
-            if row.prev_hash and row.self_hash
-            else None
-        )
-        if expected_self is None or not hmac.compare_digest(expected_self, row.self_hash or ""):
+        if is_redaction:
+            expected_self = compute_expected_redaction_certificate(row, row.certificate)
+            actual_self = row.certificate
+        else:
+            expected_self = (
+                compute_expected_self_hash(row, row.prev_hash, row.self_hash)
+                if row.prev_hash and row.self_hash
+                else None
+            )
+            actual_self = row.self_hash
+        if expected_self is None or not hmac.compare_digest(expected_self, actual_self or ""):
             issues.append(
                 {
                     "audit_log_id": str(row.id),
                     "expected_hash": expected_self,
-                    "actual_hash": row.self_hash,
+                    "actual_hash": actual_self,
                     "created_at": row.created_at.isoformat(),
-                    "reason": (
+                    "reason": "redaction certificate mismatch"
+                    if is_redaction
+                    else (
                         "missing or unsupported hash version/key"
                         if expected_self is None
                         else "self_hash mismatch (content tampered)"
@@ -384,6 +485,8 @@ __all__ = [
     "compute_self_hash",
     "compute_legacy_self_hash",
     "compute_expected_self_hash",
+    "compute_redaction_certificate",
+    "compute_expected_redaction_certificate",
     "get_last_hash",
     "verify_integrity_range",
     "write_audit_log_with_chain",

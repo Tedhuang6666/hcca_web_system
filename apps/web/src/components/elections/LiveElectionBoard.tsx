@@ -496,7 +496,6 @@ export default function LiveElectionBoard({
               <div>
                 <h2 className="text-xl font-semibold">{isClosed ? "最終名次" : "候選人得票"}</h2>
               </div>
-              <p className="text-xs text-[#91a5b5]">依目前票數排序</p>
             </div>
             {sortedCandidates.map((candidate, index) => {
               const leader = candidate.candidate_id === summary.leader_candidate_id;

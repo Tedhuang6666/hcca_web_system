@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 _MAX_RETRY = 5
 _CLAIM_BATCH_SIZE = 50
 _LEASE_SECONDS = 300
+_ADMIN_NOTIFICATION_BATCH_SIZE = 500
 _WAKE_AFTER_COMMIT = "notification_outbox_wake_after_commit"
 _after_commit_tasks: set[asyncio.Task[None]] = set()
 
@@ -192,23 +193,44 @@ async def _dispatch(db: AsyncSession, event: OutboxEvent) -> None:
 
 
 async def _fan_out_admin_notification(db: AsyncSession, payload: dict) -> None:
-    """將模組事件寫入所有 superuser 的 notifications 表。"""
+    """以固定批次將模組事件寫入所有 superuser 的 notifications 表。"""
     from sqlalchemy import select
 
     from api.models.notification import Notification
     from api.models.user import User
 
-    rows = (await db.execute(select(User).where(User.is_superuser.is_(True)))).scalars().all()
-    for user in rows:
-        db.add(
-            Notification(
-                user_id=user.id,
-                type="system",
-                title=str(payload.get("title", "系統通知"))[:200],
-                body=str(payload.get("body", "")),
-                link=payload.get("link"),
-            )
+    title = str(payload.get("title", "系統通知"))[:200]
+    body = str(payload.get("body", ""))
+    link = payload.get("link")
+    last_user_id = None
+    while True:
+        stmt = (
+            select(User.id)
+            .where(User.is_superuser.is_(True))
+            .order_by(User.id)
+            .limit(_ADMIN_NOTIFICATION_BATCH_SIZE)
         )
+        if last_user_id is not None:
+            stmt = stmt.where(User.id > last_user_id)
+        user_ids = list((await db.scalars(stmt)).all())
+        if not user_ids:
+            break
+
+        notifications = [
+            Notification(
+                user_id=user_id,
+                type="system",
+                title=title,
+                body=body,
+                link=link,
+            )
+            for user_id in user_ids
+        ]
+        db.add_all(notifications)
+        await db.flush()
+        for notification in notifications:
+            db.expunge(notification)
+        last_user_id = user_ids[-1]
 
 
 async def _handle_regulation_published(db: AsyncSession, payload: dict) -> None:

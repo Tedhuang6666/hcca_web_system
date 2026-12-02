@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import re
 import uuid
-from datetime import date, datetime
 
 from fastapi import HTTPException
 from sqlalchemy import case, exists, func, select
@@ -14,11 +12,6 @@ from api.models.finance import (
     BudgetSubmissionKind,
     BudgetSubmissionStatus,
     ChartAccount,
-    ExpenseClaimItem,
-    ExpenseClaimItemEvidence,
-    ExpenseClaimStatus,
-    ExpensePaymentMethod,
-    ExpensePaymentStatus,
     FinanceAccountType,
     FinanceBudget,
     FinanceBudgetAllocation,
@@ -32,113 +25,8 @@ from api.models.finance import (
     JournalLine,
     JournalStatus,
 )
-from api.models.org import Org
-from api.models.user import User
 from api.services.finance_budget import budget_detail
 from api.services.finance_core import _claim_item_total
-
-
-async def _public_budget_claim_expense_details(
-    db: AsyncSession, budget: FinanceBudget
-) -> list[dict]:
-    approved_node_ids = (
-        select(FinanceBudgetAllocation.node_id)
-        .join(FinanceBudgetSubmission)
-        .where(
-            FinanceBudgetSubmission.budget_id == budget.id,
-            FinanceBudgetSubmission.status == BudgetSubmissionStatus.APPROVED,
-        )
-    )
-    rows = (
-        await db.execute(
-            select(ExpenseClaimItem, JournalEntry, FinanceBudgetNode)
-            .join(JournalEntry, JournalEntry.id == ExpenseClaimItem.journal_entry_id)
-            .join(FinanceBudgetNode, FinanceBudgetNode.id == ExpenseClaimItem.budget_node_id)
-            .where(
-                JournalEntry.ledger_id == budget.ledger_id,
-                JournalEntry.source_type == "expense_claim",
-                JournalEntry.status == JournalStatus.POSTED,
-                FinanceBudgetNode.budget_id == budget.id,
-                FinanceBudgetNode.is_active.is_(True),
-                FinanceBudgetNode.id.in_(approved_node_ids),
-            )
-            .order_by(
-                JournalEntry.entry_date.desc(),
-                JournalEntry.created_at.desc(),
-                ExpenseClaimItem.created_at,
-                ExpenseClaimItem.id,
-            )
-        )
-    ).all()
-    item_ids = [item.id for item, _, _ in rows]
-    evidence_rows = (
-        list(
-            (
-                await db.execute(
-                    select(ExpenseClaimItemEvidence)
-                    .where(ExpenseClaimItemEvidence.item_id.in_(item_ids))
-                    .order_by(ExpenseClaimItemEvidence.created_at, ExpenseClaimItemEvidence.id)
-                )
-            ).scalars()
-        )
-        if item_ids
-        else []
-    )
-    evidence_by_item: dict[uuid.UUID, list[ExpenseClaimItemEvidence]] = {}
-    for receipt_record in evidence_rows:
-        evidence_by_item.setdefault(receipt_record.item_id, []).append(receipt_record)
-
-    supplemental_entries: set[uuid.UUID] = set()
-    expenses = []
-    for item, entry, node in rows:
-        amount = _claim_item_total(item.unit_price, item.tax_rate, item.quantity)
-        evidence_details = [
-            {
-                "id": receipt.id,
-                "filename": receipt.filename,
-                "url": (
-                    f"/finance/public/budgets/{budget.id}/expense-claims/{entry.id}/"
-                    f"evidence/{receipt.id}"
-                ),
-            }
-            for receipt in evidence_by_item.get(item.id, [])
-        ]
-        if entry.evidence_url and entry.id not in supplemental_entries:
-            evidence_details.append(
-                {
-                    "id": entry.id,
-                    "filename": "報帳附件",
-                    "url": (
-                        f"/finance/public/budgets/{budget.id}/expense-claims/{entry.id}/"
-                        f"evidence/{entry.id}"
-                    ),
-                }
-            )
-            supplemental_entries.add(entry.id)
-        expenses.append(
-            {
-                "id": item.id,
-                "entry_date": entry.entry_date,
-                "created_at": entry.created_at,
-                "purpose": re.sub(r"^報帳｜|（\d+ 項）$", "", entry.description),
-                "allocation_node_id": node.id,
-                "allocation_name": node.name,
-                "total_amount": amount,
-                "items": [
-                    {
-                        "id": item.id,
-                        "name": item.name,
-                        "unit_price": item.unit_price,
-                        "tax_rate": item.tax_rate,
-                        "quantity": item.quantity,
-                        "unit": item.unit,
-                        "amount": amount,
-                    }
-                ],
-                "evidence": evidence_details,
-            }
-        )
-    return expenses
 
 
 async def list_public_budgets(
@@ -192,7 +80,7 @@ async def list_public_budgets(
 
 
 async def list_public_expenses(db: AsyncSession, limit: int = 10) -> list[dict]:
-    """公開預算的逐項支出紀錄，不回傳承辦人或內部備註。"""
+    """公開預算的逐項直接支出，不回傳承辦人或內部備註。"""
     approved_initial = (
         exists()
         .where(
@@ -202,62 +90,6 @@ async def list_public_expenses(db: AsyncSession, limit: int = 10) -> list[dict]:
         )
         .correlate(FinanceBudget)
     )
-    rows = (
-        await db.execute(
-            select(ExpenseClaimItem, JournalEntry, FinanceBudget, FinanceBudgetNode)
-            .join(JournalEntry, JournalEntry.id == ExpenseClaimItem.journal_entry_id)
-            .join(FinanceBudgetNode, FinanceBudgetNode.id == ExpenseClaimItem.budget_node_id)
-            .join(FinanceBudget, FinanceBudget.id == FinanceBudgetNode.budget_id)
-            .where(
-                JournalEntry.source_type == "expense_claim",
-                JournalEntry.status == JournalStatus.POSTED,
-                JournalEntry.claim_status.in_(
-                    [ExpenseClaimStatus.APPROVED, ExpenseClaimStatus.COMPLETED]
-                ),
-                FinanceBudget.is_public.is_(True),
-                FinanceBudget.ledger_id == JournalEntry.ledger_id,
-                approved_initial,
-            )
-            .order_by(JournalEntry.entry_date.desc(), JournalEntry.created_at.desc())
-            .limit(limit)
-        )
-    ).all()
-
-    public_expenses: list[tuple[date, datetime, dict]] = []
-    for item, entry, budget, node in rows:
-        if entry.claim_status == ExpenseClaimStatus.COMPLETED:
-            public_status = "spent"
-        elif (
-            entry.payment_method == ExpensePaymentMethod.ADVANCE
-            and entry.payment_status != ExpensePaymentStatus.ADVANCE_REIMBURSED
-        ):
-            public_status = "awaiting_reimbursement"
-        else:
-            public_status = "pending"
-        public_expenses.append(
-            (
-                entry.entry_date,
-                entry.created_at,
-                {
-                    "id": item.id,
-                    "claim_id": entry.id,
-                    "budget_id": budget.id,
-                    "entry_date": entry.entry_date,
-                    "purpose": re.sub(r"^報帳｜|（\d+ 項）$", "", entry.description),
-                    "item_name": item.name,
-                    "amount": _claim_item_total(item.unit_price, item.tax_rate, item.quantity),
-                    "quantity": item.quantity,
-                    "unit": item.unit,
-                    "unit_price": item.unit_price,
-                    "budget_name": budget.name,
-                    "budget_item": node.name,
-                    "payment_method": entry.payment_method,
-                    "status": public_status,
-                    "evidence": [],
-                },
-            )
-        )
-
     direct_rows = (
         await db.execute(
             select(
@@ -294,23 +126,25 @@ async def list_public_expenses(db: AsyncSession, limit: int = 10) -> list[dict]:
             .limit(limit)
         )
     ).all()
-    direct_expense_ids = list({expense.id for expense, _, _, _, _ in direct_rows})
-    direct_evidence_rows = (
+    expense_ids = list({expense.id for expense, _, _, _, _ in direct_rows})
+    evidence_rows = (
         list(
             (
                 await db.execute(
                     select(FinanceBudgetExpenseEvidence)
-                    .where(FinanceBudgetExpenseEvidence.expense_id.in_(direct_expense_ids))
+                    .where(FinanceBudgetExpenseEvidence.expense_id.in_(expense_ids))
                     .order_by(FinanceBudgetExpenseEvidence.created_at)
                 )
             ).scalars()
         )
-        if direct_expense_ids
+        if expense_ids
         else []
     )
     evidence_by_expense: dict[uuid.UUID, list[FinanceBudgetExpenseEvidence]] = {}
-    for evidence in direct_evidence_rows:
+    for evidence in evidence_rows:
         evidence_by_expense.setdefault(evidence.expense_id, []).append(evidence)
+
+    public_expenses = []
     for expense, item, budget, _, node in direct_rows:
         public_expenses.append(
             (
@@ -328,8 +162,6 @@ async def list_public_expenses(db: AsyncSession, limit: int = 10) -> list[dict]:
                     "unit_price": item.unit_price,
                     "budget_name": budget.name,
                     "budget_item": node.name,
-                    "payment_method": ExpensePaymentMethod.DIRECT,
-                    "status": "spent",
                     "evidence": [
                         {
                             "id": evidence.id,
@@ -346,144 +178,6 @@ async def list_public_expenses(db: AsyncSession, limit: int = 10) -> list[dict]:
         )
     public_expenses.sort(key=lambda row: (row[0], row[1]), reverse=True)
     return [row[2] for row in public_expenses[:limit]]
-
-
-async def public_expense_claim_detail(
-    db: AsyncSession, budget_id: uuid.UUID, entry_id: uuid.UUID
-) -> dict:
-    budget = await db.get(FinanceBudget, budget_id)
-    if not budget or not budget.is_public:
-        raise HTTPException(404, "公開支出不存在")
-
-    approved_initial = await db.scalar(
-        select(FinanceBudgetSubmission.id).where(
-            FinanceBudgetSubmission.budget_id == budget.id,
-            FinanceBudgetSubmission.kind == BudgetSubmissionKind.INITIAL,
-            FinanceBudgetSubmission.status == BudgetSubmissionStatus.APPROVED,
-        )
-    )
-    if not approved_initial:
-        raise HTTPException(404, "公開支出不存在")
-
-    entry = await db.scalar(
-        select(JournalEntry).where(
-            JournalEntry.id == entry_id,
-            JournalEntry.ledger_id == budget.ledger_id,
-            JournalEntry.source_type == "expense_claim",
-            JournalEntry.status == JournalStatus.POSTED,
-            JournalEntry.claim_status == ExpenseClaimStatus.COMPLETED,
-            JournalEntry.budget_included.is_(True),
-        )
-    )
-    if not entry:
-        raise HTTPException(404, "公開支出不存在")
-
-    item_rows = (
-        await db.execute(
-            select(ExpenseClaimItem, FinanceBudgetNode)
-            .join(FinanceBudgetNode, FinanceBudgetNode.id == ExpenseClaimItem.budget_node_id)
-            .where(
-                ExpenseClaimItem.journal_entry_id == entry.id,
-                FinanceBudgetNode.budget_id == budget.id,
-                FinanceBudgetNode.is_active.is_(True),
-            )
-            .order_by(ExpenseClaimItem.created_at, ExpenseClaimItem.id)
-        )
-    ).all()
-    if not item_rows:
-        raise HTTPException(404, "公開支出不存在")
-
-    item_node_ids = {node.id for _, node in item_rows}
-    approved_node_ids = set(
-        (
-            await db.execute(
-                select(FinanceBudgetAllocation.node_id)
-                .join(FinanceBudgetSubmission)
-                .where(
-                    FinanceBudgetAllocation.node_id.in_(item_node_ids),
-                    FinanceBudgetSubmission.budget_id == budget.id,
-                    FinanceBudgetSubmission.status == BudgetSubmissionStatus.APPROVED,
-                )
-            )
-        ).scalars()
-    )
-    item_rows = [(item, node) for item, node in item_rows if node.id in approved_node_ids]
-    if not item_rows:
-        raise HTTPException(404, "公開支出不存在")
-
-    item_ids = [item.id for item, _ in item_rows]
-    evidence_rows = list(
-        (
-            await db.execute(
-                select(ExpenseClaimItemEvidence)
-                .where(ExpenseClaimItemEvidence.item_id.in_(item_ids))
-                .order_by(ExpenseClaimItemEvidence.created_at, ExpenseClaimItemEvidence.id)
-            )
-        ).scalars()
-    )
-    evidence_by_item: dict[uuid.UUID, list[ExpenseClaimItemEvidence]] = {}
-    for evidence in evidence_rows:
-        evidence_by_item.setdefault(evidence.item_id, []).append(evidence)
-
-    reporter_name = await db.scalar(select(User.display_name).where(User.id == entry.created_by_id))
-    department_name = (
-        await db.scalar(select(Org.name).where(Org.id == entry.proposing_org_id))
-        if entry.proposing_org_id
-        else None
-    )
-    items = [
-        {
-            "id": item.id,
-            "name": item.name,
-            "unit_price": item.unit_price,
-            "tax_rate": item.tax_rate,
-            "quantity": item.quantity,
-            "unit": item.unit,
-            "budget_item": node.name,
-            "amount": _claim_item_total(item.unit_price, item.tax_rate, item.quantity),
-            "evidence": [
-                {
-                    "id": evidence.id,
-                    "filename": evidence.filename,
-                    "url": (
-                        f"/finance/public/budgets/{budget.id}/expense-claims/{entry.id}/"
-                        f"evidence/{evidence.id}"
-                    ),
-                }
-                for evidence in evidence_by_item.get(item.id, [])
-            ],
-        }
-        for item, node in item_rows
-    ]
-    supplemental_evidence = (
-        [
-            {
-                "id": entry.id,
-                "filename": "報帳附件",
-                "url": (
-                    f"/finance/public/budgets/{budget.id}/expense-claims/{entry.id}/"
-                    f"evidence/{entry.id}"
-                ),
-            }
-        ]
-        if entry.evidence_url
-        else []
-    )
-    return {
-        "id": entry.id,
-        "budget_id": budget.id,
-        "budget_name": budget.name,
-        "entry_date": entry.entry_date,
-        "purpose": re.sub(r"^報帳｜|（\d+ 項）$", "", entry.description),
-        "department_name": department_name,
-        "reporter_name": reporter_name or "已停用使用者",
-        "reported_at": entry.created_at,
-        "paid_at": entry.payment_at,
-        "payment_method": entry.payment_method,
-        "total_amount": sum(item["amount"] for item in items),
-        "items": items,
-        "supplemental_evidence": supplemental_evidence,
-    }
 
 
 async def public_budget_period_totals(db: AsyncSession, budget_id: uuid.UUID) -> dict:
@@ -604,9 +298,8 @@ async def public_budget_detail(
                 f"/finance/public/budgets/{budget.id}/expenses/{expense['id']}/"
                 f"evidence/{evidence['id']}"
             )
-    claim_expenses = await _public_budget_claim_expense_details(db, budget)
     detail["expenses"] = sorted(
-        [*direct_expenses, *claim_expenses],
+        direct_expenses,
         key=lambda expense: (expense["entry_date"], expense["created_at"]),
         reverse=True,
     )
@@ -635,37 +328,10 @@ async def settlement_report(db: AsyncSession, ledger_id: uuid.UUID, period_id: u
             "period_name": period.name,
             "budgeted_total": 0,
             "settled_total": 0,
-            "unsettled_claim_count": 0,
             "lines": [],
         }
     detail = await budget_detail(db, budget)
-    settled_rows = (
-        await db.execute(
-            select(
-                ExpenseClaimItem.budget_node_id,
-                func.coalesce(
-                    func.sum(
-                        func.round(
-                            ExpenseClaimItem.unit_price
-                            * ((100 + ExpenseClaimItem.tax_rate) / 100)
-                            * ExpenseClaimItem.quantity
-                        )
-                    ),
-                    0,
-                ),
-            )
-            .join(JournalEntry, JournalEntry.id == ExpenseClaimItem.journal_entry_id)
-            .where(
-                ExpenseClaimItem.budget_node_id.is_not(None),
-                JournalEntry.ledger_id == ledger_id,
-                JournalEntry.period_id == period_id,
-                JournalEntry.status == JournalStatus.POSTED,
-                JournalEntry.claim_status == ExpenseClaimStatus.COMPLETED,
-            )
-            .group_by(ExpenseClaimItem.budget_node_id)
-        )
-    ).all()
-    settled = {row[0]: int(row[1]) for row in settled_rows if row[0] is not None}
+    settled: dict[uuid.UUID, int] = {}
     direct_settled_rows = (
         await db.execute(
             select(FinanceBudgetAllocation.node_id, func.sum(FinanceBudgetExpense.total_amount))
@@ -686,17 +352,6 @@ async def settlement_report(db: AsyncSession, ledger_id: uuid.UUID, period_id: u
     ).all()
     for node_id, amount in direct_settled_rows:
         settled[node_id] = settled.get(node_id, 0) + int(amount or 0)
-    unsettled_claim_count = await db.scalar(
-        select(func.count())
-        .select_from(JournalEntry)
-        .where(
-            JournalEntry.ledger_id == ledger_id,
-            JournalEntry.period_id == period_id,
-            JournalEntry.source_type == "expense_claim",
-            JournalEntry.status == JournalStatus.POSTED,
-            JournalEntry.claim_status != ExpenseClaimStatus.COMPLETED,
-        )
-    )
     lines = [
         {
             "node_id": node["id"],
@@ -713,6 +368,5 @@ async def settlement_report(db: AsyncSession, ledger_id: uuid.UUID, period_id: u
         "period_name": period.name,
         "budgeted_total": sum(line["budgeted_amount"] for line in lines),
         "settled_total": sum(line["settled_amount"] for line in lines),
-        "unsettled_claim_count": int(unsettled_claim_count or 0),
         "lines": lines,
     }

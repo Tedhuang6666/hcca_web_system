@@ -1,4 +1,4 @@
-"""財務路由相容入口，按總帳、預算、報帳與公開查詢分派。"""
+"""財務路由相容入口，按總帳、預算、憑證與公開查詢分派。"""
 
 from __future__ import annotations
 
@@ -39,20 +39,6 @@ from api.routers.finance_budget import update_budget_submission as update_budget
 from api.routers.finance_budget import (
     update_council_review_publication as update_council_review_publication,
 )
-from api.routers.finance_claims import complete_expense_claim as complete_expense_claim
-from api.routers.finance_claims import create_expense_claim as create_expense_claim
-from api.routers.finance_claims import download_evidence as download_evidence
-from api.routers.finance_claims import download_item_evidence as download_item_evidence
-from api.routers.finance_claims import list_claim_items as list_claim_items
-from api.routers.finance_claims import mark_dues_payment as mark_dues_payment
-from api.routers.finance_claims import mark_school_payment as mark_school_payment
-from api.routers.finance_claims import reimburse_advance as reimburse_advance
-from api.routers.finance_claims import return_expense_claim as return_expense_claim
-from api.routers.finance_claims import router as finance_claims_router
-from api.routers.finance_claims import update_expense_budget as update_expense_budget
-from api.routers.finance_claims import update_expense_claim as update_expense_claim
-from api.routers.finance_claims import update_expense_procurement as update_expense_procurement
-from api.routers.finance_claims import upload_evidence as upload_evidence
 from api.routers.finance_common import MAX_BUDGET_IMPORT_BYTES as MAX_BUDGET_IMPORT_BYTES
 from api.routers.finance_common import AllocationPermissionChecker as AllocationPermissionChecker
 from api.routers.finance_common import BudgetPermissionChecker as BudgetPermissionChecker
@@ -77,6 +63,8 @@ from api.routers.finance_common import require_period_permission as require_peri
 from api.routers.finance_common import (
     require_submission_permission as require_submission_permission,
 )
+from api.routers.finance_evidence import router as finance_evidence_router
+from api.routers.finance_evidence import upload_evidence as upload_evidence
 from api.routers.finance_ledger import clear_all_finance_test_data as clear_all_finance_test_data
 from api.routers.finance_ledger import close_period as close_period
 from api.routers.finance_ledger import create_account as create_account
@@ -100,15 +88,9 @@ from api.routers.finance_ledger import update_manual_journal as update_manual_jo
 from api.routers.finance_public import (
     download_public_budget_expense_evidence as download_public_budget_expense_evidence,
 )
-from api.routers.finance_public import (
-    download_public_expense_claim_evidence as download_public_expense_claim_evidence,
-)
 from api.routers.finance_public import get_public_budget_detail as get_public_budget_detail
 from api.routers.finance_public import (
     get_public_budget_period_totals as get_public_budget_period_totals,
-)
-from api.routers.finance_public import (
-    get_public_expense_claim_detail as get_public_expense_claim_detail,
 )
 from api.routers.finance_public import list_public_budgets as list_public_budgets
 from api.routers.finance_public import list_public_expenses as list_public_expenses
@@ -117,5 +99,5 @@ from api.routers.finance_public import router as finance_public_router
 router = APIRouter(prefix="/finance", tags=["財務總帳"])
 router.include_router(finance_ledger_router)
 router.include_router(finance_budget_router)
-router.include_router(finance_claims_router)
+router.include_router(finance_evidence_router)
 router.include_router(finance_public_router)

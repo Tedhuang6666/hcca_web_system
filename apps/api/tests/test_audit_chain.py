@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import UTC, datetime
 
@@ -9,6 +10,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.models.audit_log import AuditLog
+from api.models.audit_log_redaction import AuditLogRedaction
 from api.services import audit as audit_svc
 from api.services import audit_chain
 
@@ -302,6 +304,62 @@ async def test_verify_integrity_range_clean_chain(db_session: AsyncSession):
 
     issues = await audit_chain.verify_integrity_range(db_session)
     assert issues == []
+
+
+@pytest.mark.asyncio
+async def test_redacted_checkpoint_preserves_chain_and_rejects_tampering(
+    db_session: AsyncSession,
+):
+    first = await audit_chain.write_audit_log_with_chain(
+        db_session, entity_type="document", entity_id="doc-a", action="create"
+    )
+    await db_session.commit()
+    await asyncio.sleep(0.002)
+    redacted = await audit_chain.write_audit_log_with_chain(
+        db_session,
+        entity_type="finance_journal",
+        entity_id="retired-claim",
+        action="finance.expense_update",
+        meta={"previous_items": [{"name": "removed item"}]},
+    )
+    await db_session.commit()
+
+    checkpoint = AuditLogRedaction(
+        id=redacted.id,
+        created_at=redacted.created_at,
+        prev_hash=redacted.prev_hash,
+        self_hash=redacted.self_hash,
+        certificate=audit_chain.compute_redaction_certificate(
+            redacted.id, redacted.created_at, redacted.prev_hash, redacted.self_hash
+        ),
+    )
+    db_session.add(checkpoint)
+    await db_session.delete(redacted)
+    await db_session.commit()
+
+    assert await audit_chain.get_last_hash(db_session) == checkpoint.self_hash
+    assert await audit_chain.verify_integrity_range(db_session) == []
+    assert checkpoint.prev_hash == first.self_hash
+    assert not hasattr(checkpoint, "entity_id")
+    assert not hasattr(checkpoint, "meta")
+
+    certificate = checkpoint.certificate
+    checkpoint.certificate = "invalid"
+    await db_session.flush()
+    issues = await audit_chain.verify_integrity_range(db_session)
+    assert any(issue["reason"] == "redaction certificate mismatch" for issue in issues)
+    with pytest.raises(audit_chain.AuditChainIntegrityError, match="redaction checkpoint"):
+        await audit_chain.get_last_hash(db_session)
+    checkpoint.certificate = certificate
+    await db_session.flush()
+
+    await asyncio.sleep(0.002)
+    following = await audit_chain.write_audit_log_with_chain(
+        db_session, entity_type="document", entity_id="doc-b", action="update"
+    )
+    await db_session.commit()
+    assert following.prev_hash == checkpoint.self_hash
+    assert await audit_chain.verify_integrity_range(db_session) == []
 
 
 @pytest.mark.asyncio

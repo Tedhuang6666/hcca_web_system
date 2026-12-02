@@ -148,7 +148,6 @@ export default function ShortLinksManager({
           <div className="short-links-section-heading">
             <div>
               <h2 id="short-link-form-title">{editing ? "編輯短網址" : "建立短網址"}</h2>
-              <p>{editing ? "目的網址可以調整，建立後的短網址路徑會固定。" : "設定容易記住的路徑，分享時就不必貼上長網址。"}</p>
             </div>
             <span className="short-links-heading-icon" aria-hidden="true"><Link2 size={18} /></span>
           </div>
@@ -225,7 +224,6 @@ export default function ShortLinksManager({
           <div className="short-links-list-heading">
             <div>
               <h2 id="short-links-list-title">已建立的短網址</h2>
-              <p>停用的連結仍保留設定，重新啟用即可恢復導向。</p>
             </div>
             <span className="short-links-count">{links.length}</span>
           </div>

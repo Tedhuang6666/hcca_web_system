@@ -2,17 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import uuid
-from datetime import date
+from contextlib import asynccontextmanager
+from datetime import UTC, date, datetime, timedelta
 
 import boto3
 import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.core.config import settings
 from api.models.audit_anchor import AuditLogAnchor
-from api.services.audit_chain_tasks import _upload_anchor_to_s3
+from api.models.audit_log_redaction import AuditLogRedaction
+from api.services import audit_chain
+from api.services.audit_chain_tasks import _compute_anchor_async, _upload_anchor_to_s3
 
 
 def _make_anchor() -> AuditLogAnchor:
@@ -89,3 +95,54 @@ def test_upload_anchor_propagates_s3_failure(monkeypatch: pytest.MonkeyPatch) ->
 
     with pytest.raises(RuntimeError, match="upload failed"):
         _upload_anchor_to_s3(_make_anchor())
+
+
+@pytest.mark.asyncio
+async def test_daily_anchor_counts_redacted_chain_checkpoints(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    today = datetime.now(UTC).date()
+
+    @asynccontextmanager
+    async def use_test_session():
+        yield db_session
+
+    monkeypatch.setattr("api.core.database.task_session", use_test_session)
+    monkeypatch.setattr(
+        "api.services.audit_chain_tasks.local_today", lambda: today + timedelta(days=1)
+    )
+    monkeypatch.setattr("api.services.audit_chain_tasks._upload_anchor_to_s3", lambda _anchor: None)
+
+    first = await audit_chain.write_audit_log_with_chain(
+        db_session, entity_type="document", entity_id="anchor-first", action="create"
+    )
+    await db_session.commit()
+    await asyncio.sleep(0.002)
+    removed = await audit_chain.write_audit_log_with_chain(
+        db_session, entity_type="finance_journal", entity_id="retired", action="update"
+    )
+    await db_session.commit()
+    checkpoint = AuditLogRedaction(
+        id=removed.id,
+        created_at=removed.created_at,
+        prev_hash=removed.prev_hash,
+        self_hash=removed.self_hash,
+        certificate=audit_chain.compute_redaction_certificate(
+            removed.id, removed.created_at, removed.prev_hash, removed.self_hash
+        ),
+    )
+    db_session.add(checkpoint)
+    await db_session.delete(removed)
+    await db_session.commit()
+
+    result = await _compute_anchor_async()
+    anchor = await db_session.scalar(
+        select(AuditLogAnchor).where(AuditLogAnchor.anchor_date == today)
+    )
+
+    assert result["status"] == "ok"
+    assert anchor is not None
+    assert anchor.log_count == 2
+    assert anchor.head_hash == checkpoint.self_hash
+    assert anchor.last_audit_log_id is None
+    assert checkpoint.prev_hash == first.self_hash

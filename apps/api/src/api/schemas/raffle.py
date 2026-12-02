@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class RafflePrizeInput(BaseModel):
@@ -17,8 +17,13 @@ class RafflePrizeInput(BaseModel):
 class RaffleActivate(BaseModel):
     """以驗證碼開啟抽獎，獎池可由管理員自訂。"""
 
-    access_code: str = Field(..., min_length=4, max_length=32)
+    access_code: str = Field(..., min_length=8, max_length=32)
     prizes: list[RafflePrizeInput] | None = Field(None, min_length=1, max_length=50)
+
+    @field_validator("access_code", mode="before")
+    @classmethod
+    def trim_access_code(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
 
 
 class RaffleStatusUpdate(BaseModel):

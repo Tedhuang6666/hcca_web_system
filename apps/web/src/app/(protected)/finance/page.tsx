@@ -107,7 +107,7 @@ export default function FinancePage() {
         <label>結束日期<input className="input" type="date" required min={period.starts_on} value={period.ends_on} onChange={(event) => setPeriod({ ...period, ends_on: event.target.value })} /></label>
         <button className="btn btn-primary" disabled={saving}>{saving ? "建立中…" : "儲存期間"}</button>
       </form>}
-      {ledgerId && <BudgetWorkspace key={ledgerId} ledgerId={ledgerId} periods={periods} orgs={orgs} canManage={canBudget} canPublish={canBudget || can("finance:budget_review")} canRecordExpense={can("finance:record") || can("finance:expense_claim") || canBudget} canRecordIncome={can("finance:record")} />}
+      {ledgerId && <BudgetWorkspace key={ledgerId} ledgerId={ledgerId} periods={periods} orgs={orgs} canManage={canBudget} canPublish={canBudget || can("finance:budget_review")} canRecordExpense={can("finance:record") || canBudget} canRecordIncome={can("finance:record")} />}
     </>}
   </div>;
 }

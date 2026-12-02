@@ -69,6 +69,7 @@ const TABS: { key: string; label: string }[] = [
 
 const RESENDABLE_STATUSES: EmailStatus[] = ["queued", "failed", "retrying", "dead", "partial"];
 const RESEND_PAGE_SIZE = 200;
+const DETAIL_RECIPIENT_PAGE_SIZE = 200;
 const RESEND_CONCURRENCY = 5;
 
 const STATUS_META: Record<EmailStatus, { label: string; tone: string }> = {
@@ -112,6 +113,9 @@ export default function EmailLogsPage() {
   const [rows, setRows] = useState<EmailMessageOut[]>([]);
   const [detail, setDetail] = useState<EmailMessageDetailOut | null>(null);
   const [detailRecipients, setDetailRecipients] = useState<EmailCampaignRecipientOut[]>([]);
+  const [detailRecipientsOffset, setDetailRecipientsOffset] = useState(0);
+  const [hasMoreDetailRecipients, setHasMoreDetailRecipients] = useState(false);
+  const [loadingMoreRecipients, setLoadingMoreRecipients] = useState(false);
   const [previewRecipientId, setPreviewRecipientId] = useState<string | null>(null);
   const [recipientStatusFilter, setRecipientStatusFilter] = useState("");
   const [detailAnalytics, setDetailAnalytics] = useState<EmailAnalyticsOut | null>(null);
@@ -167,10 +171,15 @@ export default function EmailLogsPage() {
       if (detail?.id === id) {
         const [nextDetail, recipients] = await Promise.all([
           emailApi.getMessage(id),
-          emailApi.listMessageRecipients(id, { limit: 1000 }),
+          emailApi.listMessageRecipients(id, {
+            limit: DETAIL_RECIPIENT_PAGE_SIZE,
+            offset: 0,
+          }),
         ]);
         setDetail(nextDetail);
         setDetailRecipients(recipients);
+        setDetailRecipientsOffset(recipients.length);
+        setHasMoreDetailRecipients(recipients.length === DETAIL_RECIPIENT_PAGE_SIZE);
       }
       load();
     } catch (e) {
@@ -263,11 +272,16 @@ export default function EmailLogsPage() {
     try {
       const [d, recipients, analytics] = await Promise.all([
         emailApi.getMessage(id),
-        emailApi.listMessageRecipients(id, { limit: 1000 }),
+        emailApi.listMessageRecipients(id, {
+          limit: DETAIL_RECIPIENT_PAGE_SIZE,
+          offset: 0,
+        }),
         emailApi.getAnalytics(id),
       ]);
       setDetail(d);
       setDetailRecipients(recipients);
+      setDetailRecipientsOffset(recipients.length);
+      setHasMoreDetailRecipients(recipients.length === DETAIL_RECIPIENT_PAGE_SIZE);
       setDetailAnalytics(analytics);
       setRecipientStatusFilter("");
       setDetailHtml(null);
@@ -294,10 +308,31 @@ export default function EmailLogsPage() {
   const closeDetail = () => {
     setDetail(null);
     setDetailRecipients([]);
+    setDetailRecipientsOffset(0);
+    setHasMoreDetailRecipients(false);
+    setLoadingMoreRecipients(false);
     setPreviewRecipientId(null);
     setDetailAnalytics(null);
     setRecipientStatusFilter("");
     setDetailHtml(null);
+  };
+
+  const loadMoreRecipients = async () => {
+    if (!detail || !hasMoreDetailRecipients || loadingMoreRecipients) return;
+    setLoadingMoreRecipients(true);
+    try {
+      const recipients = await emailApi.listMessageRecipients(detail.id, {
+        limit: DETAIL_RECIPIENT_PAGE_SIZE,
+        offset: detailRecipientsOffset,
+      });
+      setDetailRecipients((current) => [...current, ...recipients]);
+      setDetailRecipientsOffset((current) => current + recipients.length);
+      setHasMoreDetailRecipients(recipients.length === DETAIL_RECIPIENT_PAGE_SIZE);
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "載入更多收件人失敗"));
+    } finally {
+      setLoadingMoreRecipients(false);
+    }
   };
 
   const previewRecipient = async (recipient: EmailCampaignRecipientOut) => {
@@ -595,7 +630,7 @@ export default function EmailLogsPage() {
             <div>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs font-semibold text-[var(--text-muted)]">
-                  收件人寄送明細（{detailRecipients.length}）
+                  收件人寄送明細（已載入 {detailRecipients.length}／{detail.recipient_count}）
                 </p>
                 <div className="grid grid-cols-2 gap-2 sm:flex">
                   <select className="input col-span-2 min-h-11 py-1 text-xs sm:col-span-1" value={recipientStatusFilter} onChange={(e) => setRecipientStatusFilter(e.target.value)}>
@@ -671,6 +706,21 @@ export default function EmailLogsPage() {
                     ? "寄出時才會解析實際收件名單。"
                     : "目前沒有收件人寄送快照。"}
                 </p>
+              )}
+              {hasMoreDetailRecipients && (
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs text-[var(--text-muted)]" aria-live="polite">
+                    已載入 {detailRecipients.length} 位，共 {detail.recipient_count} 位
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm min-h-11"
+                    disabled={loadingMoreRecipients}
+                    onClick={() => void loadMoreRecipients()}
+                  >
+                    {loadingMoreRecipients ? "載入中…" : "載入更多收件人"}
+                  </button>
+                </div>
               )}
             </div>
 

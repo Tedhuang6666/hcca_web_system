@@ -49,33 +49,6 @@ class JournalStatus(enum.StrEnum):
     REVERSED = "reversed"
 
 
-class ExpenseClaimStatus(enum.StrEnum):
-    PENDING_REVIEW = "pending_review"
-    APPROVED = "approved"
-    RETURNED = "returned"
-    REJECTED = "rejected"
-    COMPLETED = "completed"
-
-
-class ExpenseProcurementStatus(enum.StrEnum):
-    NOT_REQUIRED = "not_required"
-    REQUESTED = "requested"
-    ORDERED = "ordered"
-    RECEIVED = "received"
-
-
-class ExpensePaymentStatus(enum.StrEnum):
-    UNPAID = "unpaid"
-    SCHOOL_PAID = "school_paid"
-    DUES_PAID = "dues_paid"
-    ADVANCE_REIMBURSED = "advance_reimbursed"
-
-
-class ExpensePaymentMethod(enum.StrEnum):
-    DIRECT = "direct"
-    ADVANCE = "advance"
-
-
 class BudgetSubmissionKind(enum.StrEnum):
     INITIAL = "initial"
     SUPPLEMENTAL = "supplemental"
@@ -87,12 +60,6 @@ class BudgetSubmissionStatus(enum.StrEnum):
     APPROVED = "approved"
     RETURNED = "returned"
     REJECTED = "rejected"
-
-
-class ExpenseEvidenceType(enum.StrEnum):
-    RECEIPT = "receipt"
-    INVOICE = "invoice"
-    OTHER = "other"
 
 
 class FinanceLedger(Base, TimestampMixin):
@@ -161,8 +128,6 @@ class JournalEntry(Base, TimestampMixin):
     __tablename__ = "finance_journal_entries"
     __table_args__ = (
         Index("ix_finance_journal_ledger_status", "ledger_id", "status"),
-        Index("ix_finance_journal_proposing_org", "proposing_org_id"),
-        Index("ix_finance_journal_advanced_by", "advanced_by_id"),
         UniqueConstraint(
             "ledger_id", "source_type", "source_id", "source_event", name="uq_finance_source_event"
         ),
@@ -191,38 +156,6 @@ class JournalEntry(Base, TimestampMixin):
     source_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     evidence_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
-    claim_status: Mapped[str | None] = mapped_column(String(24), nullable=True, index=True)
-    procurement_status: Mapped[str | None] = mapped_column(String(24), nullable=True)
-    procurement_updated_by_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
-    )
-    procurement_updated_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    payment_status: Mapped[str | None] = mapped_column(String(24), nullable=True)
-    payment_by_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
-    )
-    payment_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    budget_included: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
-    budget_included_by_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
-    )
-    budget_included_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    proposing_org_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("orgs.id"), nullable=True
-    )
-    advanced_by_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
-    )
-    payment_method: Mapped[str] = mapped_column(
-        String(20), nullable=False, default=ExpensePaymentMethod.DIRECT
-    )
-    reimbursement_entry_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("finance_journal_entries.id"), nullable=True
-    )
     reversal_of_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("finance_journal_entries.id"), nullable=True
     )
@@ -244,30 +177,6 @@ class JournalLine(Base, TimestampMixin):
     debit: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     credit: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     memo: Mapped[str | None] = mapped_column(String(240), nullable=True)
-
-
-class ExpenseClaimItem(Base, TimestampMixin):
-    """報帳傳票的逐項明細，保留品項、單價與數量供日後稽核。"""
-
-    __tablename__ = "finance_expense_claim_items"
-    __table_args__ = (Index("ix_finance_claim_item_budget_node", "budget_node_id"),)
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    journal_entry_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("finance_journal_entries.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-    name: Mapped[str] = mapped_column(String(200), nullable=False)
-    unit_price: Mapped[int] = mapped_column(Integer, nullable=False)
-    tax_rate: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
-    quantity: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
-    unit: Mapped[str] = mapped_column(String(32), nullable=False, default="項")
-    budget_node_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("finance_budget_nodes.id"), nullable=True
-    )
-    budget_exception_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
 
 class FinanceBudget(Base, TimestampMixin):
@@ -512,29 +421,6 @@ class FinanceBudgetExpenseEvidence(Base, TimestampMixin):
     filename: Mapped[str] = mapped_column(String(255), nullable=False)
     content_type: Mapped[str] = mapped_column(String(120), nullable=False)
     file_size: Mapped[int] = mapped_column(Integer, nullable=False)
-    uploaded_by_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
-    )
-
-
-class ExpenseClaimItemEvidence(Base, TimestampMixin):
-    __tablename__ = "finance_expense_claim_item_evidence"
-    __table_args__ = (Index("ix_finance_expense_claim_item_evidence_item", "item_id"),)
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    item_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("finance_expense_claim_items.id", ondelete="CASCADE"),
-        nullable=False,
-    )
-    storage_key: Mapped[str] = mapped_column(String(500), nullable=False)
-    filename: Mapped[str] = mapped_column(String(255), nullable=False)
-    content_type: Mapped[str] = mapped_column(String(120), nullable=False)
-    file_size: Mapped[int] = mapped_column(Integer, nullable=False)
-    evidence_type: Mapped[str] = mapped_column(
-        String(20), nullable=False, default=ExpenseEvidenceType.RECEIPT
-    )
-    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
     uploaded_by_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
     )

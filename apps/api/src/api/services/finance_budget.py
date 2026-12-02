@@ -16,7 +16,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.models.finance import (
     BudgetSubmissionKind,
     BudgetSubmissionStatus,
-    ExpenseClaimItem,
     FinanceBudget,
     FinanceBudgetAllocation,
     FinanceBudgetAllocationEvidence,
@@ -28,8 +27,6 @@ from api.models.finance import (
     FinanceBudgetNode,
     FinanceBudgetSubmission,
     FiscalPeriod,
-    JournalEntry,
-    JournalStatus,
 )
 from api.models.org import Org
 from api.models.user import User
@@ -658,6 +655,8 @@ async def review_budget_submission(
         raise HTTPException(404, "預算案不存在")
     if submission.status != BudgetSubmissionStatus.SUBMITTED:
         raise HTTPException(400, "只有待審預算案可以審核")
+    if submission.created_by_id == reviewer_id:
+        raise HTTPException(403, "不能覆核自己建立的預算案")
     submission.status = body.status
     submission.review_note = body.note
     submission.reviewed_by_id = reviewer_id
@@ -883,13 +882,96 @@ async def _budget_expense_details(db: AsyncSession, budget_id: uuid.UUID) -> lis
     ]
 
 
+def _budget_expense_total(body: FinanceBudgetExpenseCreate | FinanceBudgetExpenseUpdate) -> int:
+    if body.items:
+        return sum(
+            _claim_item_total(item.unit_price, item.tax_rate, item.quantity) for item in body.items
+        )
+    return body.total_amount or 0
+
+
+async def _lock_budget_for_expense(db: AsyncSession, budget_id: uuid.UUID) -> FinanceBudget:
+    budget = await db.scalar(
+        select(FinanceBudget)
+        .where(FinanceBudget.id == budget_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if budget is None:
+        raise HTTPException(404, "預算案不存在")
+    return budget
+
+
+async def _budget_node_used_amount(
+    db: AsyncSession,
+    budget: FinanceBudget,
+    node_id: uuid.UUID,
+    *,
+    exclude_expense_id: uuid.UUID | None = None,
+) -> int:
+    direct_expenses = (
+        select(func.coalesce(func.sum(FinanceBudgetExpense.total_amount), 0))
+        .join(
+            FinanceBudgetAllocation,
+            FinanceBudgetAllocation.id == FinanceBudgetExpense.allocation_id,
+        )
+        .join(
+            FinanceBudgetSubmission,
+            FinanceBudgetSubmission.id == FinanceBudgetAllocation.submission_id,
+        )
+        .where(
+            FinanceBudgetExpense.budget_id == budget.id,
+            FinanceBudgetAllocation.node_id == node_id,
+            FinanceBudgetSubmission.status == BudgetSubmissionStatus.APPROVED,
+        )
+    )
+    if exclude_expense_id is not None:
+        direct_expenses = direct_expenses.where(FinanceBudgetExpense.id != exclude_expense_id)
+    direct_amount = await db.scalar(direct_expenses)
+    return int(direct_amount or 0)
+
+
+async def _assert_budget_expense_within_allocation(
+    db: AsyncSession,
+    budget: FinanceBudget,
+    plan: ApprovedBudgetPlan,
+    allocation: FinanceBudgetAllocation,
+    amount: int,
+    *,
+    exclude_expense_id: uuid.UUID | None = None,
+    existing_node_id: uuid.UUID | None = None,
+    existing_amount: int = 0,
+    existing_was_counted: bool = False,
+) -> None:
+    allocated_amount = await db.scalar(
+        select(func.coalesce(func.sum(FinanceBudgetAllocation.amount), 0)).where(
+            FinanceBudgetAllocation.node_id == allocation.node_id,
+            FinanceBudgetAllocation.submission_id.in_(plan.submission_ids),
+        )
+    )
+    used_without_expense = await _budget_node_used_amount(
+        db, budget, allocation.node_id, exclude_expense_id=exclude_expense_id
+    )
+    used_after = used_without_expense + amount
+    used_before = used_without_expense
+    if existing_was_counted and existing_node_id == allocation.node_id:
+        used_before += existing_amount
+
+    if used_after > int(allocated_amount or 0) and used_after > used_before:
+        raise HTTPException(
+            409,
+            "支出將超出此預算條目的核准額度："
+            f"核准 NT${int(allocated_amount or 0):,}，登錄後 NT${used_after:,}",
+        )
+
+
 async def create_budget_expense(
     db: AsyncSession,
     budget_id: uuid.UUID,
     body: FinanceBudgetExpenseCreate,
     user_id: uuid.UUID,
 ) -> FinanceBudgetExpense:
-    budget = await get_budget(db, budget_id)
+    budget = await _lock_budget_for_expense(db, budget_id)
     period = await db.get(FiscalPeriod, budget.period_id)
     if not period or not period.starts_on <= body.entry_date <= period.ends_on:
         raise HTTPException(400, "支出日期不在此預算的會計期間內")
@@ -917,6 +999,8 @@ async def create_budget_expense(
     plan = await ApprovedBudgetPlan.load(db, budget.id)
     if not plan.permits_expense(allocation):
         raise HTTPException(400, "新增支出只能選擇目前核定總表的明細")
+    total_amount = _budget_expense_total(body)
+    await _assert_budget_expense_within_allocation(db, budget, plan, allocation, total_amount)
 
     department_org_id = body.department_org_id or allocation.proposing_org_id
     if not await db.get(Org, department_org_id):
@@ -932,14 +1016,7 @@ async def create_budget_expense(
         entry_date=body.entry_date,
         purpose=body.purpose,
         advanced_by_name=body.advanced_by_name,
-        total_amount=(
-            sum(
-                _claim_item_total(item.unit_price, item.tax_rate, item.quantity)
-                for item in body.items
-            )
-            if body.items
-            else body.total_amount or 0
-        ),
+        total_amount=total_amount,
         note=body.note,
         recorded_by_id=user_id,
     )
@@ -980,8 +1057,13 @@ async def update_budget_expense(
     body: FinanceBudgetExpenseUpdate,
     user_id: uuid.UUID,
 ) -> FinanceBudgetExpense:
-    budget = await get_budget(db, budget_id)
-    expense = await db.get(FinanceBudgetExpense, expense_id)
+    budget = await _lock_budget_for_expense(db, budget_id)
+    expense = await db.scalar(
+        select(FinanceBudgetExpense)
+        .where(FinanceBudgetExpense.id == expense_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if not expense or expense.budget_id != budget.id:
         raise HTTPException(404, "預算支出不存在")
 
@@ -1004,6 +1086,27 @@ async def update_budget_expense(
     if not plan.permits_expense(allocation, original_allocation_id=expense.allocation_id):
         raise HTTPException(400, "只能選擇目前核定明細或此支出原本的歷史明細")
 
+    existing_node_id = await db.scalar(
+        select(FinanceBudgetAllocation.node_id)
+        .join(FinanceBudgetSubmission)
+        .where(
+            FinanceBudgetAllocation.id == expense.allocation_id,
+            FinanceBudgetSubmission.status == BudgetSubmissionStatus.APPROVED,
+        )
+    )
+    total_amount = _budget_expense_total(body)
+    await _assert_budget_expense_within_allocation(
+        db,
+        budget,
+        plan,
+        allocation,
+        total_amount,
+        exclude_expense_id=expense.id,
+        existing_node_id=existing_node_id,
+        existing_amount=expense.total_amount,
+        existing_was_counted=existing_node_id is not None,
+    )
+
     department_org_id = body.department_org_id or allocation.proposing_org_id
     if not await db.get(Org, department_org_id):
         raise HTTPException(400, "提出部門不存在")
@@ -1015,11 +1118,7 @@ async def update_budget_expense(
     expense.entry_date = body.entry_date
     expense.purpose = body.purpose
     expense.advanced_by_name = body.advanced_by_name
-    expense.total_amount = (
-        sum(_claim_item_total(item.unit_price, item.tax_rate, item.quantity) for item in body.items)
-        if body.items
-        else body.total_amount or 0
-    )
+    expense.total_amount = total_amount
     expense.note = body.note
 
     await db.execute(
@@ -1132,31 +1231,7 @@ async def budget_detail(db: AsyncSession, budget: FinanceBudget) -> dict:
         evidence_by_allocation.setdefault(evidence.allocation_id, []).append(evidence)
     plan = ApprovedBudgetPlan(submissions)
     totals = plan.allocated_amounts(allocations)
-    used_rows = (
-        await db.execute(
-            select(
-                ExpenseClaimItem.budget_node_id,
-                func.coalesce(
-                    func.sum(
-                        func.round(
-                            ExpenseClaimItem.unit_price
-                            * ((100 + ExpenseClaimItem.tax_rate) / 100)
-                            * ExpenseClaimItem.quantity
-                        )
-                    ),
-                    0,
-                ),
-            )
-            .join(JournalEntry, JournalEntry.id == ExpenseClaimItem.journal_entry_id)
-            .where(
-                ExpenseClaimItem.budget_node_id.is_not(None),
-                JournalEntry.status == JournalStatus.POSTED,
-                JournalEntry.ledger_id == budget.ledger_id,
-            )
-            .group_by(ExpenseClaimItem.budget_node_id)
-        )
-    ).all()
-    used = {row[0]: int(row[1]) for row in used_rows if row[0] is not None}
+    used: dict[uuid.UUID, int] = {}
     direct_used_rows = (
         await db.execute(
             select(FinanceBudgetAllocation.node_id, func.sum(FinanceBudgetExpense.total_amount))

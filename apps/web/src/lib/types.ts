@@ -333,11 +333,6 @@ export type {
   ExamPaperUpdate,
   ExamTraceInspectMatch,
   ExamTraceInspectOut,
-  ExpenseClaimCreate,
-  ExpenseClaimEvidenceIn,
-  ExpenseClaimItemCreate,
-  ExpenseReimbursementCreate,
-  ExpenseReturnCreate,
   ExportFileOut,
   ExportOut,
   FeatureFlagCreate,
@@ -656,8 +651,6 @@ export type {
   PublicBudgetExpenseEvidenceOut,
   PublicBudgetExpenseItemOut,
   PublicBudgetExpenseOut,
-  PublicExpenseClaimDetailOut,
-  PublicExpenseClaimItemOut,
   PublicExpenseOut,
   PublicFinanceTotalsOut,
   PublicBudgetSubmissionOut,
@@ -894,8 +887,6 @@ export type {
 import type {
   AnnouncementListItem,
   DeliveryMethod,
-  ExpenseClaimCreate,
-  ExpenseClaimItemCreate,
   FinanceBudgetExpenseOut,
   JournalOut,
   PositionCategory,
@@ -906,23 +897,9 @@ import type {
   RecipientType,
 } from './api-bridge'
 
-// 財務報帳工作流的手寫擴充；後端新增欄位時，財務 API 先以此維持型別安全。
-export type ExpenseClaimStatus =
-  | 'pending_review'
-  | 'approved'
-  | 'returned'
-  | 'rejected'
-  | 'completed'
-export type ExpenseProcurementStatus = 'not_required' | 'requested' | 'ordered' | 'received'
-export type ExpensePaymentStatus = 'unpaid' | 'school_paid' | 'dues_paid' | 'advance_reimbursed'
-export type ExpensePaymentMethod = 'direct' | 'advance'
+// 財務相容型別沿用後端生成的直接支出與傳票契約。
 export type BudgetSubmissionKind = 'initial' | 'supplemental'
 export type BudgetSubmissionStatus = 'draft' | 'submitted' | 'approved' | 'returned' | 'rejected'
-export type ExpenseEvidenceType = 'receipt' | 'invoice' | 'other'
-export type ExpenseProcurementUpdate = {
-  status: ExpenseProcurementStatus
-  note?: string | null
-}
 
 /** 已發文公文的單一指定派送對象。 */
 export type DocumentDispatchCreate = {
@@ -936,59 +913,7 @@ export type DocumentDispatchOut = {
   queued: number
 }
 
-export type ExpenseBudgetUpdate = {
-  included: boolean
-  note?: string | null
-}
-export type FinanceExpenseClaimEvidence = {
-  storage_key: string
-  filename: string
-  content_type: string
-  file_size: number
-  evidence_type: ExpenseEvidenceType
-  note?: string | null
-}
-export type FinanceExpenseClaimEvidenceOut = FinanceExpenseClaimEvidence & {
-  id: string
-  url: string
-}
-export type FinanceExpenseClaimItemCreate = Omit<ExpenseClaimItemCreate, 'evidence' | 'unit'> & {
-  unit?: string
-  budget_node_id?: string | null
-  budget_exception_note?: string | null
-  evidence?: FinanceExpenseClaimEvidence[]
-}
-export type FinanceExpenseClaimItemOut = Omit<FinanceExpenseClaimItemCreate, 'evidence'> & {
-  id: string
-  evidence: FinanceExpenseClaimEvidenceOut[]
-}
-export type FinanceExpenseClaimCreate = Omit<ExpenseClaimCreate, 'source_url' | 'items'> & {
-  source_url?: string | null
-  proposing_org_id?: string | null
-  payment_method?: ExpensePaymentMethod
-  advanced_by_id?: string | null
-  items: FinanceExpenseClaimItemCreate[]
-}
-export type FinanceJournalOut = JournalOut & {
-  reference_no: string
-  created_by_name: string
-  claim_status?: ExpenseClaimStatus | null
-  procurement_status?: ExpenseProcurementStatus | null
-  procurement_updated_by_id?: string | null
-  procurement_updated_at?: string | null
-  payment_status?: ExpensePaymentStatus | null
-  payment_by_id?: string | null
-  payment_at?: string | null
-  budget_included?: boolean | null
-  budget_included_by_id?: string | null
-  budget_included_at?: string | null
-  proposing_org_id?: string | null
-  advanced_by_id?: string | null
-  payment_method?: ExpensePaymentMethod
-  reimbursement_entry_id?: string | null
-  evidence_complete?: boolean
-  effective_amount?: number | null
-}
+export type FinanceJournalOut = JournalOut
 export type FinanceBudget = {
   id: string; ledger_id: string; period_id: string; name: string; is_public: boolean
 }
@@ -1058,7 +983,7 @@ export type FinanceSettlementLine = {
 }
 export type FinanceSettlement = {
   period_id: string; period_name: string; budgeted_total: number; settled_total: number
-  unsettled_claim_count: number; lines: FinanceSettlementLine[]
+  lines: FinanceSettlementLine[]
 }
 export type PublicBudgetListItem = {
   id: string; name: string; period_name: string

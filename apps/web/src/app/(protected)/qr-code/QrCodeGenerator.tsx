@@ -330,7 +330,7 @@ export default function QrCodeGenerator({ initialContent }: { initialContent?: s
           <div>
             <div className="qr-tool-title-row">
               <span className="qr-tool-title-icon" aria-hidden="true"><QrCode size={22} /></span>
-              <h1>做一張值得被分享的 QR Code</h1>
+               <h1>QR Code 產生器</h1>
             </div>
           </div>
           <div className="qr-privacy-note"><ShieldCheck size={17} aria-hidden="true" /><span>內容只在本機產生，不會上傳</span></div>
@@ -340,11 +340,8 @@ export default function QrCodeGenerator({ initialContent }: { initialContent?: s
           <section className="qr-preview-panel" aria-labelledby="qr-preview-title">
             <div className="qr-panel-heading">
               <div>
-                <h2 id="qr-preview-title">掃描看看成品</h2>
+                 <h2 id="qr-preview-title">QR Code 預覽</h2>
               </div>
-              {preview && !("error" in preview) && (
-                <span className="qr-status-chip"><Check size={14} aria-hidden="true" />可掃描</span>
-              )}
             </div>
 
             <div className={`qr-preview-stage ${settings.background === TRANSPARENT_BACKGROUND ? "is-transparent" : ""}`}>
@@ -382,7 +379,6 @@ export default function QrCodeGenerator({ initialContent }: { initialContent?: s
                 onComplete={() => setNotice("SVG 已下載")}
                 onError={(error) => setNotice(error instanceof Error ? error.message : "SVG 匯出失敗")} />
             </div>
-            <p className="qr-export-note"><CircleHelp size={14} aria-hidden="true" />PNG 適合直接發佈，SVG 適合海報排版與印刷放大。</p>
           </section>
 
           <section className="qr-settings-panel" aria-labelledby="qr-settings-title">
@@ -424,11 +420,10 @@ export default function QrCodeGenerator({ initialContent }: { initialContent?: s
                 accept="image/png,image/jpeg,image/webp,image/svg+xml"
                 maxFiles={1}
                 label={settings.logoDataUrl ? "替換中央會徽" : "拖曳會徽到這裡"}
-                hint="支援 PNG、JPG、WebP、SVG；會自動置中"
+                hint="支援 PNG、JPG、WebP、SVG"
                 onFiles={handleLogoFiles}
                 onRemove={() => updateSetting("logoDataUrl", "")}
               />
-              <p className="qr-logo-note"><Check size={14} aria-hidden="true" />{isDefaultLogo ? "預設已套用班聯會 40 週年會徽，可上傳圖片替換。" : "目前使用自訂會徽，可隨時移除或替換。"}</p>
               {settings.logoDataUrl && <button type="button" className="qr-remove-logo" onClick={() => updateSetting("logoDataUrl", "")}>移除中央會徽</button>}
             </div>
 
@@ -452,7 +447,7 @@ export default function QrCodeGenerator({ initialContent }: { initialContent?: s
             </div>
 
             <div className="qr-setting-section">
-              <div className="qr-field-label"><span><Palette size={15} aria-hidden="true" />色彩</span><small>保持深淺對比</small></div>
+              <div className="qr-field-label"><span><Palette size={15} aria-hidden="true" />色彩</span></div>
               <div className="qr-color-grid">
                 <div className="qr-color-control">
                   <span>前景</span>
@@ -496,7 +491,7 @@ export default function QrCodeGenerator({ initialContent }: { initialContent?: s
             </div>
 
             <div className="qr-setting-section qr-badge-section">
-              <label className="qr-toggle-row"><span className="qr-toggle-copy"><span className="qr-toggle-icon"><Type size={15} aria-hidden="true" /></span><span><strong>中央標記</strong><small>在 QR Code 中放入識別文字</small></span></span><input type="checkbox" checked={settings.showBadge} onChange={(event) => updateSetting("showBadge", event.target.checked)} /></label>
+              <label className="qr-toggle-row"><span className="qr-toggle-copy"><span className="qr-toggle-icon"><Type size={15} aria-hidden="true" /></span><span><strong>中央標記</strong></span></span><input type="checkbox" checked={settings.showBadge} onChange={(event) => updateSetting("showBadge", event.target.checked)} /></label>
               {settings.showBadge && <input className="qr-badge-input" value={settings.badgeText} maxLength={8} onChange={(event) => updateSetting("badgeText", event.target.value)} aria-label="中央標記文字" placeholder="自治平台" />}
               {settings.showBadge && settings.errorCorrection !== "H" && <p className="qr-warning"><CircleHelp size={14} aria-hidden="true" />中央標記會遮住少量資料，建議切換至 H 容錯。</p>}
             </div>

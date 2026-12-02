@@ -122,10 +122,19 @@ async def update_election(
 
 @router.post("/{election_id}/status", response_model=ElectionOut, dependencies=[ManageElection])
 async def set_election_status(
-    election_id: uuid.UUID, payload: ElectionStatusUpdate, session: DbDep
+    election_id: uuid.UUID,
+    payload: ElectionStatusUpdate,
+    session: DbDep,
+    user: CurrentUser,
 ) -> Election:
     try:
-        election = await election_svc.set_election_status(session, election_id, payload.status)
+        election = await election_svc.set_election_status(
+            session,
+            election_id,
+            payload.status,
+            actor_id=user.id,
+            actor_email=user.email,
+        )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -175,12 +184,12 @@ async def add_vote_event(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    await _broadcast_summary(session, election_id)
     event_out = await election_svc.get_vote_event_out(session, election_id, event.id)
     if event_out is None:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="無法讀取剛建立的投票事件"
         )
+    await _broadcast_summary(session, election_id)
     return event_out
 
 
@@ -198,12 +207,12 @@ async def reverse_vote_event(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    await _broadcast_summary(session, election_id)
     event_out = await election_svc.get_vote_event_out(session, election_id, event.id)
     if event_out is None:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="無法讀取剛建立的投票事件"
         )
+    await _broadcast_summary(session, election_id)
     return event_out
 
 

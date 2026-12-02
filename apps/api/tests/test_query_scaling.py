@@ -1,12 +1,11 @@
-"""大量題目、角色與報帳品項的查詢數及資料範圍回歸。"""
+"""大量題目、角色與傳票的查詢數及資料範圍回歸。"""
 
 import uuid
 from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from fastapi import HTTPException
-from sqlalchemy import event, func, select
+from sqlalchemy import event, select
 
 from api.core.clock import local_today
 from api.models.document import (
@@ -18,12 +17,7 @@ from api.models.document import (
 )
 from api.models.finance import (
     ChartAccount,
-    ExpenseClaimItem,
-    ExpenseClaimItemEvidence,
-    FinanceBudget,
-    FinanceBudgetNode,
     FiscalPeriod,
-    FundAccount,
     JournalEntry,
     JournalLine,
     JournalStatus,
@@ -33,7 +27,6 @@ from api.models.person import Person, PersonAffiliation, PersonAffiliationKind
 from api.models.school_class import ClassRoleBinding
 from api.models.survey import QuestionType, Survey, SurveyAnswer, SurveyQuestion, SurveyResponse
 from api.routers import finance_ledger
-from api.schemas.finance import ExpenseClaimCreate
 from api.schemas.school_class import SchoolClassCreate
 from api.services import finance_journal, school_class
 from api.services import permission as permission_svc
@@ -185,140 +178,6 @@ async def test_class_roles_batch_holders_and_preserve_tenure(
         assert row["person_holders"][0]["status"] == "pending_user"
 
 
-@pytest.fixture
-async def claim_batch(db_session, admin_user, item_count):
-    org = Org(name="報帳查詢效能")
-    db_session.add(org)
-    await db_session.flush()
-    ledger = await initialize_ledger(db_session, org.id, "查詢效能帳本")
-    period = FiscalPeriod(
-        ledger_id=ledger.id, name="年度", starts_on=date(2026, 1, 1), ends_on=date(2026, 12, 31)
-    )
-    db_session.add(period)
-    await db_session.flush()
-    budget = FinanceBudget(ledger_id=ledger.id, period_id=period.id, name="預算")
-    db_session.add(budget)
-    await db_session.flush()
-    nodes = [
-        FinanceBudgetNode(budget_id=budget.id, name=f"條目{index}") for index in range(item_count)
-    ]
-    db_session.add_all(nodes)
-    await db_session.flush()
-    fund = await db_session.scalar(
-        select(FundAccount).where(FundAccount.ledger_id == ledger.id).limit(1)
-    )
-    account = await db_session.scalar(
-        select(ChartAccount).where(ChartAccount.ledger_id == ledger.id, ChartAccount.code == "5101")
-    )
-    body = ExpenseClaimCreate(
-        period_id=period.id,
-        entry_date=date(2026, 10, 1),
-        fund_account_id=fund.id,
-        expense_account_id=account.id,
-        description="效能報帳",
-        items=[
-            {
-                "name": node.name,
-                "unit_price": 100,
-                "quantity": 1,
-                "budget_node_id": node.id,
-                "evidence": [
-                    {
-                        "storage_key": f"finance/evidence/{ledger.id}/{uuid.uuid4().hex}.pdf",
-                        "filename": "receipt.pdf",
-                        "content_type": "application/pdf",
-                        "file_size": 100,
-                    }
-                ],
-            }
-            for node in nodes
-        ],
-    )
-    return ledger.id, admin_user.id, body, nodes
-
-
-@pytest.mark.parametrize("item_count", [1, 50])
-@pytest.mark.parametrize("operation", ["create", "update"])
-async def test_claim_items_batch_reads_and_writes(
-    db_session, claim_batch, item_count, operation, query_counter, record_property
-):
-    ledger_id, user_id, body, _ = claim_batch
-    entry_id = None
-    if operation == "update":
-        entry_id = (
-            await finance_journal.create_expense_claim(db_session, ledger_id, body, user_id)
-        ).id
-    db_session.expunge_all()
-    entry = await db_session.get(JournalEntry, entry_id) if entry_id else None
-    with query_counter() as statements:
-        if operation == "create":
-            entry = await finance_journal.create_expense_claim(db_session, ledger_id, body, user_id)
-        else:
-            entry = await finance_journal.update_expense_claim(db_session, entry, body, user_id)
-    record_property("query_count", len(statements))
-    assert len(statements) <= 20, (
-        f"{operation}: {item_count} items used {len(statements)} statements"
-    )
-    assert (
-        await db_session.scalar(
-            select(func.count())
-            .select_from(ExpenseClaimItem)
-            .where(ExpenseClaimItem.journal_entry_id == entry.id)
-        )
-        == item_count
-    )
-    assert (
-        await db_session.scalar(
-            select(func.count())
-            .select_from(ExpenseClaimItemEvidence)
-            .join(ExpenseClaimItem)
-            .where(ExpenseClaimItem.journal_entry_id == entry.id)
-        )
-        == item_count
-    )
-
-
-@pytest.mark.parametrize("item_count", [1])
-@pytest.mark.parametrize("invalid", ["missing", "period", "ledger", "parent"])
-async def test_batch_claim_validation_keeps_scope_and_leaf_checks(db_session, claim_batch, invalid):
-    ledger_id, user_id, body, nodes = claim_batch
-    if invalid == "missing":
-        body.items[0].budget_node_id = uuid.uuid4()
-        message = "預算條目不存在"
-    elif invalid in {"period", "ledger"}:
-        target_ledger_id = ledger_id
-        if invalid == "ledger":
-            org = Org(name="其他帳本組織")
-            db_session.add(org)
-            await db_session.flush()
-            target_ledger_id = (await initialize_ledger(db_session, org.id, "其他帳本")).id
-        period = FiscalPeriod(
-            ledger_id=target_ledger_id,
-            name="其他年度",
-            starts_on=date(2025, 1, 1),
-            ends_on=date(2025, 12, 31),
-        )
-        db_session.add(period)
-        await db_session.flush()
-        budget = FinanceBudget(ledger_id=target_ledger_id, period_id=period.id, name="其他期間預算")
-        db_session.add(budget)
-        await db_session.flush()
-        node = FinanceBudgetNode(budget_id=budget.id, name="跨期間條目")
-        db_session.add(node)
-        await db_session.flush()
-        body.items[0].budget_node_id = node.id
-        message = "預算條目不屬於此帳本或會計期間"
-    else:
-        db_session.add(
-            FinanceBudgetNode(budget_id=nodes[0].budget_id, parent_id=nodes[0].id, name="子條目")
-        )
-        await db_session.flush()
-        message = "報帳只能對應最末層預算條目"
-    with pytest.raises(HTTPException) as exc:
-        await finance_journal.create_expense_claim(db_session, ledger_id, body, user_id)
-    assert (exc.value.status_code, exc.value.detail) == (400, message)
-
-
 @pytest.mark.parametrize("document_count", [1, 40])
 async def test_sensitive_document_lists_share_lookups_within_one_request(
     db_session, admin_user, make_user, query_counter, document_count, monkeypatch, record_property
@@ -440,64 +299,86 @@ async def test_org_permission_filters_are_batched_and_keep_tenure_and_inheritanc
     )
 
 
-@pytest.mark.parametrize("item_count", [1])
-@pytest.mark.parametrize("journal_count", [1, 40, 501])
-async def test_journal_list_batches_lines_creators_and_evidence(
-    db_session, admin_user, claim_batch, query_counter, journal_count, record_property
-):
-    ledger_id, user_id, body, _ = claim_batch
-    first = await finance_journal.create_expense_claim(db_session, ledger_id, body, user_id)
-    template_lines = list(
-        await db_session.scalars(select(JournalLine).where(JournalLine.entry_id == first.id))
+@pytest.fixture
+async def journal_batch(db_session, admin_user):
+    org = Org(name="傳票查詢效能")
+    db_session.add(org)
+    await db_session.flush()
+    ledger = await initialize_ledger(db_session, org.id, "查詢效能帳本")
+    period = FiscalPeriod(
+        ledger_id=ledger.id,
+        name="年度",
+        starts_on=date(2026, 1, 1),
+        ends_on=date(2026, 12, 31),
     )
-    entries = [first]
-    for index in range(journal_count - 1):
-        entry = JournalEntry(
+    db_session.add(period)
+    await db_session.flush()
+    accounts = {
+        account.code: account
+        for account in await db_session.scalars(
+            select(ChartAccount).where(
+                ChartAccount.ledger_id == ledger.id,
+                ChartAccount.code.in_(["1101", "5101"]),
+            )
+        )
+    }
+    return (
+        ledger.id,
+        period.id,
+        admin_user.id,
+        period.starts_on,
+        accounts["1101"].id,
+        accounts["5101"].id,
+    )
+
+
+@pytest.mark.parametrize("journal_count", [1, 40, 501, 1001])
+async def test_journal_list_batches_lines_and_creators(
+    db_session, admin_user, journal_batch, query_counter, journal_count, record_property
+):
+    ledger_id, period_id, user_id, entry_date, asset_id, expense_id = journal_batch
+    entries = [
+        JournalEntry(
             ledger_id=ledger_id,
-            period_id=body.period_id,
-            entry_date=body.entry_date,
+            period_id=period_id,
+            entry_date=entry_date,
             created_by_id=user_id,
             description=f"傳票{index}",
-            source_type="expense_claim",
+            source_type="manual_entry",
+            source_event=f"query_scale:{index}",
             created_at=datetime(2026, 10, 1, tzinfo=UTC) + timedelta(seconds=index),
         )
-        entries.append(entry)
-        db_session.add(entry)
+        for index in range(journal_count)
+    ]
+    db_session.add_all(entries)
     await db_session.flush()
     db_session.add_all(
-        [
-            JournalLine(
-                entry_id=entry.id, account_id=line.account_id, debit=line.debit, credit=line.credit
-            )
-            for entry in entries[1:]
-            for line in template_lines
-        ]
+        line
+        for entry in entries
+        for line in (
+            JournalLine(entry_id=entry.id, account_id=asset_id, debit=100),
+            JournalLine(entry_id=entry.id, account_id=expense_id, credit=100),
+        )
     )
     await db_session.flush()
     expected_ids = [
         entry.id for entry in sorted(entries, key=lambda row: row.created_at, reverse=True)
     ]
-    first_id = first.id
     db_session.expunge_all()
     with query_counter() as statements:
         result = await finance_ledger.list_journals(ledger_id, db_session, admin_user)
     record_property("query_count", len(statements))
     assert len(statements) <= 1 + 3 * ((journal_count + 499) // 500)
-    assert [row.id for row in result] == expected_ids
+    assert [row.id for row in result] == expected_ids[:1000]
     assert all(len(row.lines) == 2 for row in result)
-    assert [row.id for row in result if row.evidence_complete] == [first_id]
 
 
-@pytest.mark.parametrize("item_count", [1])
-async def test_opening_balance_batch_keeps_only_posted_asset_adjustments(db_session, claim_batch):
-    ledger_id, user_id, body, _ = claim_batch
-    asset_id = await db_session.scalar(
-        select(FundAccount.chart_account_id).where(FundAccount.id == body.fund_account_id)
-    )
+async def test_opening_balance_batch_keeps_only_posted_asset_adjustments(db_session, journal_batch):
+    ledger_id, period_id, user_id, entry_date, asset_id, _ = journal_batch
     opening = JournalEntry(
         ledger_id=ledger_id,
-        period_id=body.period_id,
-        entry_date=body.entry_date,
+        period_id=period_id,
+        entry_date=entry_date,
         created_by_id=user_id,
         description="期初",
         source_type="manual_entry",
@@ -509,8 +390,8 @@ async def test_opening_balance_batch_keeps_only_posted_asset_adjustments(db_sess
     for status, amount in [(JournalStatus.POSTED, 25), (JournalStatus.DRAFT, 99)]:
         adjustment = JournalEntry(
             ledger_id=ledger_id,
-            period_id=body.period_id,
-            entry_date=body.entry_date,
+            period_id=period_id,
+            entry_date=entry_date,
             created_by_id=user_id,
             description="期初調整",
             source_type="manual_entry",

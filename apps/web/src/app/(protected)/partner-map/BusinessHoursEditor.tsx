@@ -20,9 +20,6 @@ export default function BusinessHoursEditor({
       <legend className="text-xs font-medium text-fg-secondary!">
         每週營業時間 <span className="font-normal text-fg-muted!">選填</span>
       </legend>
-      <p className="text-xs text-fg-muted!">
-        未設定的日期不會影響顯示；設定後，營業外地圖圖標會自動變灰。
-      </p>
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {BUSINESS_HOUR_DAYS.map(({ key, label }) => {
           const enabled = Boolean(value[key]?.length);

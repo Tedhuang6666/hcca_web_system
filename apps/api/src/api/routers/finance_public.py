@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import mimetypes
 import uuid
 from typing import Annotated
 
@@ -12,18 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.core.database import get_db
 from api.models.finance import (
-    BudgetSubmissionKind,
     BudgetSubmissionStatus,
-    ExpenseClaimItem,
-    ExpenseClaimItemEvidence,
     FinanceBudget,
     FinanceBudgetAllocation,
     FinanceBudgetExpense,
     FinanceBudgetExpenseEvidence,
-    FinanceBudgetNode,
     FinanceBudgetSubmission,
-    JournalEntry,
-    JournalStatus,
 )
 from api.routers.finance_common import _inline_evidence_headers as _inline_evidence_headers
 from api.schemas.finance import (
@@ -35,7 +28,6 @@ from api.schemas.finance import (
     PublicBudgetIncomeRecordOut,
     PublicBudgetListItem,
     PublicBudgetSubmissionOut,
-    PublicExpenseClaimDetailOut,
     PublicExpenseOut,
     PublicFinanceTotalsOut,
 )
@@ -46,18 +38,6 @@ from api.services.storage import get_storage
 router = APIRouter()
 
 DbDep = Annotated[AsyncSession, Depends(get_db)]
-
-
-@router.get(
-    "/public/budgets/{budget_id}/expense-claims/{entry_id}",
-    response_model=PublicExpenseClaimDetailOut,
-)
-async def get_public_expense_claim_detail(
-    budget_id: uuid.UUID, entry_id: uuid.UUID, db: DbDep
-) -> PublicExpenseClaimDetailOut:
-    return PublicExpenseClaimDetailOut.model_validate(
-        await service.public_expense_claim_detail(db, budget_id, entry_id)
-    )
 
 
 @router.get("/public/budgets/{budget_id}/totals", response_model=PublicFinanceTotalsOut)
@@ -221,97 +201,6 @@ async def download_public_budget_expense_evidence(
         evidence.storage_key,
         filename=evidence.filename,
         content_type=evidence.content_type,
-        disposition="inline",
-        headers=_inline_evidence_headers("public, max-age=300"),
-        missing_detail="公開憑證檔案不存在",
-    )
-
-
-@router.get("/public/budgets/{budget_id}/expense-claims/{entry_id}/evidence/{evidence_id}")
-async def download_public_expense_claim_evidence(
-    budget_id: uuid.UUID,
-    entry_id: uuid.UUID,
-    evidence_id: uuid.UUID,
-    db: DbDep,
-):
-    entry = await db.scalar(
-        select(JournalEntry).where(
-            JournalEntry.id == entry_id,
-            JournalEntry.source_type == "expense_claim",
-            JournalEntry.status == JournalStatus.POSTED,
-        )
-    )
-    budget = await db.get(FinanceBudget, budget_id)
-    if not budget or not budget.is_public or not entry or entry.ledger_id != budget.ledger_id:
-        raise HTTPException(404, "公開憑證不存在")
-    approved_initial = await db.scalar(
-        select(FinanceBudgetSubmission.id).where(
-            FinanceBudgetSubmission.budget_id == budget.id,
-            FinanceBudgetSubmission.kind == BudgetSubmissionKind.INITIAL,
-            FinanceBudgetSubmission.status == BudgetSubmissionStatus.APPROVED,
-        )
-    )
-    approved_claim_item = await db.scalar(
-        select(ExpenseClaimItem.id)
-        .join(FinanceBudgetNode, FinanceBudgetNode.id == ExpenseClaimItem.budget_node_id)
-        .join(FinanceBudgetAllocation, FinanceBudgetAllocation.node_id == FinanceBudgetNode.id)
-        .join(FinanceBudgetSubmission)
-        .where(
-            ExpenseClaimItem.journal_entry_id == entry.id,
-            FinanceBudgetNode.budget_id == budget.id,
-            FinanceBudgetNode.is_active.is_(True),
-            FinanceBudgetSubmission.budget_id == budget.id,
-            FinanceBudgetSubmission.status == BudgetSubmissionStatus.APPROVED,
-        )
-        .limit(1)
-    )
-    if not approved_initial or not approved_claim_item:
-        raise HTTPException(404, "公開憑證不存在")
-    if evidence_id == entry.id and not entry.evidence_url:
-        raise HTTPException(404, "公開憑證不存在")
-
-    evidence = await db.get(ExpenseClaimItemEvidence, evidence_id)
-    if evidence:
-        item = await db.get(ExpenseClaimItem, evidence.item_id)
-        node = await db.get(FinanceBudgetNode, item.budget_node_id) if item else None
-        approved_allocation = (
-            await db.scalar(
-                select(FinanceBudgetAllocation.id)
-                .join(FinanceBudgetSubmission)
-                .where(
-                    FinanceBudgetAllocation.node_id == node.id,
-                    FinanceBudgetSubmission.budget_id == budget.id,
-                    FinanceBudgetSubmission.status == BudgetSubmissionStatus.APPROVED,
-                )
-            )
-            if node
-            else None
-        )
-        if (
-            not item
-            or item.journal_entry_id != entry.id
-            or not node
-            or node.budget_id != budget.id
-            or not node.is_active
-            or not approved_allocation
-        ):
-            raise HTTPException(404, "公開憑證不存在")
-        storage_key = evidence.storage_key
-        filename = evidence.filename
-        content_type = evidence.content_type
-    elif evidence_id == entry.id and entry.evidence_url:
-        storage_key = entry.evidence_url
-        filename = "報帳附件"
-        content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
-    else:
-        raise HTTPException(404, "公開憑證不存在")
-
-    service.validate_evidence_key(storage_key, budget.ledger_id)
-    return await deliver_stored_file(
-        get_storage(),
-        storage_key,
-        filename=filename,
-        content_type=content_type,
         disposition="inline",
         headers=_inline_evidence_headers("public, max-age=300"),
         missing_detail="公開憑證檔案不存在",

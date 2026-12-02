@@ -1,4 +1,4 @@
-"""財務總帳路由：報帳明細、科目管理與權限。"""
+"""財務總帳路由：直接支出、公開展示與權限。"""
 
 from __future__ import annotations
 
@@ -10,15 +10,12 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import pytest
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import PatternFill
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from api.core.clock import local_today
 from api.models.finance import (
     BudgetSubmissionStatus,
     ChartAccount,
-    ExpenseClaimItem,
-    ExpensePaymentStatus,
-    ExpenseProcurementStatus,
     FinanceBudgetAllocation,
     FinanceBudgetSubmission,
     FinanceLedger,
@@ -177,227 +174,6 @@ async def _make_ledger(db_session, org: Org | None = None):
     return ledger, period, fund, expense
 
 
-async def _make_budgeted_expense_claim(db_session, owner, authed_client_factory, make_user):
-    from api.models.finance import (
-        ExpenseClaimItemEvidence,
-        ExpenseClaimStatus,
-        FinanceBudget,
-        FinanceBudgetNode,
-        JournalEntry,
-        JournalStatus,
-    )
-
-    org = await _grant(db_session, owner, "finance:expense_claim")
-    ledger, period, fund, expense = await _make_ledger(db_session, org)
-    reviewer = await make_user(email=f"finance-reviewer-{uuid.uuid4().hex[:8]}@school.edu")
-    budget = FinanceBudget(
-        ledger_id=ledger.id,
-        period_id=period.id,
-        name="報帳覆核測試預算",
-    )
-    db_session.add(budget)
-    await db_session.flush()
-    submission = FinanceBudgetSubmission(
-        budget_id=budget.id,
-        kind="initial",
-        title="已核准測試預算",
-        status=BudgetSubmissionStatus.APPROVED,
-        created_by_id=owner.id,
-        reviewed_by_id=reviewer.id,
-        reviewed_at=datetime.now(UTC),
-    )
-    node = FinanceBudgetNode(budget_id=budget.id, name="文具費")
-    db_session.add_all([submission, node])
-    await db_session.flush()
-    db_session.add(
-        FinanceBudgetAllocation(
-            submission_id=submission.id,
-            node_id=node.id,
-            amount=10_000,
-            proposed_by_id=owner.id,
-            proposing_org_id=org.id,
-        )
-    )
-    await db_session.flush()
-    fund_account_id = await db_session.scalar(
-        select(FundAccount.id).where(FundAccount.chart_account_id == fund.id)
-    )
-    body = {
-        "period_id": str(period.id),
-        "entry_date": "2026-07-18",
-        "fund_account_id": str(fund_account_id),
-        "expense_account_id": str(expense.id),
-        "description": "文具採購",
-        "items": [
-            {
-                "name": "原子筆",
-                "unit_price": 100,
-                "quantity": 1,
-                "unit": "支",
-                "budget_node_id": str(node.id),
-            }
-        ],
-    }
-    actor = authed_client_factory(owner)
-    response = await actor.post(f"/finance/ledgers/{ledger.id}/expense-claims", json=body)
-    assert response.status_code == 201, response.text
-    entry = await db_session.get(JournalEntry, uuid.UUID(response.json()["id"]))
-    assert entry is not None
-    now = datetime.now(UTC)
-    entry.status = JournalStatus.POSTED
-    entry.claim_status = ExpenseClaimStatus.APPROVED
-    entry.reviewed_by_id = reviewer.id
-    entry.posted_at = now
-    entry.budget_included = True
-    entry.budget_included_by_id = reviewer.id
-    entry.budget_included_at = now
-    evidence_key = f"finance/evidence/{ledger.id}/{uuid.uuid4()}.pdf"
-    item = await db_session.scalar(
-        select(ExpenseClaimItem).where(ExpenseClaimItem.journal_entry_id == entry.id)
-    )
-    assert item is not None
-    db_session.add(
-        ExpenseClaimItemEvidence(
-            item_id=item.id,
-            storage_key=evidence_key,
-            filename="原始收據.pdf",
-            content_type="application/pdf",
-            file_size=1234,
-            evidence_type="receipt",
-            uploaded_by_id=owner.id,
-        )
-    )
-    await db_session.flush()
-    return {
-        "actor": actor,
-        "ledger": ledger,
-        "period": period,
-        "fund": fund,
-        "expense": expense,
-        "node": node,
-        "entry": entry,
-        "body": body,
-        "evidence_key": evidence_key,
-    }
-
-
-async def test_budgeted_expense_claim_edit_returns_to_review_and_audits_previous_items(
-    db_session, member_user, authed_client_factory, make_user
-) -> None:
-    from api.models.audit_log import AuditLog
-    from api.models.finance import ExpenseClaimItemEvidence, ExpenseClaimStatus, JournalStatus
-
-    case = await _make_budgeted_expense_claim(
-        db_session, member_user, authed_client_factory, make_user
-    )
-    body = case["body"]
-    body["description"] = "修正文具採購"
-    body["items"][0]["name"] = "修正原子筆"
-    body["items"][0]["unit_price"] = 125
-
-    response = await case["actor"].patch(
-        f"/finance/journals/{case['entry'].id}/expense-claim", json=body
-    )
-
-    assert response.status_code == 200, response.text
-    result = response.json()
-    assert result["status"] == JournalStatus.PENDING_REVIEW
-    assert result["claim_status"] == ExpenseClaimStatus.PENDING_REVIEW
-    assert result["reviewed_by_id"] is None
-    assert result["posted_at"] is None
-    assert result["budget_included"] is False
-    assert result["budget_included_by_id"] is None
-    assert result["budget_included_at"] is None
-    evidence_count = await db_session.scalar(
-        select(func.count())
-        .select_from(ExpenseClaimItemEvidence)
-        .join(ExpenseClaimItem)
-        .where(ExpenseClaimItem.journal_entry_id == case["entry"].id)
-    )
-    assert evidence_count == 0
-    audit = await db_session.scalar(
-        select(AuditLog).where(
-            AuditLog.entity_type == "finance_journal",
-            AuditLog.entity_id == str(case["entry"].id),
-            AuditLog.action == "finance.expense_reimbursement_update",
-        )
-    )
-    assert audit is not None
-    assert audit.meta["old_amount"] == 100
-    assert audit.meta["new_amount"] == 125
-    assert audit.meta["old_status"] == JournalStatus.POSTED
-    assert audit.meta["new_status"] == JournalStatus.PENDING_REVIEW
-    assert audit.meta["previous_items"][0]["name"] == "原子筆"
-    assert audit.meta["previous_items"][0]["evidence"][0]["storage_key"] == case["evidence_key"]
-    assert "NT$100 → NT$125" in audit.summary
-
-
-async def test_budgeted_expense_claim_with_active_procurement_cannot_be_edited(
-    db_session, member_user, authed_client_factory, make_user
-) -> None:
-    from api.models.finance import ExpenseProcurementStatus, JournalLine, JournalStatus
-
-    case = await _make_budgeted_expense_claim(
-        db_session, member_user, authed_client_factory, make_user
-    )
-    case["entry"].procurement_status = ExpenseProcurementStatus.ORDERED
-    await db_session.flush()
-    body = case["body"]
-    body["items"][0]["unit_price"] = 125
-
-    response = await case["actor"].patch(
-        f"/finance/journals/{case['entry'].id}/expense-claim", json=body
-    )
-
-    assert response.status_code == 409
-    assert "先取消請購" in response.json()["detail"]
-    await db_session.refresh(case["entry"])
-    assert case["entry"].status == JournalStatus.POSTED
-    assert case["entry"].budget_included is True
-    line = await db_session.scalar(
-        select(JournalLine).where(
-            JournalLine.entry_id == case["entry"].id,
-            JournalLine.debit > 0,
-        )
-    )
-    assert line is not None and line.debit == 100
-
-
-async def test_expense_claim_edit_rejects_total_above_journal_integer_limit(
-    db_session, member_user, authed_client_factory, make_user
-) -> None:
-    from api.models.finance import JournalLine, JournalStatus
-
-    case = await _make_budgeted_expense_claim(
-        db_session, member_user, authed_client_factory, make_user
-    )
-    body = case["body"]
-    body["items"][0]["unit_price"] = 2_000_000_000
-    body["items"][0]["quantity"] = 2
-
-    response = await case["actor"].patch(
-        f"/finance/journals/{case['entry'].id}/expense-claim", json=body
-    )
-
-    assert response.status_code == 400
-    assert "可記錄上限" in response.json()["detail"]
-    create_response = await case["actor"].post(
-        f"/finance/ledgers/{case['ledger'].id}/expense-claims", json=body
-    )
-    assert create_response.status_code == 400
-    assert "可記錄上限" in create_response.json()["detail"]
-    await db_session.refresh(case["entry"])
-    assert case["entry"].status == JournalStatus.POSTED
-    assert case["entry"].budget_included is True
-    line = await db_session.scalar(
-        select(JournalLine).where(
-            JournalLine.entry_id == case["entry"].id,
-            JournalLine.debit > 0,
-        )
-    )
-    assert line is not None and line.debit == 100
-
-
 async def test_list_ledgers_only_returns_ledgers_the_user_can_view(
     db_session, member_user, client, authed_client_factory
 ) -> None:
@@ -437,250 +213,6 @@ def test_budget_import_classifies_income_by_amount_cell_not_category_or_row() ->
     assert total_only["unit_price"] is None
     assert total_only["note"] is None
     assert skipped == []
-
-
-async def test_expense_claim_with_multiple_items_creates_pending_journal(
-    db_session, member_user, authed_client_factory
-) -> None:
-    org = await _grant(db_session, member_user, "finance:expense_claim")
-    ledger, period, fund, expense = await _make_ledger(db_session, org)
-    fund_account_id = await db_session.scalar(
-        select(FundAccount.id).where(FundAccount.chart_account_id == fund.id)
-    )
-    ac = authed_client_factory(member_user)
-
-    response = await ac.post(
-        f"/finance/ledgers/{ledger.id}/expense-claims",
-        json={
-            "period_id": str(period.id),
-            "entry_date": "2026-07-18",
-            "fund_account_id": str(fund_account_id),
-            "expense_account_id": str(expense.id),
-            "description": "文具採購",
-            "items": [
-                {
-                    "name": "原子筆",
-                    "unit_price": 200,
-                    "tax_rate": 5,
-                    "quantity": 1,
-                    "budget_exception_note": "尚未編列",
-                },
-                {
-                    "name": "立可帶",
-                    "unit_price": 35,
-                    "quantity": 2,
-                    "budget_exception_note": "尚未編列",
-                },
-                {
-                    "name": "膠帶",
-                    "unit_price": 20,
-                    "quantity": 1,
-                    "budget_exception_note": "尚未編列",
-                },
-            ],
-        },
-    )
-
-    assert response.status_code == 201
-    assert response.json()["status"] == "pending_review"
-    assert response.json()["lines"][0]["debit"] == 300
-    items = list(
-        (
-            await db_session.execute(
-                select(ExpenseClaimItem).where(
-                    ExpenseClaimItem.journal_entry_id == uuid.UUID(response.json()["id"])
-                )
-            )
-        ).scalars()
-    )
-    assert [
-        (item.name, item.unit_price, item.tax_rate, item.quantity, item.unit) for item in items
-    ] == [
-        ("原子筆", 200, 5, 1, "項"),
-        ("立可帶", 35, 0, 2, "項"),
-        ("膠帶", 20, 0, 1, "項"),
-    ]
-
-
-async def test_expense_claim_review_requires_independent_reviewer(
-    db_session, member_user, make_user, authed_client_factory
-) -> None:
-    from api.models.finance import JournalEntry, JournalStatus
-
-    advancee = await make_user(email=f"advancee-{uuid.uuid4().hex[:8]}@school.edu")
-    reviewer = await make_user(email=f"reviewer-{uuid.uuid4().hex[:8]}@school.edu")
-    org = await _grant_many(
-        db_session,
-        [member_user, advancee, reviewer],
-        ["finance:expense_claim", "finance:review"],
-    )
-    ledger, period, fund, expense = await _make_ledger(db_session, org)
-    fund_account_id = await db_session.scalar(
-        select(FundAccount.id).where(FundAccount.chart_account_id == fund.id)
-    )
-    creator_client = authed_client_factory(member_user)
-    advancee_client = authed_client_factory(advancee)
-    reviewer_client = authed_client_factory(reviewer)
-
-    async def create_claim(
-        client, description: str, *, advanced_by_id: uuid.UUID | None = None
-    ) -> str:
-        payload = {
-            "period_id": str(period.id),
-            "entry_date": "2026-07-18",
-            "fund_account_id": str(fund_account_id),
-            "expense_account_id": str(expense.id),
-            "description": description,
-            "items": [
-                {
-                    "name": "文具",
-                    "unit_price": 100,
-                    "quantity": 1,
-                    "budget_exception_note": "尚未編列預算",
-                }
-            ],
-        }
-        if advanced_by_id is not None:
-            payload.update({"payment_method": "advance", "advanced_by_id": str(advanced_by_id)})
-        response = await client.post(
-            f"/finance/ledgers/{ledger.id}/expense-claims",
-            json=payload,
-        )
-        assert response.status_code == 201
-        return response.json()["id"]
-
-    claim_id = await create_claim(
-        creator_client, "建立者與代墊人不得覆核", advanced_by_id=advancee.id
-    )
-    for client in (creator_client, advancee_client):
-        reviewed = await client.post(f"/finance/journals/{claim_id}/post")
-        assert reviewed.status_code == 403
-        returned = await client.post(
-            f"/finance/journals/{claim_id}/return", json={"note": "請補上憑證說明"}
-        )
-        assert returned.status_code == 403
-
-    claim = await db_session.get(JournalEntry, uuid.UUID(claim_id))
-    assert claim is not None
-    await db_session.refresh(claim)
-    assert claim.status == JournalStatus.PENDING_REVIEW
-    assert claim.reviewed_by_id is None
-
-    reviewed = await reviewer_client.post(f"/finance/journals/{claim_id}/post")
-    assert reviewed.status_code == 200
-    assert reviewed.json()["claim_status"] == "approved"
-
-    returned_claim = await create_claim(creator_client, "獨立覆核人退回報帳")
-    returned = await reviewer_client.post(
-        f"/finance/journals/{returned_claim}/return", json={"note": "請補上憑證說明"}
-    )
-    assert returned.status_code == 200
-    assert returned.json()["claim_status"] == "returned"
-
-
-async def test_advance_reimbursement_waits_for_independent_posting(
-    db_session, member_user, make_user, authed_client_factory
-) -> None:
-    from api.models.finance import JournalEntry, JournalStatus
-
-    advancee = await make_user(email=f"advancee-{uuid.uuid4().hex[:8]}@school.edu")
-    payer = await make_user(email=f"payer-{uuid.uuid4().hex[:8]}@school.edu")
-    reviewer = await make_user(email=f"reviewer-{uuid.uuid4().hex[:8]}@school.edu")
-    org = await _grant_many(
-        db_session,
-        [member_user, advancee, payer, reviewer],
-        ["finance:expense_claim", "finance:review", "finance:dues_payment"],
-    )
-    ledger, period, fund, expense = await _make_ledger(db_session, org)
-    fund_account_id = await db_session.scalar(
-        select(FundAccount.id).where(FundAccount.chart_account_id == fund.id)
-    )
-    creator_client = authed_client_factory(member_user)
-    advancee_client = authed_client_factory(advancee)
-    payer_client = authed_client_factory(payer)
-    reviewer_client = authed_client_factory(reviewer)
-
-    created = await creator_client.post(
-        f"/finance/ledgers/{ledger.id}/expense-claims",
-        json={
-            "period_id": str(period.id),
-            "entry_date": "2026-07-18",
-            "fund_account_id": str(fund_account_id),
-            "expense_account_id": str(expense.id),
-            "description": "待獨立覆核的代墊報帳",
-            "payment_method": "advance",
-            "advanced_by_id": str(advancee.id),
-            "items": [
-                {
-                    "name": "活動耗材",
-                    "unit_price": 100,
-                    "quantity": 1,
-                    "budget_exception_note": "尚未編列預算",
-                }
-            ],
-        },
-    )
-    assert created.status_code == 201
-    claim_id = created.json()["id"]
-    approved = await reviewer_client.post(f"/finance/journals/{claim_id}/post")
-    assert approved.status_code == 200
-
-    claim = await db_session.get(JournalEntry, uuid.UUID(claim_id))
-    assert claim is not None
-    claim.budget_included = True
-    await db_session.flush()
-
-    reimbursed = await payer_client.post(
-        f"/finance/journals/{claim_id}/reimburse-advance",
-        json={
-            "period_id": str(period.id),
-            "entry_date": "2026-07-18",
-            "fund_account_id": str(fund_account_id),
-            "payment_status": "dues_paid",
-        },
-    )
-    assert reimbursed.status_code == 200
-    await db_session.refresh(claim)
-    assert claim.reimbursement_entry_id is not None
-    reimbursement = await db_session.get(JournalEntry, claim.reimbursement_entry_id)
-    assert reimbursement is not None
-    assert reimbursement.status == JournalStatus.PENDING_REVIEW
-    assert reimbursement.reviewed_by_id is None
-    assert reimbursement.created_by_id == payer.id
-
-    for client in (creator_client, advancee_client, payer_client):
-        rejected = await client.post(f"/finance/journals/{reimbursement.id}/post")
-        assert rejected.status_code == 403
-
-    posted = await reviewer_client.post(f"/finance/journals/{reimbursement.id}/post")
-    assert posted.status_code == 200
-    await db_session.refresh(reimbursement)
-    assert reimbursement.status == JournalStatus.POSTED
-    assert reimbursement.reviewed_by_id == reviewer.id
-
-
-async def test_create_expense_claim_without_permission_returns_403(
-    db_session, member_user, authed_client_factory
-) -> None:
-    ledger, period, fund, expense = await _make_ledger(db_session)
-    fund_account_id = await db_session.scalar(
-        select(FundAccount.id).where(FundAccount.chart_account_id == fund.id)
-    )
-    ac = authed_client_factory(member_user)
-
-    response = await ac.post(
-        f"/finance/ledgers/{ledger.id}/expense-claims",
-        json={
-            "period_id": str(period.id),
-            "entry_date": "2026-07-18",
-            "fund_account_id": str(fund_account_id),
-            "expense_account_id": str(expense.id),
-            "description": "沒有權限的報帳",
-            "items": [{"name": "原子筆", "unit_price": 12, "quantity": 1}],
-        },
-    )
-
-    assert response.status_code == 403
 
 
 async def test_update_expense_account_name_with_manage_permission(
@@ -940,6 +472,42 @@ async def test_budget_import_is_approved_without_review_permission(
     assert approved.json()["submission"]["council_approved_on"] == "2026-08-19"
 
 
+async def test_approved_budget_import_replaces_current_snapshot_without_review(
+    db_session, member_user, authed_client_factory
+) -> None:
+    org = await _grant_many(db_session, [member_user], ["finance:budget", "finance:view"])
+    ledger, period, _, _ = await _make_ledger(db_session, org)
+    actor = authed_client_factory(member_user)
+    endpoint = f"/finance/ledgers/{ledger.id}/budgets/import"
+    form = {
+        "period_id": str(period.id),
+        "name": "115 學年度預算",
+        "council_approved_on": "2026-08-19",
+    }
+
+    initial = await actor.post(
+        endpoint,
+        data=form,
+        files={"file": ("核定預算.xlsx", _budget_workbook_with_expense_amount(200))},
+    )
+    assert initial.status_code == 201
+    budget_id = initial.json()["budget"]["id"]
+    assert initial.json()["submission"]["status"] == "approved"
+
+    updated = await actor.post(
+        endpoint,
+        data={**form, "budget_id": budget_id},
+        files={"file": ("更新後核定預算.xlsx", _budget_workbook_with_expense_amount(350))},
+    )
+
+    assert updated.status_code == 201
+    assert updated.json()["submission"]["status"] == "approved"
+    assert updated.json()["submission"]["is_full_snapshot"] is True
+    exported = await actor.get(f"/finance/budgets/{budget_id}/export.xlsx")
+    expenses, _, _ = _parse_budget_workbook(exported.content)
+    assert sum(row["amount"] for row in expenses) == 350
+
+
 async def test_budget_expense_without_items_is_visible_on_public_budget(
     db_session, member_user, make_user, client, authed_client_factory
 ) -> None:
@@ -1005,7 +573,7 @@ async def test_budget_expense_without_items_is_visible_on_public_budget(
         "items": [
             {
                 "name": "影印紙",
-                "unit_price": 1500,
+                "unit_price": 700,
                 "tax_rate": 5,
                 "quantity": 2,
                 "unit": "箱",
@@ -1021,7 +589,7 @@ async def test_budget_expense_without_items_is_visible_on_public_budget(
     assert updated.status_code == 200
     assert updated.json()["entry_date"] == "2026-08-21"
     assert updated.json()["purpose"] == "文具與紙張補貨"
-    assert updated.json()["total_amount"] == 3150
+    assert updated.json()["total_amount"] == 1470
     assert updated.json()["note"] == "已補上第二張收據"
     assert updated.json()["department_org_id"] == str(other_department.id)
     assert updated.json()["department_name"] == other_department.name
@@ -1030,8 +598,58 @@ async def test_budget_expense_without_items_is_visible_on_public_budget(
     public = await client.get(f"/finance/public/budgets/{budget_id}")
     assert public.status_code == 200
     assert public.json()["expenses"][0]["purpose"] == "文具與紙張補貨"
-    assert public.json()["expenses"][0]["total_amount"] == 3150
+    assert public.json()["expenses"][0]["total_amount"] == 1470
     assert public.json()["expenses"][0]["items"][0]["name"] == "影印紙"
+
+
+async def test_budget_expenses_cannot_exceed_current_node_allocation(
+    db_session, member_user, authed_client_factory
+) -> None:
+    org = await _grant_many(db_session, [member_user], ["finance:budget", "finance:view"])
+    ledger, period, _, _ = await _make_ledger(db_session, org)
+    actor = authed_client_factory(member_user)
+    imported = await actor.post(
+        f"/finance/ledgers/{ledger.id}/budgets/import",
+        data={
+            "period_id": str(period.id),
+            "name": "支出上限測試",
+            "council_approved_on": "2026-08-19",
+        },
+        files={"file": ("預算.xlsx", _budget_workbook_with_expense_amount(200))},
+    )
+    assert imported.status_code == 201
+    budget_id = imported.json()["budget"]["id"]
+    detail = (await actor.get(f"/finance/budgets/{budget_id}")).json()
+    allocation_id = detail["allocations"][0]["id"]
+    expense_path = f"/finance/budgets/{budget_id}/expenses"
+    body = {
+        "allocation_id": allocation_id,
+        "entry_date": "2026-08-20",
+        "purpose": "預算上限測試",
+        "items": [],
+    }
+
+    first = await actor.post(expense_path, json={**body, "total_amount": 150})
+    assert first.status_code == 201
+    over_budget = await actor.post(expense_path, json={**body, "total_amount": 51})
+    assert over_budget.status_code == 409
+    assert "核准 NT$200" in over_budget.text
+
+    second = await actor.post(expense_path, json={**body, "total_amount": 50})
+    assert second.status_code == 201
+    update_path = f"{expense_path}/{second.json()['id']}"
+    over_budget_update = await actor.patch(update_path, json={**body, "total_amount": 51})
+    assert over_budget_update.status_code == 409
+    reduced = await actor.patch(update_path, json={**body, "total_amount": 40})
+    assert reduced.status_code == 200
+    exact_limit = await actor.patch(
+        f"{expense_path}/{first.json()['id']}", json={**body, "total_amount": 160}
+    )
+    assert exact_limit.status_code == 200
+
+    final_detail = (await actor.get(f"/finance/budgets/{budget_id}")).json()
+    assert final_detail["nodes"][0]["used_amount"] == 200
+    assert final_detail["nodes"][0]["remaining_amount"] == 0
 
 
 async def test_finance_test_reset_is_superuser_only_and_clears_finance_data(
@@ -1135,24 +753,19 @@ async def test_public_finance_totals_and_expenses_only_show_published_budget_dat
         [
             "finance:record",
             "finance:view",
-            "finance:expense_claim",
             "finance:review",
-            "finance:school_payment",
             "finance:budget",
             "finance:budget_review",
         ],
     )
-    ledger, period, fund, expense = await _make_ledger(db_session, org)
-    fund_account_id = await db_session.scalar(
-        select(FundAccount.id).where(FundAccount.chart_account_id == fund.id)
-    )
+    ledger, period, fund, _ = await _make_ledger(db_session, org)
     revenue = await db_session.scalar(
         select(ChartAccount).where(
             ChartAccount.ledger_id == ledger.id,
             ChartAccount.code == "4101",
         )
     )
-    assert fund_account_id and revenue
+    assert revenue
     creator = authed_client_factory(member_user)
     reviewer_client = authed_client_factory(reviewer)
 
@@ -1195,7 +808,7 @@ async def test_public_finance_totals_and_expenses_only_show_published_budget_dat
         files={"file": ("文具收據.pdf", b"%PDF-1.4\n%%EOF", "application/pdf")},
     )
     assert receipt.status_code == 201
-    direct_expense_body = {
+    expense_body = {
         "allocation_id": allocation.json()["id"],
         "entry_date": "2026-07-18",
         "purpose": "文具採購",
@@ -1204,32 +817,28 @@ async def test_public_finance_totals_and_expenses_only_show_published_budget_dat
             {"name": "筆記本", "unit_price": 10, "quantity": 2, "unit": "本"},
         ],
         "evidence": [receipt.json()],
+        "note": "內部備註不公開",
     }
-    direct_expense = await creator.post(
-        f"/finance/budgets/{budget.json()['id']}/expenses", json=direct_expense_body
+    created = await creator.post(
+        f"/finance/budgets/{budget.json()['id']}/expenses", json=expense_body
     )
-    assert direct_expense.status_code == 201
-    assert direct_expense.json()["total_amount"] == 80
-    assert len(direct_expense.json()["items"]) == 2
-    assert len(direct_expense.json()["evidence"]) == 1
-    public_receipt_before_publish = await client.get(
-        f"/finance/public/budgets/{budget.json()['id']}/expenses/"
-        f"{direct_expense.json()['id']}/evidence/{direct_expense.json()['evidence'][0]['id']}"
-    )
-    assert public_receipt_before_publish.status_code == 404
-    forbidden_expense = await viewer_client.post(
-        f"/finance/budgets/{budget.json()['id']}/expenses", json=direct_expense_body
-    )
-    assert forbidden_expense.status_code == 403
-    budget_detail = await creator.get(f"/finance/budgets/{budget.json()['id']}")
-    assert budget_detail.status_code == 200
-    assert budget_detail.json()["expenses"][0]["items"][0]["name"] == "原子筆"
+    assert created.status_code == 201
+    assert created.json()["total_amount"] == 80
+    assert len(created.json()["items"]) == 2
+    assert len(created.json()["evidence"]) == 1
     assert (
-        next(item for item in budget_detail.json()["nodes"] if item["id"] == node.json()["id"])[
-            "used_amount"
-        ]
-        == 80
+        await viewer_client.post(
+            f"/finance/budgets/{budget.json()['id']}/expenses", json=expense_body
+        )
+    ).status_code == 403
+
+    expense_id = created.json()["id"]
+    evidence_id = created.json()["evidence"][0]["id"]
+    evidence_path = (
+        f"/finance/public/budgets/{budget.json()['id']}/expenses/{expense_id}/"
+        f"evidence/{evidence_id}"
     )
+    assert (await client.get(evidence_path)).status_code == 404
 
     income = await creator.post(
         f"/finance/ledgers/{ledger.id}/journals",
@@ -1244,107 +853,16 @@ async def test_public_finance_totals_and_expenses_only_show_published_budget_dat
         },
     )
     assert income.status_code == 201
-    submitted_income = await creator.post(f"/finance/journals/{income.json()['id']}/submit")
-    assert submitted_income.status_code == 200
+    assert (
+        await creator.post(f"/finance/journals/{income.json()['id']}/submit")
+    ).status_code == 200
     assert (
         await reviewer_client.post(f"/finance/journals/{income.json()['id']}/post")
-    ).status_code == 200
-
-    claim = await creator.post(
-        f"/finance/ledgers/{ledger.id}/expense-claims",
-        json={
-            "period_id": str(period.id),
-            "entry_date": "2026-07-19",
-            "fund_account_id": str(fund_account_id),
-            "expense_account_id": str(expense.id),
-            "description": "活動海報印刷",
-            "proposing_org_id": str(org.id),
-            "source_url": "https://private.example/source",
-            "note": "內部備註不公開",
-            "items": [
-                {
-                    "name": "海報印刷",
-                    "unit_price": 120,
-                    "quantity": 2,
-                    "budget_node_id": node.json()["id"],
-                    "evidence": [receipt.json()],
-                },
-                {
-                    "name": "膠帶",
-                    "unit_price": 50,
-                    "quantity": 1,
-                    "budget_node_id": node.json()["id"],
-                },
-            ],
-        },
-    )
-    assert claim.status_code == 201
-    entry_id = claim.json()["id"]
-    unpublished_claim_detail = await client.get(
-        f"/finance/public/budgets/{budget.json()['id']}/expense-claims/{entry_id}"
-    )
-    assert unpublished_claim_detail.status_code == 404
-    assert (await reviewer_client.post(f"/finance/journals/{entry_id}/post")).status_code == 200
-    assert (
-        await reviewer_client.patch(f"/finance/journals/{entry_id}/budget", json={"included": True})
-    ).status_code == 200
-    assert (
-        await reviewer_client.post(f"/finance/journals/{entry_id}/school-payment")
-    ).status_code == 200
-    assert (await reviewer_client.post(f"/finance/journals/{entry_id}/complete")).status_code == 200
-
-    pending_claim = await creator.post(
-        f"/finance/ledgers/{ledger.id}/expense-claims",
-        json={
-            "period_id": str(period.id),
-            "entry_date": "2026-07-21",
-            "fund_account_id": str(fund_account_id),
-            "expense_account_id": str(expense.id),
-            "description": "活動文具支出",
-            "items": [
-                {
-                    "name": "活動文具",
-                    "unit_price": 100,
-                    "quantity": 1,
-                    "budget_node_id": node.json()["id"],
-                }
-            ],
-        },
-    )
-    assert pending_claim.status_code == 201
-    assert (
-        await reviewer_client.post(f"/finance/journals/{pending_claim.json()['id']}/post")
-    ).status_code == 200
-
-    advance_claim = await creator.post(
-        f"/finance/ledgers/{ledger.id}/expense-claims",
-        json={
-            "period_id": str(period.id),
-            "entry_date": "2026-07-20",
-            "fund_account_id": str(fund_account_id),
-            "expense_account_id": str(expense.id),
-            "description": "活動茶點代墊",
-            "payment_method": "advance",
-            "advanced_by_id": str(member_user.id),
-            "items": [
-                {
-                    "name": "活動茶點",
-                    "unit_price": 60,
-                    "quantity": 1,
-                    "budget_node_id": node.json()["id"],
-                }
-            ],
-        },
-    )
-    assert advance_claim.status_code == 201
-    assert (
-        await reviewer_client.post(f"/finance/journals/{advance_claim.json()['id']}/post")
     ).status_code == 200
 
     totals_path = f"/finance/public/budgets/{budget.json()['id']}/totals"
     assert (await client.get(totals_path)).status_code == 404
     assert (await client.get("/finance/public/expenses")).json() == []
-
     published = await reviewer_client.patch(
         f"/finance/budgets/{budget.json()['id']}/publication",
         json={"is_public": True},
@@ -1355,301 +873,31 @@ async def test_public_finance_totals_and_expenses_only_show_published_budget_dat
     assert totals.status_code == 200
     assert totals.json() == {
         "budget_income_total": 0,
-        "budget_expense_total": 530,
+        "budget_expense_total": 80,
         "accounting_income_total": 500,
-        "accounting_expense_total": 450,
+        "accounting_expense_total": 0,
     }
     records = await client.get("/finance/public/expenses")
     assert records.status_code == 200
-    record = next(item for item in records.json() if item["purpose"] == "活動海報印刷")
-    assert record["claim_id"] == entry_id
-    assert record == {
-        "id": record["id"],
-        "claim_id": entry_id,
-        "budget_id": budget.json()["id"],
-        "entry_date": "2026-07-19",
-        "purpose": "活動海報印刷",
-        "item_name": "海報印刷",
-        "amount": 240,
-        "quantity": 2.0,
-        "unit": "項",
-        "unit_price": 120,
-        "budget_name": "公開活動預算",
-        "budget_item": "活動印刷",
-        "payment_method": "direct",
-        "status": "spent",
-        "evidence": [],
-    }
-    claim_detail = await client.get(
-        f"/finance/public/budgets/{budget.json()['id']}/expense-claims/{entry_id}"
-    )
-    assert claim_detail.status_code == 200
-    claim_detail_body = claim_detail.json()
-    assert claim_detail_body["department_name"] == org.name
-    assert claim_detail_body["reporter_name"] == member_user.display_name
-    assert claim_detail_body["entry_date"] == "2026-07-19"
-    assert claim_detail_body["reported_at"]
-    assert claim_detail_body["paid_at"]
-    assert claim_detail_body["total_amount"] == 290
-    assert {item["name"] for item in claim_detail_body["items"]} == {"海報印刷", "膠帶"}
-    claim_receipt_item = next(
-        item for item in claim_detail_body["items"] if item["name"] == "海報印刷"
-    )
-    assert claim_receipt_item["evidence"][0]["filename"] == "文具收據.pdf"
-    claim_evidence_url = claim_receipt_item["evidence"][0]["url"]
-    assert (await client.get(claim_evidence_url)).status_code == 200
-    assert "created_by_id" not in claim_detail_body
-    assert "source_url" not in claim_detail_body
-    assert "note" not in claim_detail_body
-    statuses = {item["purpose"]: item["status"] for item in records.json()}
-    assert statuses == {
-        "活動文具支出": "pending",
-        "活動茶點代墊": "awaiting_reimbursement",
-        "活動海報印刷": "spent",
-        "文具採購": "spent",
-    }
-    for item in records.json():
-        assert "created_by_id" not in item
-        assert "advanced_by_id" not in item
-        assert "source_url" not in item
-        assert "note" not in item
-    direct_public_item = next(item for item in records.json() if item["purpose"] == "文具採購")
-    assert direct_public_item["evidence"][0]["filename"] == "文具收據.pdf"
-    assert direct_public_item["evidence"][0]["url"].startswith(
-        f"/finance/public/budgets/{budget.json()['id']}/expenses/"
-    )
+    assert len(records.json()) == 2
+    assert {record["purpose"] for record in records.json()} == {"文具採購"}
+    assert all("note" not in record and "created_by_id" not in record for record in records.json())
+    public_evidence = records.json()[0]["evidence"][0]
+    assert public_evidence["filename"] == "文具收據.pdf"
+    assert (await client.get(public_evidence["url"])).status_code == 200
+
     public_detail = await client.get(f"/finance/public/budgets/{budget.json()['id']}")
     assert public_detail.status_code == 200
-    public_expenses = public_detail.json()["expenses"]
-    direct_public_expense = next(
-        expense for expense in public_expenses if expense["purpose"] == "文具採購"
-    )
-    assert direct_public_expense["items"][0]["name"] == "原子筆"
-    assert direct_public_expense["created_at"]
-    assert "operator_name" not in direct_public_expense
-    public_receipt_url = direct_public_expense["evidence"][0]["url"]
-    public_receipt = await client.get(public_receipt_url)
-    assert public_receipt.status_code == 200
+    public_expense = public_detail.json()["expenses"][0]
+    assert public_expense["purpose"] == "文具採購"
+    assert public_expense["items"][0]["name"] == "原子筆"
+    assert "created_at" in public_expense
+    assert "operator_name" not in public_expense
     settlement = await reviewer_client.get(
         f"/finance/ledgers/{ledger.id}/periods/{period.id}/settlement"
     )
     assert settlement.status_code == 200
-    assert settlement.json()["settled_total"] == 370
-
-
-async def test_expense_workflow_tracks_review_procurement_payment_and_budget(
-    db_session, member_user, make_user, authed_client_factory
-) -> None:
-    reviewer = await make_user(email="finance-reviewer@school.edu")
-    org = await _grant_many(
-        db_session,
-        [member_user, reviewer],
-        [
-            "finance:expense_claim",
-            "finance:view",
-            "finance:review",
-            "finance:procurement",
-            "finance:school_payment",
-            "finance:budget",
-            "finance:budget_review",
-        ],
-    )
-    ledger, period, fund, expense = await _make_ledger(db_session, org)
-    fund_account_id = await db_session.scalar(
-        select(FundAccount.id).where(FundAccount.chart_account_id == fund.id)
-    )
-    creator_client = authed_client_factory(member_user)
-    reviewer_client = authed_client_factory(reviewer)
-
-    budget = await creator_client.post(
-        f"/finance/ledgers/{ledger.id}/budgets",
-        json={"period_id": str(period.id), "name": "文具預算"},
-    )
-    submission = await creator_client.post(
-        f"/finance/budgets/{budget.json()['id']}/submissions",
-        json={"kind": "initial", "title": "文具初始預算案"},
-    )
-    node = await creator_client.post(
-        f"/finance/budget-submissions/{submission.json()['id']}/nodes",
-        json={"name": "文具購買"},
-    )
-    allocation = await creator_client.post(
-        f"/finance/budget-submissions/{submission.json()['id']}/allocations",
-        json={
-            "node_id": node.json()["id"],
-            "quantity": 2.5,
-            "unit": "盒",
-            "unit_price": 120,
-            "proposing_org_id": str(org.id),
-        },
-    )
-    assert allocation.status_code == 201
-    assert allocation.json()["amount"] == 300
-    assert allocation.json()["unit"] == "盒"
-    assert allocation.json()["quantity"] == 2.5
-    assert (
-        await creator_client.post(f"/finance/budget-submissions/{submission.json()['id']}/submit")
-    ).status_code == 200
-    assert (
-        await reviewer_client.post(
-            f"/finance/budget-submissions/{submission.json()['id']}/review",
-            json={"status": "approved", "council_approved_on": "2026-08-19"},
-        )
-    ).status_code == 200
-
-    created = await creator_client.post(
-        f"/finance/ledgers/{ledger.id}/expense-claims",
-        json={
-            "period_id": str(period.id),
-            "entry_date": "2026-07-18",
-            "fund_account_id": str(fund_account_id),
-            "expense_account_id": str(expense.id),
-            "description": "校商文具採購",
-            "source_url": "https://vendor.example/quote/123",
-            "items": [
-                {
-                    "name": "原子筆",
-                    "unit_price": 120,
-                    "quantity": 2,
-                    "unit": "支",
-                    "budget_node_id": node.json()["id"],
-                    "evidence": [
-                        {
-                            "storage_key": f"finance/evidence/{ledger.id}/{'a' * 32}.pdf",
-                            "filename": "receipt.pdf",
-                            "content_type": "application/pdf",
-                            "file_size": 100,
-                        }
-                    ],
-                }
-            ],
-        },
-    )
-    assert created.status_code == 201
-    entry_id = created.json()["id"]
-    assert created.json()["claim_status"] == "pending_review"
-    assert created.json()["payment_status"] == "unpaid"
-    assert created.json()["budget_included"] is False
-
-    posted = await reviewer_client.post(f"/finance/journals/{entry_id}/post")
-    assert posted.status_code == 200
-    assert posted.json()["claim_status"] == "approved"
-
-    procurement = await reviewer_client.patch(
-        f"/finance/journals/{entry_id}/procurement",
-        json={"status": ExpenseProcurementStatus.REQUESTED},
-    )
-    assert procurement.status_code == 400
-
-    budget = await reviewer_client.patch(
-        f"/finance/journals/{entry_id}/budget", json={"included": True}
-    )
-    assert budget.status_code == 200
-    assert budget.json()["budget_included"] is True
-
-    updated = await creator_client.patch(
-        f"/finance/journals/{entry_id}/expense-claim",
-        json={
-            "period_id": str(period.id),
-            "entry_date": "2026-07-18",
-            "fund_account_id": str(fund_account_id),
-            "expense_account_id": str(expense.id),
-            "description": "校商文具採購（修正）",
-            "items": [
-                {
-                    "name": "原子筆",
-                    "unit_price": 100,
-                    "quantity": 1,
-                    "unit": "支",
-                    "budget_node_id": node.json()["id"],
-                    "evidence": [
-                        {
-                            "storage_key": f"finance/evidence/{ledger.id}/{'a' * 32}.pdf",
-                            "filename": "receipt.pdf",
-                            "content_type": "application/pdf",
-                            "file_size": 100,
-                        }
-                    ],
-                }
-            ],
-        },
-    )
-    assert updated.status_code == 200
-    assert updated.json()["status"] == "pending_review"
-    assert updated.json()["claim_status"] == "pending_review"
-    assert updated.json()["reviewed_by_id"] is None
-    assert updated.json()["posted_at"] is None
-    assert updated.json()["budget_included"] is False
-    assert updated.json()["lines"][0]["debit"] == 100
-
-    reposted = await reviewer_client.post(f"/finance/journals/{entry_id}/post")
-    assert reposted.status_code == 200
-    assert reposted.json()["claim_status"] == "approved"
-    budget = await reviewer_client.patch(
-        f"/finance/journals/{entry_id}/budget", json={"included": True}
-    )
-    assert budget.status_code == 200
-    assert budget.json()["budget_included"] is True
-
-    procurement = await reviewer_client.patch(
-        f"/finance/journals/{entry_id}/procurement",
-        json={"status": ExpenseProcurementStatus.REQUESTED},
-    )
-    assert procurement.status_code == 200
-    assert procurement.json()["procurement_status"] == "requested"
-
-    paid = await reviewer_client.post(f"/finance/journals/{entry_id}/school-payment")
-    assert paid.status_code == 200
-    assert paid.json()["payment_status"] == ExpensePaymentStatus.SCHOOL_PAID
-
-    completed = await reviewer_client.post(f"/finance/journals/{entry_id}/complete")
-    assert completed.status_code == 200
-    assert completed.json()["claim_status"] == "completed"
-    settlement = await reviewer_client.get(
-        f"/finance/ledgers/{ledger.id}/periods/{period.id}/settlement"
-    )
-    assert settlement.status_code == 200
-    assert settlement.json()["budgeted_total"] == 300
-    assert settlement.json()["settled_total"] == 100
-    assert settlement.json()["unsettled_claim_count"] == 0
-
-    duplicate_payment = await reviewer_client.post(f"/finance/journals/{entry_id}/school-payment")
-    assert duplicate_payment.status_code == 400
-
-
-async def test_expense_workflow_action_requires_special_permission(
-    db_session, member_user, authed_client_factory
-) -> None:
-    org = await _grant(db_session, member_user, "finance:expense_claim")
-    ledger, period, fund, expense = await _make_ledger(db_session, org)
-    fund_account_id = await db_session.scalar(
-        select(FundAccount.id).where(FundAccount.chart_account_id == fund.id)
-    )
-    ac = authed_client_factory(member_user)
-    created = await ac.post(
-        f"/finance/ledgers/{ledger.id}/expense-claims",
-        json={
-            "period_id": str(period.id),
-            "entry_date": "2026-07-18",
-            "fund_account_id": str(fund_account_id),
-            "expense_account_id": str(expense.id),
-            "description": "未授權狀態操作",
-            "items": [
-                {
-                    "name": "資料夾",
-                    "unit_price": 80,
-                    "quantity": 1,
-                    "budget_exception_note": "尚未編列",
-                }
-            ],
-        },
-    )
-
-    response = await ac.patch(
-        f"/finance/journals/{created.json()['id']}/procurement",
-        json={"status": ExpenseProcurementStatus.REQUESTED},
-    )
-    assert response.status_code == 403
+    assert settlement.json()["settled_total"] == 80
 
 
 async def test_shared_budget_submission_tracks_hierarchy_and_internal_review(
@@ -1737,7 +985,12 @@ async def test_shared_budget_submission_tracks_hierarchy_and_internal_review(
     assert downloaded.status_code == 200
     submitted = await creator.post(f"/finance/budget-submissions/{submission.json()['id']}/submit")
     assert submitted.json()["status"] == "submitted"
-    approved = await creator.post(
+    self_review = await creator.post(
+        f"/finance/budget-submissions/{submission.json()['id']}/review",
+        json={"status": "approved", "council_approved_on": "2026-08-19"},
+    )
+    assert self_review.status_code == 403
+    approved = await reviewer_client.post(
         f"/finance/budget-submissions/{submission.json()['id']}/review",
         json={"status": "approved", "council_approved_on": "2026-08-19"},
     )
@@ -1906,7 +1159,7 @@ async def test_budget_exports_preserve_scope_and_advance_privacy(
             "name": "測試整合總表",
             "council_approved_on": "2026-08-19",
         },
-        files={"file": ("追加.xlsx", _colored_budget_workbook())},
+        files={"file": ("追加.xlsx", _budget_workbook_with_expense_amount(400))},
     )
     assert imported.status_code == 201
     budget_id = imported.json()["budget"]["id"]
@@ -1954,7 +1207,7 @@ async def test_budget_exports_preserve_scope_and_advance_privacy(
     workbook = load_workbook(BytesIO(exported.content))
     assert workbook.sheetnames == ["預算總表", "本次新增"]
     expenses, incomes, _ = _parse_budget_workbook(exported.content)
-    assert sum(row["amount"] for row in expenses) == 200
+    assert sum(row["amount"] for row in expenses) == 400
     assert sum(row["amount"] for row in incomes) == 500
     assert incomes[0]["is_new"] is True
     public = (await client.get(f"/finance/public/budgets/{budget_id}")).json()

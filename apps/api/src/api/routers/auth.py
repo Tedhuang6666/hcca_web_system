@@ -486,7 +486,7 @@ async def google_callback(
     user_info = token_data.get("userinfo") or await google.userinfo(token=token_data)
 
     # 與 One Tap 相同：未驗證的 email 聲明不得用來比對或併入既有帳號。
-    if user_info.get("email_verified") not in (True, "true"):
+    if user_info.get("email_verified") is not True:
         logger.warning("Google OAuth callback rejected unverified email")
         error_qs = urlencode({"error": "Google 信箱尚未驗證，無法登入"})
         return RedirectResponse(url=f"{frontend_origin}/login?{error_qs}")
@@ -670,7 +670,7 @@ async def google_one_tap(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Google 登入憑證無效"
         ) from exc
 
-    if not idinfo.get("email_verified"):
+    if idinfo.get("email_verified") is not True:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Google 信箱尚未驗證")
 
     client_ip = request.client.host if request.client else "unknown"

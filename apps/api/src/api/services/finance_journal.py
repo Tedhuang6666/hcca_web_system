@@ -11,9 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.models.finance import (
     ChartAccount,
-    ExpenseClaimItem,
-    ExpenseClaimItemEvidence,
-    ExpenseClaimStatus,
     FinanceAccountType,
     FiscalPeriod,
     FundAccount,
@@ -73,6 +70,8 @@ async def create_journal(
 ) -> JournalEntry:
     await validate_period(db, ledger_id, body.period_id, body.entry_date)
     validate_evidence_key(body.evidence_url, ledger_id)
+    if body.source_type in {"expense_claim", "expense_reimbursement"}:
+        raise HTTPException(400, "報帳與代墊償還流程已停用")
     if body.source_type == "council_proposal":
         from api.models.council_proposal import CouncilProposal
 
@@ -232,36 +231,8 @@ async def submit_journal(db: AsyncSession, entry: JournalEntry) -> JournalEntry:
     if entry.status not in (JournalStatus.DRAFT, JournalStatus.RETURNED):
         raise HTTPException(400, "此傳票無法送覆核")
     entry.status = JournalStatus.PENDING_REVIEW
-    if entry.source_type == "expense_claim":
-        entry.claim_status = ExpenseClaimStatus.PENDING_REVIEW
     await db.flush()
     return entry
-
-
-async def _assert_independent_expense_reviewer(
-    db: AsyncSession,
-    entry: JournalEntry,
-    reviewer_id: uuid.UUID,
-) -> None:
-    if entry.source_type not in {"expense_claim", "expense_reimbursement"}:
-        return
-
-    involved_user_ids = {entry.created_by_id}
-    if entry.advanced_by_id is not None:
-        involved_user_ids.add(entry.advanced_by_id)
-
-    if entry.source_type == "expense_reimbursement":
-        source_claim = (
-            await db.get(JournalEntry, entry.source_id) if entry.source_id is not None else None
-        )
-        if source_claim is None or source_claim.source_type != "expense_claim":
-            raise HTTPException(409, "找不到代墊報帳來源，無法覆核償還分錄")
-        involved_user_ids.add(source_claim.created_by_id)
-        if source_claim.advanced_by_id is not None:
-            involved_user_ids.add(source_claim.advanced_by_id)
-
-    if reviewer_id in involved_user_ids:
-        raise HTTPException(403, "報帳人、代墊人或付款人不得覆核自己的報帳或償還分錄")
 
 
 async def post_journal(
@@ -276,7 +247,6 @@ async def post_journal(
     entry = locked_entry
     if entry.status != JournalStatus.PENDING_REVIEW:
         raise HTTPException(400, "僅待覆核傳票可過帳")
-    await _assert_independent_expense_reviewer(db, entry, reviewer_id)
     await validate_period(db, entry.ledger_id, entry.period_id, entry.entry_date)
     lines = list(
         (await db.execute(select(JournalLine).where(JournalLine.entry_id == entry.id))).scalars()
@@ -286,8 +256,6 @@ async def post_journal(
     entry.status = JournalStatus.POSTED
     entry.reviewed_by_id = reviewer_id
     entry.posted_at = datetime.now(UTC)
-    if entry.source_type == "expense_claim":
-        entry.claim_status = ExpenseClaimStatus.APPROVED
     await db.flush()
     return entry
 
@@ -379,19 +347,6 @@ async def _journal_batch(db: AsyncSession, entries: list[JournalEntry]) -> list[
             )
         ).all()
     )
-    claim_ids = [entry.id for entry in entries if entry.source_type == "expense_claim"]
-    evidence_counts: dict[uuid.UUID, int] = {}
-    if claim_ids:
-        evidence_counts = dict(
-            (
-                await db.execute(
-                    select(ExpenseClaimItem.journal_entry_id, func.count())
-                    .join(ExpenseClaimItemEvidence)
-                    .where(ExpenseClaimItem.journal_entry_id.in_(claim_ids))
-                    .group_by(ExpenseClaimItem.journal_entry_id)
-                )
-            ).all()
-        )
     opening_ids = {
         entry.id
         for entry in entries
@@ -431,7 +386,6 @@ async def _journal_batch(db: AsyncSession, entries: list[JournalEntry]) -> list[
                 entry,
                 lines,
                 creator_names.get(entry.created_by_id),
-                evidence_counts.get(entry.id, 0),
                 effective_amount,
             )
         )
@@ -446,7 +400,6 @@ def _journal_payload(
     entry: JournalEntry,
     lines: list[tuple[JournalLine, str, str]],
     creator_name: str | None,
-    evidence_count: int,
     effective_amount: int | None,
 ) -> dict:
     return {
@@ -467,21 +420,6 @@ def _journal_payload(
         "source_url": entry.source_url,
         "evidence_url": entry.evidence_url,
         "note": entry.note,
-        "claim_status": entry.claim_status,
-        "procurement_status": entry.procurement_status,
-        "procurement_updated_by_id": entry.procurement_updated_by_id,
-        "procurement_updated_at": entry.procurement_updated_at,
-        "payment_status": entry.payment_status,
-        "payment_by_id": entry.payment_by_id,
-        "payment_at": entry.payment_at,
-        "budget_included": entry.budget_included,
-        "budget_included_by_id": entry.budget_included_by_id,
-        "budget_included_at": entry.budget_included_at,
-        "proposing_org_id": entry.proposing_org_id,
-        "advanced_by_id": entry.advanced_by_id,
-        "payment_method": entry.payment_method,
-        "reimbursement_entry_id": entry.reimbursement_entry_id,
-        "evidence_complete": bool(entry.evidence_url) or evidence_count > 0,
         "effective_amount": effective_amount,
         "lines": [
             {
@@ -495,28 +433,3 @@ def _journal_payload(
             for line, account_name, _ in lines
         ],
     }
-
-
-_MOVED_CLAIM_SYMBOLS = {
-    "_add_claim_items",
-    "_claim_budget_node_scopes",
-    "_validate_claim_budget_node",
-    "complete_expense_claim",
-    "create_expense_claim",
-    "mark_expense_paid",
-    "reimburse_expense_claim",
-    "return_expense_claim",
-    "update_expense_budget",
-    "update_expense_claim",
-    "update_expense_procurement",
-}
-
-
-def __getattr__(name: str):
-    """Keep the former journal-module imports working after the claim split."""
-    if name not in _MOVED_CLAIM_SYMBOLS:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-    from api.services import finance_claims
-
-    return getattr(finance_claims, name)

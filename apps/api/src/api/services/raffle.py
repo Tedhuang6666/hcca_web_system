@@ -34,14 +34,35 @@ DEFAULT_PRIZES = (
 PLANNED_DRAW_COUNT = 200
 A_PRIZE_RELEASE_DRAW = 50
 RESERVE_RATIO_BY_RANK = (0.25, 0.2, 0.1)
+_ACCESS_CODE_PBKDF2_ROUNDS = 200_000
 
 
 def _hash(value: str) -> str:
     return hashlib.sha256(value.strip().encode()).hexdigest()
 
 
-def _is_valid_code(value: str, digest: str) -> bool:
-    return hmac.compare_digest(_hash(value), digest)
+def _hash_access_code(value: str, salt: str) -> str:
+    return hashlib.pbkdf2_hmac(
+        "sha256",
+        value.strip().encode(),
+        salt.encode(),
+        _ACCESS_CODE_PBKDF2_ROUNDS,
+    ).hex()
+
+
+def _is_valid_code(value: str, event: RaffleEvent) -> bool:
+    if event.access_code_salt:
+        return hmac.compare_digest(
+            _hash_access_code(value, event.access_code_salt), event.access_code_hash
+        )
+
+    # Existing active raffles use the legacy unsalted digest. Upgrade it after a
+    # successful entry so persisted codes become salted without invalidating them.
+    if not hmac.compare_digest(_hash(value), event.access_code_hash):
+        return False
+    event.access_code_salt = secrets.token_hex(16)
+    event.access_code_hash = _hash_access_code(value, event.access_code_salt)
+    return True
 
 
 async def list_events(db: AsyncSession) -> list[RaffleEvent]:
@@ -71,11 +92,13 @@ async def create_event(db: AsyncSession, body: RaffleActivate, user: User) -> Ra
     for active_event in active_result.scalars().all():
         active_event.status = RaffleStatus.CLOSED
 
+    access_code_salt = secrets.token_hex(16)
     event = RaffleEvent(
         event_code=f"raffle-{uuid.uuid4().hex[:24]}",
         title=DEFAULT_EVENT_TITLE,
         description=DEFAULT_EVENT_DESCRIPTION,
-        access_code_hash=_hash(body.access_code),
+        access_code_hash=_hash_access_code(body.access_code, access_code_salt),
+        access_code_salt=access_code_salt,
         access_code_hint=body.access_code[-2:].rjust(len(body.access_code), "•"),
         created_by_id=user.id,
         status=RaffleStatus.OPEN,
@@ -177,7 +200,7 @@ async def join_event(
     event = result.scalars().first()
     if event is None:
         raise ValueError("目前尚未開放抽獎")
-    if not _is_valid_code(access_code, event.access_code_hash):
+    if not _is_valid_code(access_code, event):
         raise PermissionError("驗證碼不正確")
 
     token = secrets.token_urlsafe(32)

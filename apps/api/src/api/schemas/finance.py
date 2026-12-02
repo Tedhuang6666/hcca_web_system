@@ -10,11 +10,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from api.models.finance import (
     BudgetSubmissionKind,
     BudgetSubmissionStatus,
-    ExpenseClaimStatus,
-    ExpenseEvidenceType,
-    ExpensePaymentMethod,
-    ExpensePaymentStatus,
-    ExpenseProcurementStatus,
     FinanceAccountType,
     FundStorageType,
     JournalStatus,
@@ -141,80 +136,6 @@ class TransferCreate(BaseModel):
     amount: int = Field(gt=0, le=2_000_000_000)
     description: str = Field(min_length=1, max_length=300)
     note: str | None = None
-
-
-class ExpenseClaimItemCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
-    unit_price: int = Field(gt=0, le=2_000_000_000)
-    tax_rate: int = Field(default=0, ge=0, le=100)
-    quantity: Decimal = Field(gt=0, le=100_000, max_digits=12, decimal_places=2)
-    unit: str = Field(default="項", min_length=1, max_length=32)
-    budget_node_id: uuid.UUID | None = None
-    budget_exception_note: str | None = Field(None, max_length=500)
-    evidence: list[ExpenseClaimEvidenceIn] = Field(default_factory=list, max_length=20)
-
-    @model_validator(mode="after")
-    def budget_reason_required(self) -> ExpenseClaimItemCreate:
-        self.unit = self.unit.strip()
-        if not self.unit:
-            raise ValueError("請填寫數量單位")
-        if self.budget_node_id is None and not (self.budget_exception_note or "").strip():
-            raise ValueError("未對應預算的品項必須說明原因")
-        return self
-
-
-class ExpenseClaimEvidenceIn(BaseModel):
-    storage_key: str = Field(min_length=1, max_length=500)
-    filename: str = Field(min_length=1, max_length=255)
-    content_type: str = Field(min_length=1, max_length=120)
-    file_size: int = Field(gt=0, le=20 * 1024 * 1024)
-    evidence_type: ExpenseEvidenceType = ExpenseEvidenceType.RECEIPT
-    note: str | None = Field(None, max_length=500)
-
-
-class ExpenseClaimCreate(BaseModel):
-    period_id: uuid.UUID
-    entry_date: date
-    fund_account_id: uuid.UUID
-    expense_account_id: uuid.UUID
-    description: str = Field(min_length=1, max_length=300)
-    items: list[ExpenseClaimItemCreate] = Field(min_length=1, max_length=100)
-    evidence_url: str | None = Field(None, max_length=500)
-    source_url: str | None = Field(None, max_length=500)
-    note: str | None = None
-    proposing_org_id: uuid.UUID | None = None
-    payment_method: ExpensePaymentMethod = ExpensePaymentMethod.DIRECT
-    advanced_by_id: uuid.UUID | None = None
-
-    @model_validator(mode="after")
-    def advance_requires_person(self) -> ExpenseClaimCreate:
-        if self.payment_method == ExpensePaymentMethod.ADVANCE and self.advanced_by_id is None:
-            raise ValueError("代墊報帳必須指定代墊人")
-        if self.payment_method == ExpensePaymentMethod.DIRECT and self.advanced_by_id is not None:
-            raise ValueError("直接付款不可指定代墊人")
-        return self
-
-
-class ExpenseProcurementUpdate(BaseModel):
-    status: ExpenseProcurementStatus
-    note: str | None = Field(None, max_length=500)
-
-
-class ExpenseBudgetUpdate(BaseModel):
-    included: bool
-    note: str | None = Field(None, max_length=500)
-
-
-class ExpenseReturnCreate(BaseModel):
-    note: str = Field(min_length=1, max_length=500)
-
-
-class ExpenseReimbursementCreate(BaseModel):
-    period_id: uuid.UUID
-    entry_date: date
-    fund_account_id: uuid.UUID
-    payment_status: ExpensePaymentStatus = ExpensePaymentStatus.DUES_PAID
-    note: str | None = Field(None, max_length=500)
 
 
 class BudgetCreate(BaseModel):
@@ -388,13 +309,6 @@ class FinanceResetOut(BaseModel):
     evidence_files_failed: int
 
 
-class FinanceExpenseClaimEvidenceOut(FinanceEvidenceUploadOut):
-    id: uuid.UUID
-    evidence_type: ExpenseEvidenceType
-    note: str | None
-    url: str
-
-
 class BudgetAllocationEvidenceCreate(FinanceEvidenceUploadOut):
     note: str | None = Field(None, max_length=500)
 
@@ -404,18 +318,6 @@ class BudgetAllocationEvidenceOut(FinanceEvidenceUploadOut):
     note: str | None
     uploaded_at: datetime
     url: str
-
-
-class FinanceExpenseClaimItemOut(BaseModel):
-    id: uuid.UUID
-    name: str
-    unit_price: int
-    tax_rate: int
-    quantity: Decimal
-    unit: str
-    budget_node_id: uuid.UUID | None
-    budget_exception_note: str | None
-    evidence: list[FinanceExpenseClaimEvidenceOut]
 
 
 class FinanceBudgetExpenseItemOut(BaseModel):
@@ -606,7 +508,6 @@ class PublicBudgetListItem(BaseModel):
 
 class PublicExpenseOut(BaseModel):
     id: uuid.UUID
-    claim_id: uuid.UUID | None = None
     budget_id: uuid.UUID
     entry_date: date
     purpose: str
@@ -617,37 +518,7 @@ class PublicExpenseOut(BaseModel):
     unit_price: int | None = None
     budget_name: str
     budget_item: str
-    payment_method: ExpensePaymentMethod
-    status: Literal["pending", "awaiting_reimbursement", "spent"]
     evidence: list[PublicBudgetExpenseEvidenceOut] = Field(default_factory=list)
-
-
-class PublicExpenseClaimItemOut(BaseModel):
-    id: uuid.UUID
-    name: str
-    unit_price: int
-    tax_rate: int
-    quantity: Decimal
-    unit: str
-    budget_item: str
-    amount: int
-    evidence: list[PublicBudgetExpenseEvidenceOut] = Field(default_factory=list)
-
-
-class PublicExpenseClaimDetailOut(BaseModel):
-    id: uuid.UUID
-    budget_id: uuid.UUID
-    budget_name: str
-    entry_date: date
-    purpose: str
-    department_name: str | None
-    reporter_name: str
-    reported_at: datetime
-    paid_at: datetime | None
-    payment_method: ExpensePaymentMethod
-    total_amount: int
-    items: list[PublicExpenseClaimItemOut]
-    supplemental_evidence: list[PublicBudgetExpenseEvidenceOut] = Field(default_factory=list)
 
 
 class PublicFinanceTotalsOut(BaseModel):
@@ -740,7 +611,6 @@ class FinanceSettlementOut(BaseModel):
     period_name: str
     budgeted_total: int
     settled_total: int
-    unsettled_claim_count: int
     lines: list[FinanceSettlementLineOut]
 
 
@@ -769,20 +639,5 @@ class JournalOut(BaseModel):
     source_url: str | None
     evidence_url: str | None
     note: str | None
-    claim_status: ExpenseClaimStatus | None
-    procurement_status: ExpenseProcurementStatus | None
-    procurement_updated_by_id: uuid.UUID | None
-    procurement_updated_at: datetime | None
-    payment_status: ExpensePaymentStatus | None
-    payment_by_id: uuid.UUID | None
-    payment_at: datetime | None
-    budget_included: bool | None
-    budget_included_by_id: uuid.UUID | None
-    budget_included_at: datetime | None
-    proposing_org_id: uuid.UUID | None = None
-    advanced_by_id: uuid.UUID | None = None
-    payment_method: ExpensePaymentMethod = ExpensePaymentMethod.DIRECT
-    reimbursement_entry_id: uuid.UUID | None = None
-    evidence_complete: bool = False
     effective_amount: int | None = None
     lines: list[JournalLineOut]

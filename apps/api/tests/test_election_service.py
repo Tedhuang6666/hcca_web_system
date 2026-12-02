@@ -6,8 +6,10 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.models.audit_log import AuditLog
 from api.models.election import BallotBoxStatus, Election, ElectionStatus, VoteEvent
 from api.models.user import User
+from api.routers import elections as election_router
 from api.schemas.election import (
     BallotBoxCreate,
     CandidateCreate,
@@ -46,7 +48,13 @@ async def _create_live_election(db: AsyncSession) -> tuple[User, Election]:
         ),
         user.id,
     )
-    await election_svc.set_election_status(db, election.id, ElectionStatus.LIVE)
+    await election_svc.set_election_status(
+        db,
+        election.id,
+        ElectionStatus.LIVE,
+        actor_id=user.id,
+        actor_email=user.email,
+    )
     await election_svc.set_ballot_box_status(
         db,
         election.id,
@@ -97,14 +105,91 @@ async def test_list_public_elections_excludes_drafts_and_private_elections(
         )
 
     public_live = await create("公開開票", is_public=True)
-    await election_svc.set_election_status(db_session, public_live.id, ElectionStatus.LIVE)
+    await election_svc.set_election_status(
+        db_session,
+        public_live.id,
+        ElectionStatus.LIVE,
+        actor_id=user.id,
+        actor_email=user.email,
+    )
     await create("公開草稿", is_public=True)
     private_live = await create("非公開開票", is_public=False)
-    await election_svc.set_election_status(db_session, private_live.id, ElectionStatus.LIVE)
+    await election_svc.set_election_status(
+        db_session,
+        private_live.id,
+        ElectionStatus.LIVE,
+        actor_id=user.id,
+        actor_email=user.email,
+    )
 
     elections = await election_svc.list_public_elections(db_session)
 
     assert [election.id for election in elections] == [public_live.id]
+
+
+async def test_election_status_change_is_audited_with_actor_and_transition(
+    db_session: AsyncSession,
+) -> None:
+    user, election = await _create_live_election(db_session)
+
+    logs = list(
+        (
+            await db_session.scalars(
+                select(AuditLog).where(
+                    AuditLog.entity_type == "election",
+                    AuditLog.entity_id == str(election.id),
+                    AuditLog.action == "election.status_change",
+                )
+            )
+        ).all()
+    )
+
+    assert len(logs) == 1
+    assert logs[0].actor_id == str(user.id)
+    assert logs[0].meta == {"from_status": "draft", "to_status": "live"}
+
+
+async def test_vote_event_commits_before_realtime_broadcast(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user, election = await _create_live_election(db_session)
+    commit_count = 0
+    broadcast_commit_counts: list[int] = []
+    original_commit = db_session.commit
+
+    async def tracked_commit() -> None:
+        nonlocal commit_count
+        await original_commit()
+        commit_count += 1
+
+    async def assert_committed(_session: AsyncSession, _election_id: uuid.UUID) -> None:
+        broadcast_commit_counts.append(commit_count)
+
+    monkeypatch.setattr(db_session, "commit", tracked_commit)
+    monkeypatch.setattr(election_router, "_broadcast_summary", assert_committed)
+
+    result = await election_router.add_vote_event(
+        election.id,
+        VoteEventCreate(
+            ballot_box_id=election.ballot_boxes[0].id,
+            candidate_id=election.candidates[0].id,
+            delta=1,
+        ),
+        db_session,
+        user,
+    )
+
+    assert result.delta == 1
+    assert broadcast_commit_counts == [1]
+
+    await election_router.reverse_vote_event(
+        election.id,
+        result.id,
+        db_session,
+        user,
+    )
+
+    assert broadcast_commit_counts == [1, 2]
 
 
 async def test_vote_events_are_aggregated_and_reversed_without_deletion(
@@ -226,7 +311,13 @@ async def test_public_live_summary_hides_draft_elections(db_session: AsyncSessio
     assert draft.status == ElectionStatus.DRAFT.value
 
     response = await client.get(f"/elections/public/{draft.id}/live")
-    await election_svc.set_election_status(db_session, draft.id, ElectionStatus.LIVE)
+    await election_svc.set_election_status(
+        db_session,
+        draft.id,
+        ElectionStatus.LIVE,
+        actor_id=user.id,
+        actor_email=user.email,
+    )
     live = await client.get(f"/elections/public/{draft.id}/live")
 
     assert response.status_code == 404

@@ -184,7 +184,7 @@ export default function RaffleAdminClient() {
               <h2>設定獎池與驗證碼</h2>
             </div>
             <form className={styles.activateForm} onSubmit={activate}>
-              <label>本輪驗證碼<input value={accessCode} onChange={(event) => setAccessCode(event.target.value)} placeholder="輸入 4 位以上驗證碼" autoComplete="off" /></label>
+              <label>本輪驗證碼<input value={accessCode} onChange={(event) => setAccessCode(event.target.value)} placeholder="至少 8 碼" minLength={8} maxLength={32} required autoComplete="off" /></label>
               <PrizeEditor drafts={prizeDrafts} setDrafts={setPrizeDrafts} />
               <button className={styles.primaryCreate} type="submit" disabled={busy}>{busy ? "開放中…" : "開放抽獎"} <Play size={15} /></button>
             </form>

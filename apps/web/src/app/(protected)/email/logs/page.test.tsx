@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
+import type { ReactNode } from "react";
 import { authApi, emailApi } from "@/lib/api";
-import type { EmailMessageOut } from "@/lib/types";
+import type { EmailCampaignRecipientOut, EmailMessageDetailOut, EmailMessageOut } from "@/lib/types";
 import EmailLogsPage from "./page";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -11,13 +12,24 @@ vi.mock("sonner", () => ({
 }));
 vi.mock("@/lib/api", () => ({
   authApi: { me: vi.fn() },
-  emailApi: { listMessages: vi.fn(), listTemplates: vi.fn(), resendMessage: vi.fn() },
+  emailApi: {
+    listMessages: vi.fn(),
+    listTemplates: vi.fn(),
+    resendMessage: vi.fn(),
+    getMessage: vi.fn(),
+    listMessageRecipients: vi.fn(),
+    getAnalytics: vi.fn(),
+    previewMessageRecipient: vi.fn(),
+    exportUrl: vi.fn(() => ""),
+  },
   apiErrorMessage: (_error: unknown, fallback: string) => fallback,
 }));
 vi.mock("@/components/ui/targeting", () => ({ useOrgOptions: () => [] }));
 vi.mock("@/components/ui/SmartEmptyState", () => ({ default: () => null }));
 vi.mock("@/components/ui/AnimatedDownloadButton", () => ({ default: () => null }));
-vi.mock("@/components/ui/Modal", () => ({ default: () => null }));
+vi.mock("@/components/ui/Modal", () => ({
+  default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
 vi.mock("@/components/ui/Skeleton", () => ({ ListPageSkeleton: () => null }));
 
 const NOW = Date.parse("2026-10-29T04:00:00Z");
@@ -53,6 +65,50 @@ function message(id: string, senderId: string | null): EmailMessageOut {
 const SYSTEM_MESSAGE = message("system-notification", null);
 const OTHER_MESSAGE = message("other-sender", "other-user");
 const OWN_MESSAGE = message("own-message", USER.id);
+const OWN_MESSAGE_DETAIL = {
+  ...OWN_MESSAGE,
+  heading: "",
+  preview_text: "",
+  accent_color: "#111827",
+  background_color: "#eef2f7",
+  content_background_color: "#ffffff",
+  body_line_height: 1.6,
+  paragraph_spacing: 18,
+  footer_text: "",
+  show_system_footer: true,
+  body: "測試內容",
+  banner_image_url: "",
+  banner_image_alt: "",
+  card_rows: [],
+  cta_label: "",
+  cta_url: "",
+  buttons: [],
+  blocks: [],
+  recipient_spec: {},
+  variable_definitions: [],
+  conditional_rules: [],
+  default_variables: {},
+  recipient_variables: [],
+  resolved_emails: [],
+  recipient_count: 201,
+  recipient_status_counts: { queued: 0, sent: 0, failed: 201, retrying: 0, dead: 0 },
+  recent_errors: [],
+  error_detail: null,
+  attachment_ids: [],
+} satisfies EmailMessageDetailOut;
+
+function recipient(id: string): EmailCampaignRecipientOut {
+  return {
+    id,
+    name: "收件人",
+    email: `${id}@example.org`,
+    status: "failed",
+    attempt_count: 1,
+    error_detail: null,
+    sent_at: null,
+    next_retry_at: null,
+  } as EmailCampaignRecipientOut;
+}
 
 function recentQueries() {
   return vi.mocked(emailApi.listMessages).mock.calls
@@ -68,6 +124,24 @@ beforeEach(() => {
   vi.mocked(emailApi.listTemplates).mockResolvedValue([]);
   vi.mocked(emailApi.listMessages).mockResolvedValue([]);
   vi.mocked(emailApi.resendMessage).mockResolvedValue({ ...OWN_MESSAGE, status: "queued" });
+  vi.mocked(emailApi.getMessage).mockResolvedValue(OWN_MESSAGE_DETAIL);
+  vi.mocked(emailApi.listMessageRecipients).mockResolvedValue([]);
+  vi.mocked(emailApi.getAnalytics).mockResolvedValue({
+    message_id: OWN_MESSAGE.id,
+    recipients: 0,
+    delivered: 0,
+    bounced: 0,
+    complained: 0,
+    opened: 0,
+    clicked: 0,
+    delivery_rate: 0,
+    bounce_rate: 0,
+    open_rate_estimated: 0,
+    click_rate: 0,
+    unopened_emails: [],
+    top_links: [],
+  });
+  vi.mocked(emailApi.previewMessageRecipient).mockResolvedValue({ html: "<p>預覽</p>" });
 });
 
 describe("recent email batch resend", () => {
@@ -145,5 +219,37 @@ describe("recent email batch resend", () => {
 
     await waitFor(() => expect(window.confirm).toHaveBeenCalled());
     expect(emailApi.resendMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe("email recipient detail pagination", () => {
+  it("loads the next recipient page only when requested", async () => {
+    const firstPage = Array.from({ length: 200 }, (_, index) => recipient(`user-${index}`));
+    vi.mocked(emailApi.listMessages).mockResolvedValue([OWN_MESSAGE]);
+    vi.mocked(emailApi.listMessageRecipients)
+      .mockResolvedValueOnce(firstPage)
+      .mockResolvedValueOnce([recipient("user-200")]);
+    render(<EmailLogsPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "詳情" }));
+
+    await waitFor(() => {
+      expect(emailApi.listMessageRecipients).toHaveBeenNthCalledWith(
+        1,
+        OWN_MESSAGE.id,
+        { limit: 200, offset: 0 },
+      );
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "載入更多收件人" }));
+
+    await waitFor(() => {
+      expect(emailApi.listMessageRecipients).toHaveBeenNthCalledWith(
+        2,
+        OWN_MESSAGE.id,
+        { limit: 200, offset: 200 },
+      );
+      expect(screen.getByText("user-200@example.org")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "載入更多收件人" })).not.toBeInTheDocument();
+    });
   });
 });

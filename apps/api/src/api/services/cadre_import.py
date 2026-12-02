@@ -112,7 +112,6 @@ _ROLE_PERMISSION_CODES: dict[tuple[str, str], tuple[str, ...]] = {
     ("財務部", "財務長"): (
         "org:view_members",
         "finance:view",
-        "finance:expense_claim",
         "finance:record",
         "finance:review",
         "finance:manage",
@@ -123,7 +122,6 @@ _ROLE_PERMISSION_CODES: dict[tuple[str, str], tuple[str, ...]] = {
     ("財務部", "財務"): (
         "org:view_members",
         "finance:view",
-        "finance:expense_claim",
         "finance:record",
     ),
     ("新聞部", "新聞長"): (

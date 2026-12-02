@@ -31,6 +31,7 @@ from api.schemas.election import (
     VoteEventCreate,
     VoteEventOut,
 )
+from api.services import audit as audit_svc
 
 
 def slugify(text: str) -> str:
@@ -85,7 +86,7 @@ async def resolve_election_id(session: AsyncSession, ref: str) -> uuid.UUID | No
 
 
 async def list_elections(session: AsyncSession) -> list[Election]:
-    result = await session.execute(select(Election).order_by(Election.created_at.desc()))
+    result = await session.execute(select(Election).order_by(Election.created_at.desc()).limit(500))
     return list(result.scalars())
 
 
@@ -97,6 +98,7 @@ async def list_public_elections(session: AsyncSession) -> list[Election]:
             Election.status != ElectionStatus.DRAFT.value,
         )
         .order_by(Election.updated_at.desc(), Election.created_at.desc())
+        .limit(500)
     )
     return list(result.scalars())
 
@@ -162,7 +164,12 @@ async def update_election(
 
 
 async def set_election_status(
-    session: AsyncSession, election_id: uuid.UUID, target: ElectionStatus
+    session: AsyncSession,
+    election_id: uuid.UUID,
+    target: ElectionStatus,
+    *,
+    actor_id: uuid.UUID,
+    actor_email: str,
 ) -> Election:
     election = await session.scalar(
         select(Election).where(Election.id == election_id).with_for_update()
@@ -177,7 +184,18 @@ async def set_election_status(
     }
     if target not in allowed[election.status]:
         raise ValueError(f"不可從 {election.status} 變更為 {target.value}")
+    previous_status = election.status
     election.status = target.value
+    await audit_svc.record(
+        session,
+        entity_type="election",
+        entity_id=str(election.id),
+        action="election.status_change",
+        actor_id=str(actor_id),
+        actor_email=actor_email,
+        meta={"from_status": previous_status, "to_status": target.value},
+        summary=f"選舉狀態由「{previous_status}」變更為「{target.value}」",
+    )
     await session.commit()
     return await get_election(session, election.id)  # type: ignore[return-value]
 

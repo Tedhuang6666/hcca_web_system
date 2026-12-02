@@ -385,7 +385,7 @@ async def list_journals(
     stmt = select(JournalEntry).where(JournalEntry.ledger_id == ledger_id)
     if status:
         stmt = stmt.where(JournalEntry.status == status)
-    stmt = stmt.order_by(JournalEntry.entry_date.desc(), JournalEntry.created_at.desc())
+    stmt = stmt.order_by(JournalEntry.entry_date.desc(), JournalEntry.created_at.desc()).limit(1000)
     entries = list((await db.scalars(stmt)).all())
     return [_journal_out(row) for row in await service.journals_with_lines(db, entries)]
 
@@ -393,13 +393,7 @@ async def list_journals(
 @router.post(
     "/journals/{entry_id}/submit",
     response_model=JournalOut,
-    dependencies=[
-        Depends(
-            require_journal_permission(
-                PermissionCode.FINANCE_EXPENSE_CLAIM, PermissionCode.FINANCE_RECORD
-            )
-        )
-    ],
+    dependencies=[Depends(require_journal_permission(PermissionCode.FINANCE_RECORD))],
 )
 async def submit_journal(entry_id: uuid.UUID, db: DbDep, _: CurrentUser) -> JournalOut:
     entry = await db.get(JournalEntry, entry_id)

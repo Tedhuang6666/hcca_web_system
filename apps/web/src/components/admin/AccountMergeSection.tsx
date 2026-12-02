@@ -172,7 +172,7 @@ export function AccountMergeSection({ user, users, onChanged }: {
       {searchBusy && <p role="status" className="text-sm" style={{ color: "var(--text-secondary)" }}>搜尋帳戶中…</p>}
       {searchError && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{searchError}</p>}
       <p className="text-sm leading-6" style={{ color: "var(--text-secondary)" }}>
-        系統會自動整理重複關聯與內部識別資料；只有需要取捨的資料才會請你選擇。每次最多合併 20 個帳戶。
+        每次最多合併 20 個帳戶。
       </p>
       {sourceIds.length > 20 && <p role="alert" style={{ color: "var(--danger)" }}>請將次要帳戶減少至 20 個以內。</p>}
       {error && phase === "closed" && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{error}</p>}

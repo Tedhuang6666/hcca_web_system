@@ -2,7 +2,6 @@ import type {
   ChartAccountCreate,
   ChartAccountOut,
   ChartAccountUpdate,
-  FinanceExpenseClaimCreate,
   FinanceBudget,
   FinanceBudgetAllocation,
   FinanceBudgetDetail,
@@ -12,10 +11,7 @@ import type {
   FinanceBudgetIncomeRecord,
   FinanceResetOut,
   FinanceBudgetSubmission,
-  FinanceExpenseClaimItemOut,
-  ExpenseBudgetUpdate,
   FinanceJournalOut,
-  ExpenseProcurementUpdate,
   FinanceEvidenceUploadOut,
   FinanceSettlement,
   FundAccountOut,
@@ -23,7 +19,6 @@ import type {
   LedgerOut,
   PeriodCreate,
   PeriodOut,
-  PublicExpenseClaimDetailOut,
   TransferCreate,
 } from "@/lib/types";
 import { ApiError, BASE, csrfHeaders, del, errorMessageFromResponse, get, patch, post, silentRefresh, uploadWithProgress } from "./core";
@@ -95,29 +90,12 @@ export const financeApi = {
     counterpart_account_id: string; description: string; amount: number;
     source_url?: string; evidence_url?: string; note?: string;
   }) => patch<FinanceJournalOut>(`/finance/journals/${entryId}/manual-entry`, body),
-  createExpenseClaim: (ledgerId: string, body: FinanceExpenseClaimCreate) =>
-    post<FinanceJournalOut>(`/finance/ledgers/${ledgerId}/expense-claims`, body),
-  updateExpenseClaim: (entryId: string, body: FinanceExpenseClaimCreate) =>
-    patch<FinanceJournalOut>(`/finance/journals/${entryId}/expense-claim`, body),
   listJournals: (ledgerId: string, status?: string) =>
     get<FinanceJournalOut[]>(`/finance/ledgers/${ledgerId}/journals${status ? `?status=${status}` : ""}`),
-  listClaimItems: (entryId: string) =>
-    get<FinanceExpenseClaimItemOut[]>(`/finance/journals/${entryId}/claim-items`),
   createTransfer: (ledgerId: string, body: TransferCreate) =>
     post<FinanceJournalOut>(`/finance/ledgers/${ledgerId}/transfers`, body),
   submit: (entryId: string) => post<FinanceJournalOut>(`/finance/journals/${entryId}/submit`, {}),
   post: (entryId: string) => post<FinanceJournalOut>(`/finance/journals/${entryId}/post`, {}),
-  returnClaim: (entryId: string, note: string) =>
-    post<FinanceJournalOut>(`/finance/journals/${entryId}/return`, { note }),
-  updateProcurement: (entryId: string, body: ExpenseProcurementUpdate) =>
-    patch<FinanceJournalOut>(`/finance/journals/${entryId}/procurement`, body),
-  markSchoolPaid: (entryId: string) =>
-    post<FinanceJournalOut>(`/finance/journals/${entryId}/school-payment`, {}),
-  markDuesPaid: (entryId: string) =>
-    post<FinanceJournalOut>(`/finance/journals/${entryId}/dues-payment`, {}),
-  completeClaim: (entryId: string) => post<FinanceJournalOut>(`/finance/journals/${entryId}/complete`, {}),
-  updateBudget: (entryId: string, body: ExpenseBudgetUpdate) =>
-    patch<FinanceJournalOut>(`/finance/journals/${entryId}/budget`, body),
   listBudgets: (ledgerId: string) => get<FinanceBudget[]>(`/finance/ledgers/${ledgerId}/budgets`),
   createBudget: (ledgerId: string, body: { period_id: string; name: string }) =>
     post<FinanceBudget>(`/finance/ledgers/${ledgerId}/budgets`, body),
@@ -217,13 +195,7 @@ export const financeApi = {
     `/finance/budgets/${budgetId}/expenses/${expenseId}`,
     body,
   ),
-  getPublicExpenseClaim: (budgetId: string, entryId: string) =>
-    get<PublicExpenseClaimDetailOut>(
-      `/finance/public/budgets/${budgetId}/expense-claims/${entryId}`,
-    ),
   clearAllTestData: () => del<FinanceResetOut>("/finance/test-reset"),
   getSettlement: (ledgerId: string, periodId: string) =>
     get<FinanceSettlement>(`/finance/ledgers/${ledgerId}/periods/${periodId}/settlement`),
-  reimburseAdvance: (entryId: string, body: { period_id: string; entry_date: string; fund_account_id: string; payment_status?: 'school_paid' | 'dues_paid'; note?: string }) =>
-    post<FinanceJournalOut>(`/finance/journals/${entryId}/reimburse-advance`, body),
 };

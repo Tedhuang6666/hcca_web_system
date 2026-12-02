@@ -62,6 +62,19 @@ def test_rate_limit_keeps_unknown_paths_in_a_bounded_fallback_bucket() -> None:
     assert middleware._route_template("/shop/unknown/two", app) == "/shop/{route}"
 
 
+async def test_raffle_join_has_a_low_default_rate_limit(monkeypatch) -> None:
+    middleware = SimpleRateLimitMiddleware(FastAPI(), enabled=True, requests=120, window_seconds=60)
+    monkeypatch.setattr(
+        rate_limit,
+        "get_rate_limit_config",
+        AsyncMock(
+            return_value={"enabled": True, "global_requests": 120, "global_window_seconds": 60}
+        ),
+    )
+
+    assert await middleware._policy_for_path("/raffles/join") == (True, 5, 60)
+
+
 def test_rate_limit_resolves_nested_included_routers_with_effective_prefixes() -> None:
     app = FastAPI()
     orders = APIRouter(prefix="/orders")

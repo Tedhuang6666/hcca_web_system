@@ -22,6 +22,7 @@ from api.core.clock import local_today
 from api.core.config import settings
 from api.models.audit_anchor import AuditLogAnchor
 from api.models.audit_log import AuditLog
+from api.models.audit_log_redaction import AuditLogRedaction
 from api.services import audit_chain
 
 logger = logging.getLogger(__name__)
@@ -44,7 +45,7 @@ async def _compute_anchor_async() -> dict:
         if exist.scalar_one_or_none() is not None:
             return {"status": "skipped", "reason": "anchor already exists"}
 
-        # 該日所有 audit logs
+        # 同時納入無內容的刪除檢查點，讓 anchor 維持原本的鏈頭與筆數。
         rows_stmt = (
             select(AuditLog)
             .where(AuditLog.created_at >= start)
@@ -52,12 +53,20 @@ async def _compute_anchor_async() -> dict:
             .order_by(AuditLog.created_at, AuditLog.id)
         )
         rows = list((await db.execute(rows_stmt)).scalars().all())
+        redactions_stmt = (
+            select(AuditLogRedaction)
+            .where(AuditLogRedaction.created_at >= start)
+            .where(AuditLogRedaction.created_at < end)
+            .order_by(AuditLogRedaction.created_at, AuditLogRedaction.id)
+        )
+        redactions = list((await db.execute(redactions_stmt)).scalars().all())
+        events = sorted([*rows, *redactions], key=lambda row: (row.created_at, row.id))
 
-        if rows:
-            last_log = rows[-1]
-            head_hash = last_log.self_hash or audit_chain.GENESIS_HASH
-            log_count = len(rows)
-            last_log_id = last_log.id
+        if events:
+            last_event = events[-1]
+            head_hash = last_event.self_hash or audit_chain.GENESIS_HASH
+            log_count = len(events)
+            last_log_id = last_event.id if isinstance(last_event, AuditLog) else None
         else:
             # 該日無紀錄 → 沿用前一日的 head_hash
             prev_stmt = select(AuditLogAnchor).order_by(desc(AuditLogAnchor.anchor_date)).limit(1)
@@ -179,8 +188,21 @@ async def _verify_chain_async(days: int) -> dict:
             await db.commit()
 
         # 統計
-        total_stmt = select(func.count()).select_from(AuditLog).where(AuditLog.created_at >= since)
-        total = (await db.execute(total_stmt)).scalar() or 0
+        total_logs = (
+            await db.scalar(
+                select(func.count()).select_from(AuditLog).where(AuditLog.created_at >= since)
+            )
+            or 0
+        )
+        total_redactions = (
+            await db.scalar(
+                select(func.count())
+                .select_from(AuditLogRedaction)
+                .where(AuditLogRedaction.created_at >= since)
+            )
+            or 0
+        )
+        total = total_logs + total_redactions
 
     summary = {
         "since": since.isoformat(),

@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
+from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionmaker
 
 from api.models.receivable import Receivable
-from api.models.shop import Product, ProductCategory, ProductSeries, ProductStatus
+from api.models.shop import Product, ProductCategory, ProductSeries, ProductStatus, ShopPromotion
+from api.models.user import User
 from api.schemas.shop import (
     ClassOrderUpsert,
     OrderItemCreate,
@@ -16,7 +20,12 @@ from api.schemas.shop import (
     ShopPromotionUpdate,
 )
 from api.services import shop as shop_svc
-from api.services.shop._promotions import resolve_promotions
+from api.services.shop._orders import _sync_order_promotions
+from api.services.shop._promotions import (
+    PromotionAllocation,
+    resolve_promotion,
+    resolve_promotions,
+)
 
 
 @pytest.fixture
@@ -701,3 +710,105 @@ async def test_manual_recalculation_repairs_stale_totals_and_skips_paid_orders(
     assert paid.status == "skipped"
     missing = await recalculate_orders(db_session, [uuid.uuid4()])
     assert [row.status for row in missing] == ["skipped"]
+
+
+async def test_single_use_promotion_is_reserved_once_across_concurrent_orders(
+    db_session: AsyncSession,
+) -> None:
+    bind = db_session.bind
+    assert isinstance(bind, AsyncConnection)
+    if bind.dialect.name != "postgresql":
+        pytest.skip("需要 PostgreSQL row locks")
+
+    factory = async_sessionmaker(bind.engine, expire_on_commit=False)
+    actor_id = uuid.uuid4()
+    category_id = uuid.uuid4()
+    product_id = uuid.uuid4()
+    async with factory() as setup:
+        actor = User(
+            id=actor_id,
+            email=f"promotion-race-{uuid.uuid4().hex[:12]}@school.edu",
+            display_name="優惠測試管理者",
+            is_active=True,
+            is_verified=True,
+        )
+        setup.add(actor)
+        await setup.flush()
+        category = ProductCategory(
+            id=category_id,
+            name="限用優惠分類",
+            created_by=actor.id,
+        )
+        product = Product(
+            id=product_id,
+            name="限用優惠商品",
+            price=100,
+            stock_quantity=10,
+            category_id=category.id,
+            status=ProductStatus.ACTIVE,
+            created_by=actor.id,
+        )
+        setup.add_all([category, product])
+        await setup.flush()
+        promotion = await shop_svc.create_promotion(
+            setup,
+            data=ShopPromotionCreate(
+                name="限用一次",
+                code="RACEONCE",
+                target_category_ids=[category.id],
+                discount_type="fixed",
+                discount_value=10,
+                max_uses=1,
+            ),
+            created_by=actor.id,
+        )
+        promotion_id = promotion.id
+        await setup.commit()
+
+    rejected_reasons: list[str] = []
+
+    async def attempt_order() -> bool:
+        async with factory() as session:
+            try:
+                result = await resolve_promotion(
+                    session,
+                    user_id=actor_id,
+                    subtotal=100,
+                    code="RACEONCE",
+                    product_subtotals={product_id: 100},
+                    product_quantities={product_id: 1},
+                )
+            except ValueError as exc:
+                rejected_reasons.append(str(exc))
+                await session.rollback()
+                return False
+            assert result.promotion is not None
+            await _sync_order_promotions(
+                session,
+                SimpleNamespace(
+                    applied_promotions=[],
+                    promotion_id=None,
+                    promotion_code=None,
+                    items=[],
+                ),
+                (PromotionAllocation(result.promotion, result.discount_amount),),
+            )
+            await session.commit()
+            return True
+
+    try:
+        accepted = await asyncio.wait_for(
+            asyncio.gather(attempt_order(), attempt_order()), timeout=5
+        )
+        assert sorted(accepted) == [False, True], rejected_reasons
+        async with factory() as verify:
+            promotion = await verify.get(ShopPromotion, promotion_id)
+            assert promotion is not None
+            assert promotion.used_count == 1
+    finally:
+        async with factory() as cleanup:
+            await cleanup.execute(delete(ShopPromotion).where(ShopPromotion.id == promotion_id))
+            await cleanup.execute(delete(Product).where(Product.id == product_id))
+            await cleanup.execute(delete(ProductCategory).where(ProductCategory.id == category_id))
+            await cleanup.execute(delete(User).where(User.id == actor_id))
+            await cleanup.commit()
