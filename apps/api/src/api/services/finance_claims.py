@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from fastapi import HTTPException
@@ -64,6 +65,84 @@ async def _lock_expense_claim_entry(db: AsyncSession, entry_id: uuid.UUID) -> Jo
     if entry is None:
         raise HTTPException(404, "傳票不存在")
     return entry
+
+
+@dataclass(frozen=True, slots=True)
+class ExpenseClaimUpdateSnapshot:
+    entry: JournalEntry
+    budgeted_reimbursement_edit: bool
+    old_amount: int
+    old_lines: list[JournalLine]
+    previous_items: list[dict]
+
+
+async def load_expense_claim_update_snapshot(
+    db: AsyncSession, entry_id: uuid.UUID
+) -> ExpenseClaimUpdateSnapshot:
+    entry = await _lock_expense_claim_entry(db, entry_id)
+    budgeted_reimbursement_edit = (
+        entry.status == JournalStatus.POSTED
+        and entry.claim_status == ExpenseClaimStatus.APPROVED
+        and entry.budget_included is True
+        and entry.payment_status in (None, ExpensePaymentStatus.UNPAID)
+    )
+    old_amount = 0
+    old_lines: list[JournalLine] = []
+    previous_items: list[dict] = []
+    if budgeted_reimbursement_edit:
+        old_lines = list(
+            (await db.scalars(select(JournalLine).where(JournalLine.entry_id == entry.id))).all()
+        )
+        old_amount = sum(line.debit for line in old_lines)
+        previous_items_by_id: dict[uuid.UUID, dict] = {}
+        old_item_rows = await db.execute(
+            select(ExpenseClaimItem, ExpenseClaimItemEvidence)
+            .outerjoin(
+                ExpenseClaimItemEvidence,
+                ExpenseClaimItemEvidence.item_id == ExpenseClaimItem.id,
+            )
+            .where(ExpenseClaimItem.journal_entry_id == entry.id)
+            .order_by(
+                ExpenseClaimItem.created_at,
+                ExpenseClaimItem.id,
+                ExpenseClaimItemEvidence.id,
+            )
+        )
+        for item, evidence in old_item_rows:
+            item_snapshot = previous_items_by_id.setdefault(
+                item.id,
+                {
+                    "id": str(item.id),
+                    "name": item.name,
+                    "unit_price": item.unit_price,
+                    "tax_rate": item.tax_rate,
+                    "quantity": str(item.quantity),
+                    "unit": item.unit,
+                    "budget_node_id": str(item.budget_node_id) if item.budget_node_id else None,
+                    "budget_exception_note": item.budget_exception_note,
+                    "evidence": [],
+                },
+            )
+            if evidence is not None:
+                item_snapshot["evidence"].append(
+                    {
+                        "id": str(evidence.id),
+                        "storage_key": evidence.storage_key,
+                        "filename": evidence.filename,
+                        "content_type": evidence.content_type,
+                        "file_size": evidence.file_size,
+                        "evidence_type": evidence.evidence_type,
+                        "note": evidence.note,
+                    }
+                )
+        previous_items = list(previous_items_by_id.values())
+    return ExpenseClaimUpdateSnapshot(
+        entry=entry,
+        budgeted_reimbursement_edit=budgeted_reimbursement_edit,
+        old_amount=old_amount,
+        old_lines=old_lines,
+        previous_items=previous_items,
+    )
 
 
 async def return_expense_claim(

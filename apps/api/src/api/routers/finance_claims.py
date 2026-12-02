@@ -16,7 +16,6 @@ from api.models.finance import (
     ExpenseClaimStatus,
     ExpensePaymentStatus,
     JournalEntry,
-    JournalLine,
     JournalStatus,
 )
 from api.routers.finance_common import (
@@ -127,77 +126,16 @@ async def create_expense_claim(
 async def update_expense_claim(
     entry_id: uuid.UUID, body: ExpenseClaimCreate, db: DbDep, user: CurrentUser
 ) -> JournalOut:
-    entry = await db.scalar(
-        select(JournalEntry)
-        .where(JournalEntry.id == entry_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    if not entry:
-        raise HTTPException(404, "傳票不存在")
-    budgeted_reimbursement_edit = (
-        entry.status == JournalStatus.POSTED
-        and entry.claim_status == ExpenseClaimStatus.APPROVED
-        and entry.budget_included is True
-        and entry.payment_status in (None, ExpensePaymentStatus.UNPAID)
-    )
-    old_amount = 0
-    old_lines: list[JournalLine] = []
-    previous_items: list[dict] = []
-    if budgeted_reimbursement_edit:
-        old_lines = list(
-            (await db.scalars(select(JournalLine).where(JournalLine.entry_id == entry.id))).all()
-        )
-        old_amount = sum(line.debit for line in old_lines)
-        previous_items_by_id: dict[uuid.UUID, dict] = {}
-        old_item_rows = await db.execute(
-            select(ExpenseClaimItem, ExpenseClaimItemEvidence)
-            .outerjoin(
-                ExpenseClaimItemEvidence,
-                ExpenseClaimItemEvidence.item_id == ExpenseClaimItem.id,
-            )
-            .where(ExpenseClaimItem.journal_entry_id == entry.id)
-            .order_by(
-                ExpenseClaimItem.created_at,
-                ExpenseClaimItem.id,
-                ExpenseClaimItemEvidence.id,
-            )
-        )
-        for item, evidence in old_item_rows:
-            item_snapshot = previous_items_by_id.setdefault(
-                item.id,
-                {
-                    "id": str(item.id),
-                    "name": item.name,
-                    "unit_price": item.unit_price,
-                    "tax_rate": item.tax_rate,
-                    "quantity": str(item.quantity),
-                    "unit": item.unit,
-                    "budget_node_id": str(item.budget_node_id) if item.budget_node_id else None,
-                    "budget_exception_note": item.budget_exception_note,
-                    "evidence": [],
-                },
-            )
-            if evidence is not None:
-                item_snapshot["evidence"].append(
-                    {
-                        "id": str(evidence.id),
-                        "storage_key": evidence.storage_key,
-                        "filename": evidence.filename,
-                        "content_type": evidence.content_type,
-                        "file_size": evidence.file_size,
-                        "evidence_type": evidence.evidence_type,
-                        "note": evidence.note,
-                    }
-                )
-        previous_items = list(previous_items_by_id.values())
+    snapshot = await service.load_expense_claim_update_snapshot(db, entry_id)
+    entry = snapshot.entry
+    budgeted_reimbursement_edit = snapshot.budgeted_reimbursement_edit
     await service.update_expense_claim(db, entry, body, user.id)
     audit_meta = None
     summary = f"修改報帳：{entry.description}"
     if budgeted_reimbursement_edit:
-        new_amount = sum(line.debit for line in old_lines)
+        new_amount = sum(line.debit for line in snapshot.old_lines)
         audit_meta = {
-            "old_amount": old_amount,
+            "old_amount": snapshot.old_amount,
             "new_amount": new_amount,
             "old_status": JournalStatus.POSTED,
             "new_status": entry.status,
@@ -205,10 +143,10 @@ async def update_expense_claim(
             "new_claim_status": entry.claim_status,
             "old_budget_included": True,
             "new_budget_included": False,
-            "previous_items": previous_items,
+            "previous_items": snapshot.previous_items,
         }
         summary = (
-            f"核銷階段修訂報帳品項／金額：NT${old_amount:,} → NT${new_amount:,}；"
+            f"核銷階段修訂報帳品項／金額：NT${snapshot.old_amount:,} → NT${new_amount:,}；"
             f"已退回待覆核：{entry.description}"
         )
     await audit_svc.record(
