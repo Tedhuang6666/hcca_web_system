@@ -44,6 +44,27 @@ from api.services.finance_journal import (
     validate_period,
 )
 
+MAX_JOURNAL_LINE_AMOUNT = 2_147_483_647
+
+
+def _expense_claim_total(items: list[ExpenseClaimItemCreate]) -> int:
+    amount = sum(_claim_item_total(item.unit_price, item.tax_rate, item.quantity) for item in items)
+    if amount > MAX_JOURNAL_LINE_AMOUNT:
+        raise HTTPException(400, "報帳總額超過傳票金額可記錄上限")
+    return amount
+
+
+async def _lock_expense_claim_entry(db: AsyncSession, entry_id: uuid.UUID) -> JournalEntry:
+    entry = await db.scalar(
+        select(JournalEntry)
+        .where(JournalEntry.id == entry_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if entry is None:
+        raise HTTPException(404, "傳票不存在")
+    return entry
+
 
 async def return_expense_claim(
     db: AsyncSession, entry: JournalEntry, reviewer_id: uuid.UUID, note: str
@@ -67,6 +88,7 @@ async def update_expense_procurement(
     body: ExpenseProcurementUpdate,
     user_id: uuid.UUID,
 ) -> JournalEntry:
+    entry = await _lock_expense_claim_entry(db, entry.id)
     if entry.source_type != "expense_claim":
         raise HTTPException(400, "只有報帳案件可以管理校商請購")
     if entry.claim_status != ExpenseClaimStatus.APPROVED:
@@ -106,6 +128,7 @@ async def update_expense_procurement(
 async def mark_expense_paid(
     db: AsyncSession, entry: JournalEntry, payment_status: ExpensePaymentStatus, user_id: uuid.UUID
 ) -> JournalEntry:
+    entry = await _lock_expense_claim_entry(db, entry.id)
     if entry.source_type != "expense_claim":
         raise HTTPException(400, "只有報帳案件可以登錄付款")
     if entry.claim_status != ExpenseClaimStatus.APPROVED or entry.status != JournalStatus.POSTED:
@@ -187,6 +210,7 @@ async def update_expense_budget(
     body: ExpenseBudgetUpdate,
     user_id: uuid.UUID,
 ) -> JournalEntry:
+    entry = await _lock_expense_claim_entry(db, entry.id)
     if entry.source_type != "expense_claim":
         raise HTTPException(400, "只有報帳案件可以管理預算列管")
     if entry.claim_status != ExpenseClaimStatus.APPROVED:
@@ -329,9 +353,7 @@ async def create_expense_claim(
         or not expense_account.is_active
     ):
         raise HTTPException(400, "支出科目不存在、非支出科目或已停用")
-    amount = sum(
-        _claim_item_total(item.unit_price, item.tax_rate, item.quantity) for item in body.items
-    )
+    amount = _expense_claim_total(body.items)
     payment_account_id = fund.chart_account_id
     if body.payment_method == ExpensePaymentMethod.ADVANCE:
         payable = await db.scalar(
@@ -412,6 +434,11 @@ async def update_expense_claim(
         or body.payment_method != entry.payment_method
     ):
         raise HTTPException(400, "核銷階段只能調整報帳品項與金額")
+    if budgeted_reimbursement_edit and entry.procurement_status not in (
+        None,
+        ExpenseProcurementStatus.NOT_REQUIRED,
+    ):
+        raise HTTPException(409, "報帳已進入校商請購流程，請先取消請購再修改")
     approved_budget_node_ids: set[uuid.UUID] = set()
     if budgeted_reimbursement_edit:
         item_node_ids = {item.budget_node_id for item in body.items}
@@ -445,9 +472,7 @@ async def update_expense_claim(
         or not expense_account.is_active
     ):
         raise HTTPException(400, "支出科目不存在、非支出科目或已停用")
-    amount = sum(
-        _claim_item_total(item.unit_price, item.tax_rate, item.quantity) for item in body.items
-    )
+    amount = _expense_claim_total(body.items)
     payment_account_id = fund.chart_account_id
     if body.payment_method == ExpensePaymentMethod.ADVANCE:
         payable = await db.scalar(
@@ -521,6 +546,14 @@ async def update_expense_claim(
             entry.status = JournalStatus.PENDING_REVIEW
             entry.claim_status = ExpenseClaimStatus.PENDING_REVIEW
             entry.reviewed_by_id = None
+    else:
+        entry.status = JournalStatus.PENDING_REVIEW
+        entry.claim_status = ExpenseClaimStatus.PENDING_REVIEW
+        entry.reviewed_by_id = None
+        entry.posted_at = None
+        entry.budget_included = False
+        entry.budget_included_by_id = None
+        entry.budget_included_at = None
 
     await _add_claim_items(db, entry.id, body.items, user_id)
     return entry
