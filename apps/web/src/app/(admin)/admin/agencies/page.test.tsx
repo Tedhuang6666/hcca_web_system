@@ -160,6 +160,7 @@ describe("機關專頁維護", () => {
     fireEvent.click(screen.getByRole("button", { name: "新增連結" }));
     fireEvent.change(screen.getByLabelText("連結名稱 1"), { target: { value: "販售頁" } });
     fireEvent.change(screen.getByLabelText("連結網址 1"), { target: { value: "/shop/christmas" } });
+    await screen.findByRole("option", { name: "聖誕傳情" });
     fireEvent.change(screen.getByLabelText("對應活動"), { target: { value: "p1" } });
     fireEvent.click(screen.getByLabelText("公開到網站行事曆"));
     fireEvent.submit(screen.getByRole("form", { name: "新增日程主題" }));
