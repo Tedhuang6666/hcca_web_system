@@ -188,6 +188,8 @@ KNOWN_PUBLIC_ROUTES: set[tuple[str, str]] = {
     # 自治機關專頁：只回傳已發布機關與項目
     ("/agencies", "GET"),
     ("/agencies/{slug}", "GET"),
+    # 機關活動頁只公開已發布機關中的公開活動。
+    ("/agencies/{slug}/activities/{project_id}", "GET"),
     ("/agencies/council-proposals/{proposal_id}", "GET"),
     ("/agencies/calendar", "GET"),
     # 公開首頁行事曆用登入者的機關資料標示相關活動；匿名請求回傳空清單。
