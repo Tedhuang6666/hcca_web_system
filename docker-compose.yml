@@ -55,7 +55,7 @@ x-api-common: &api-common
 services:
   # ── PostgreSQL ────────────────────────────────────────────────
   db:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     container_name: campus_db
     restart: unless-stopped
     # 顯式調整連線上限與記憶體；Alpine 預設 shared_buffers=128MB / max_connections=100
@@ -84,7 +84,7 @@ services:
 
   # ── Redis ─────────────────────────────────────────────────────
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: campus_redis
     restart: unless-stopped
     # SECURITY: 開發環境也啟用密碼認證，避免 container 逃脫後可無認證存取 session/queue。

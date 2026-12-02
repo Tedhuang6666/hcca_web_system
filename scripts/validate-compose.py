@@ -82,7 +82,8 @@ def main() -> int:
                 image = service.get("image")
                 if not image or image.startswith("example.invalid/hcca-"):
                     continue
-                base = image.rsplit(":", 1)[0]
+                tagged_image = image.split("@", 1)[0]
+                base = tagged_image.rsplit(":", 1)[0]
                 if expected.get(base) != image:
                     raise RuntimeError(
                         f"{file}:{name}: image differs from config/compose-images.json"
