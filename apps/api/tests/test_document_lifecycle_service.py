@@ -1107,6 +1107,22 @@ async def test_delete_document_requires_draft_status(db_session: AsyncSession, m
         await delete_document(db_session, doc)
 
 
+async def test_delete_recently_issued_document_is_allowed(
+    db_session: AsyncSession, make_user
+) -> None:
+    org = await _make_org(db_session)
+    creator = await make_user()
+    doc = await _make_draft(db_session, org, creator)
+    await issue_document_directly(db_session, doc, issued_by=creator.id)
+    doc_id = doc.id
+
+    await delete_document(db_session, doc)
+
+    from api.services.document import get_document
+
+    assert await get_document(db_session, doc_id) is None
+
+
 async def test_delete_document_removes_draft(db_session: AsyncSession, make_user) -> None:
     org = await _make_org(db_session)
     creator = await make_user()
