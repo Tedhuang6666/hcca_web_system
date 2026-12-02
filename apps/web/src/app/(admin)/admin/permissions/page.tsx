@@ -9,6 +9,7 @@ import { usePeopleManagementEmbed } from "@/components/admin/PeopleManagementEmb
 import PeopleManagementRedirect from "@/components/admin/PeopleManagementRedirect";
 
 import { ensurePermissionCatalog, PermCheckboxes } from "@/components/admin/PermissionCatalog";
+import { PermissionTemplates } from "@/components/admin/PermissionTemplates";
 import { today } from "@/lib/dateUtils";
 import Modal from "@/components/ui/Modal";
 import { AccountMergeSection } from "@/components/admin/AccountMergeSection";
@@ -1105,6 +1106,7 @@ function PositionPanel({
           </label>
           <SmallButton onClick={copyPermissions} tone="primary" disabled={!sourcePositionId}>複製權限</SmallButton>
         </div>
+        <PermissionTemplates selected={codes} onChange={setCodes} permCodes={permCodes} />
         <PermCheckboxes selected={codes} onChange={setCodes} permCodes={permCodes} />
       </section>
       <section className="rounded-xl border! border-border!">

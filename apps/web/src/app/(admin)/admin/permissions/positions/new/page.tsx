@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import AdminWorkbenchTabs from "@/components/admin/AdminWorkbenchTabs";
 import { ensurePermissionCatalog, PermCheckboxes } from "@/components/admin/PermissionCatalog";
+import { PermissionTemplates } from "@/components/admin/PermissionTemplates";
 import { adminApi, apiErrorMessage, orgsApi } from "@/lib/api";
 import DraftStatus from "@/components/ui/DraftStatus";
 import { useDraftAutosave } from "@/hooks/useDraftAutosave";
@@ -274,20 +275,20 @@ export default function NewPositionPage() {
               <section className="rounded-xl border border-border! bg-surface! p-4 sm:p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h2 className="text-sm font-semibold text-fg-primary!">權限覆寫摘要</h2>
-                    <p className="mt-1 text-xs leading-5 text-fg-muted!">預設繼承組織權限，可逐項調整。</p>
+                    <h2 className="text-sm font-semibold text-fg-primary!">職位權限摘要</h2>
+                    <p className="mt-1 text-xs leading-5 text-fg-muted!">組織及上級組織的預設權限會繼承，無法在職位中移除。</p>
                   </div>
                   <button type="button" onClick={() => setCodes(defaultCodes)} className="min-h-11 flex-shrink-0 rounded-lg border border-border! px-3 text-xs font-medium text-fg-secondary!">重設預設</button>
                 </div>
                 <div className="mt-4 grid grid-cols-3 gap-2">
-                  <SummaryCell label="最終權限" value={codes.length} />
+                  <SummaryCell label="職位勾選" value={codes.length} />
                   <SummaryCell label="新增" value={addedCodes.length} tone="positive" />
                   <SummaryCell label="移除" value={removedCodes.length} tone="warning" />
                 </div>
                 {(addedCodes.length > 0 || removedCodes.length > 0) && (
                   <div className="mt-3 space-y-2 text-xs">
                     {addedCodes.length > 0 && <OverrideRow label="職位新增" codes={addedCodes} labelFor={labelFor} tone="positive" />}
-                    {removedCodes.length > 0 && <OverrideRow label="職位移除" codes={removedCodes} labelFor={labelFor} tone="warning" />}
+                    {removedCodes.length > 0 && <OverrideRow label="移除勾選" codes={removedCodes} labelFor={labelFor} tone="warning" />}
                   </div>
                 )}
               </section>
@@ -300,6 +301,7 @@ export default function NewPositionPage() {
                 </div>
                 <span className="rounded-full bg-accent-soft! px-2.5 py-1 text-xs font-semibold text-accent-text!">{codes.length} 個</span>
               </div>
+              <PermissionTemplates selected={codes} onChange={setCodes} permCodes={permCodes} />
               <PermCheckboxes selected={codes} onChange={setCodes} permCodes={permCodes} />
             </section>
 
