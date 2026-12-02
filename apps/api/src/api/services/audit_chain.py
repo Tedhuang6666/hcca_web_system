@@ -236,27 +236,23 @@ async def get_last_hash(db: AsyncSession) -> str:
     )
     if last_log is None and last_redaction is None:
         return GENESIS_HASH
-    last: AuditLog | AuditLogRedaction = last_log or last_redaction  # type: ignore[assignment]
-    is_redaction = isinstance(last, AuditLogRedaction)
-    if (
-        last_log is not None
-        and last_redaction is not None
-        and (last_redaction.created_at, last_redaction.id) > (last_log.created_at, last_log.id)
-    ):
+    if last_log is None:
+        assert last_redaction is not None
         last = last_redaction
-        is_redaction = True
+    elif last_redaction is None:
+        last = last_log
+    elif (last_redaction.created_at, last_redaction.id) > (last_log.created_at, last_log.id):
+        last = last_redaction
+    else:
+        last = last_log
     if not last.prev_hash or not last.self_hash:
         raise AuditChainIntegrityError("latest audit log has a missing chain hash")
     if _LEGACY_HASH_RE.fullmatch(last.self_hash) and not _is_trusted_legacy_anchor(last):
         raise AuditChainIntegrityError("latest legacy audit log is not the trusted anchor")
-    if is_redaction:
-        expected_certificate = compute_expected_redaction_certificate(
-            last,
-            last.certificate,  # type: ignore[union-attr]
-        )
+    if isinstance(last, AuditLogRedaction):
+        expected_certificate = compute_expected_redaction_certificate(last, last.certificate)
         if expected_certificate is None or not hmac.compare_digest(
-            expected_certificate,
-            last.certificate,  # type: ignore[union-attr]
+            expected_certificate, last.certificate
         ):
             raise AuditChainIntegrityError("latest audit redaction checkpoint is invalid")
         return last.self_hash
