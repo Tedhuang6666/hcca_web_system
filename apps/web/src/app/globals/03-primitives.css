@@ -1111,6 +1111,10 @@ select.input-field {
   color: var(--primary-text);
   border-color: var(--primary);
 }
+.topbar-user-initials {
+  border: 1.5px solid rgba(201, 168, 76, 0.35);
+  background: linear-gradient(135deg, rgba(201, 168, 76, 0.18) 0%, rgba(201, 168, 76, 0.08) 100%);
+}
 
 /* ── Checkbox / Radio ────────────────────────────────────────────────── */
 input[type="checkbox"],

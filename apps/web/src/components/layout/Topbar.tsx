@@ -222,18 +222,7 @@ export default function Topbar({ onMenuClick, menuExpanded }: TopbarProps) {
 
   return (
     <header
-      className="topbar-header flex items-center justify-between px-4 md:px-5 flex-shrink-0 gap-2"
-      style={{
-        height: "56px",
-        background: "var(--topbar-bg)",
-        borderBottom: "1px solid var(--topbar-border)",
-        boxShadow: "var(--shadow-xs)",
-        backdropFilter: "blur(12px) saturate(160%)",
-        WebkitBackdropFilter: "blur(12px) saturate(160%)",
-        position: "sticky",
-        top: 0,
-        zIndex: 100,
-      }}
+      className="topbar-header sticky top-0 z-[100] flex h-14 flex-shrink-0 items-center justify-between gap-2 border-b border-[var(--topbar-border)] bg-[var(--topbar-bg)] px-4 shadow-[var(--shadow-xs)] backdrop-blur-[12px] backdrop-saturate-[1.6] md:px-5"
       role="banner">
 
       {/* 左側：選單 + 返回 + 麵包屑/標題 */}
@@ -304,8 +293,7 @@ export default function Topbar({ onMenuClick, menuExpanded }: TopbarProps) {
             {(unreadCount + visibleTaskCount) > 0 && (
               <span
                 key={unreadCount + visibleTaskCount}
-                className="notification-badge absolute -top-1 -right-1 min-w-[1rem] h-4 rounded-full flex items-center justify-center text-xs font-bold px-1"
-                style={{ background: "var(--danger)", color: "#fff" }}
+                className="notification-badge absolute -top-1 -right-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-[var(--danger)] px-1 text-xs font-bold text-white"
                 aria-hidden="true">
                 {(unreadCount + visibleTaskCount) > 99 ? "99+" : (unreadCount + visibleTaskCount)}
               </span>
@@ -319,8 +307,7 @@ export default function Topbar({ onMenuClick, menuExpanded }: TopbarProps) {
               role="dialog"
               aria-label="通知預覽"
               tabIndex={-1}
-              className="motion-popover absolute right-0 top-full mt-1.5 w-72 max-w-[calc(100vw-1rem)] rounded-xl z-50 overflow-hidden bg-elevated! border! border-border-strong!"
-              style={{ boxShadow: "var(--shadow-xl)" }}>
+              className="motion-popover absolute right-0 top-full z-50 mt-1.5 w-72 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border! border-border-strong! bg-elevated! shadow-[var(--shadow-xl)]">
               {hasTaskAccess && <>
               {/* 待辦區 */}
               <div className="px-4 py-2.5 flex items-center justify-between border-b! border-b-border! bg-hover!"
@@ -329,8 +316,7 @@ export default function Topbar({ onMenuClick, menuExpanded }: TopbarProps) {
                   待辦中心
                 </p>
                 {visibleTaskCount > 0 && (
-                  <span className="text-xs font-medium px-1.5 py-0.5 rounded-full"
-                    style={{ background: "var(--warning)", color: "#fff" }}>
+                  <span className="rounded-full bg-[var(--warning)] px-1.5 py-0.5 text-xs font-medium text-white">
                     {visibleTaskCount > 99 ? "99+" : visibleTaskCount}
                   </span>
                 )}
@@ -342,21 +328,12 @@ export default function Topbar({ onMenuClick, menuExpanded }: TopbarProps) {
                   </p>
                 ) : (
                   previewTasks.map((t, idx) => (
-                    <div key={t.id}
-                      style={idx < previewTasks.length - 1 ? { borderBottom: "1px solid var(--border)" } : {}}>
+                    <div key={t.id} className={idx < previewTasks.length - 1 ? "border-b border-[var(--border)]" : ""}>
                       <Link
                         href={t.href}
                         onClick={() => setShowBell(false)}
-                        className="motion-notification-row flex items-start gap-2 px-4 py-2.5 transition-colors no-underline!"
-                        style={{ display: "flex" }}
-                        onMouseEnter={e => (e.currentTarget.style.background = "var(--bg-hover)")}
-                        onMouseLeave={e => (e.currentTarget.style.background = "transparent")}>
-                        <span className="w-1.5 h-1.5 rounded-full flex-shrink-0 mt-1.5"
-                          style={{
-                            background: t.severity === "critical" ? "var(--danger)"
-                              : t.severity === "warning" ? "var(--warning)"
-                              : "var(--primary)",
-                          }}
+                        className="motion-notification-row flex items-start gap-2 px-4 py-2.5 transition-colors no-underline! hover:bg-[var(--bg-hover)] focus-visible:bg-[var(--bg-hover)]">
+                        <span className={`mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full ${t.severity === "critical" ? "bg-[var(--danger)]" : t.severity === "warning" ? "bg-[var(--warning)]" : "bg-[var(--primary)]"}`}
                           aria-hidden="true" />
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-medium truncate text-fg-primary!"
@@ -390,8 +367,7 @@ export default function Topbar({ onMenuClick, menuExpanded }: TopbarProps) {
                 </p>
                 <div className="flex items-center gap-2">
                   {unreadCount > 0 && (
-                    <span className="text-xs font-medium px-1.5 py-0.5 rounded-full"
-                      style={{ background: "var(--danger)", color: "#fff" }}>
+                    <span className="rounded-full bg-[var(--danger)] px-1.5 py-0.5 text-xs font-medium text-white">
                       {unreadCount > 99 ? "99+" : unreadCount}
                     </span>
                   )}
@@ -412,15 +388,11 @@ export default function Topbar({ onMenuClick, menuExpanded }: TopbarProps) {
                   </p>
                 ) : (
                   previewNtfs.map((n, idx) => (
-                    <div key={n.id}
-                      style={idx < previewNtfs.length - 1 ? { borderBottom: "1px solid var(--border)" } : {}}>
+                    <div key={n.id} className={idx < previewNtfs.length - 1 ? "border-b border-[var(--border)]" : ""}>
                       <Link
                         href={n.link ?? "/"}
                         onClick={() => setShowBell(false)}
-                        className="motion-notification-row flex items-start gap-2 px-4 py-2.5 transition-colors no-underline!"
-                        style={{ display: "flex" }}
-                        onMouseEnter={e => (e.currentTarget.style.background = "var(--bg-hover)")}
-                        onMouseLeave={e => (e.currentTarget.style.background = "transparent")}>
+                        className="motion-notification-row flex items-start gap-2 px-4 py-2.5 transition-colors no-underline! hover:bg-[var(--bg-hover)] focus-visible:bg-[var(--bg-hover)]">
                         {!n.is_read && (
                           <span className="notification-unread-dot w-1.5 h-1.5 rounded-full flex-shrink-0 mt-1.5 bg-accent!"
                              aria-hidden="true" />
@@ -462,8 +434,7 @@ export default function Topbar({ onMenuClick, menuExpanded }: TopbarProps) {
           <div className="topbar-user-menu relative" ref={menuRef}>
             <button
               onClick={() => setShowMenu((p) => !p)}
-              className="flex items-center gap-2 h-9 px-2 rounded-lg transition-colors cursor-pointer border! border-border!"
-              style={{ background: showMenu ? "var(--bg-hover)" : "transparent" }}
+              className={`flex h-9 cursor-pointer items-center gap-2 rounded-lg border! border-border! px-2 transition-colors ${showMenu ? "bg-[var(--bg-hover)]" : "bg-transparent"}`}
               aria-label="使用者選單"
               aria-expanded={showMenu}
               aria-haspopup="menu">
@@ -475,13 +446,11 @@ export default function Topbar({ onMenuClick, menuExpanded }: TopbarProps) {
                   width={24}
                   height={24}
                   unoptimized
-                  className="w-6 h-6 rounded-full object-cover"
-                  style={{ border: "1.5px solid var(--primary)", opacity: 0.92 }}
+                  className="h-6 w-6 rounded-full border-[1.5px] border-[var(--primary)] object-cover opacity-[0.92]"
                 />
               ) : (
                 <div
-                  className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0 text-accent-text!"
-                  style={{ background: "linear-gradient(135deg, rgba(201,168,76,0.18) 0%, rgba(201,168,76,0.08) 100%)", border: "1.5px solid rgba(201,168,76,0.35)" }}
+                  className="topbar-user-initials flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold text-accent-text!"
                   aria-hidden="true">
                   {initials}
                 </div>
@@ -502,8 +471,7 @@ export default function Topbar({ onMenuClick, menuExpanded }: TopbarProps) {
 
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-                style={{ transition: "transform 150ms", transform: showMenu ? "rotate(180deg)" : "rotate(0deg)" }}
-                aria-hidden="true" className="text-fg-muted!">
+                aria-hidden="true" className={`text-fg-muted! transition-transform duration-150 ${showMenu ? "rotate-180" : "rotate-0"}`}>
                 <polyline points="6 9 12 15 18 9" />
               </svg>
             </button>
@@ -511,8 +479,7 @@ export default function Topbar({ onMenuClick, menuExpanded }: TopbarProps) {
             {showMenu && (
               <div
                 role="menu"
-                className="motion-popover absolute right-0 top-full mt-1.5 w-52 max-w-[calc(100vw-1rem)] rounded-xl z-50 overflow-hidden bg-elevated! border! border-border-strong!"
-                style={{ boxShadow: "var(--shadow-xl)" }}>
+                className="motion-popover absolute right-0 top-full z-50 mt-1.5 w-52 max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border! border-border-strong! bg-elevated! shadow-[var(--shadow-xl)]">
                 <div className="px-4 py-3 border-b! border-b-border!" >
                   <p className="text-sm font-semibold truncate text-fg-primary!" >
                     {userName || "—"}
@@ -527,10 +494,7 @@ export default function Topbar({ onMenuClick, menuExpanded }: TopbarProps) {
                     href="/settings/account"
                     role="menuitem"
                     onClick={() => setShowMenu(false)}
-                    className="w-full text-left px-4 py-2.5 text-sm flex items-center gap-2.5 transition-colors cursor-pointer text-fg-secondary! no-underline!"
-                    style={{ display: "flex" }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-hover)")}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
+                    className="flex w-full cursor-pointer items-center gap-2.5 px-4 py-2.5 text-left text-sm text-fg-secondary! no-underline! transition-colors hover:bg-[var(--bg-hover)] focus-visible:bg-[var(--bg-hover)]">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -542,10 +506,7 @@ export default function Topbar({ onMenuClick, menuExpanded }: TopbarProps) {
                     href="/settings/notifications"
                     role="menuitem"
                     onClick={() => setShowMenu(false)}
-                    className="w-full text-left px-4 py-2.5 text-sm flex items-center gap-2.5 transition-colors cursor-pointer text-fg-secondary! no-underline!"
-                    style={{ display: "flex" }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-hover)")}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
+                    className="flex w-full cursor-pointer items-center gap-2.5 px-4 py-2.5 text-left text-sm text-fg-secondary! no-underline! transition-colors hover:bg-[var(--bg-hover)] focus-visible:bg-[var(--bg-hover)]">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -557,10 +518,7 @@ export default function Topbar({ onMenuClick, menuExpanded }: TopbarProps) {
                     href="/settings/data-saver"
                     role="menuitem"
                     onClick={() => setShowMenu(false)}
-                    className="w-full text-left px-4 py-2.5 text-sm flex items-center gap-2.5 transition-colors cursor-pointer text-fg-secondary! no-underline!"
-                    style={{ display: "flex" }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-hover)")}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
+                    className="flex w-full cursor-pointer items-center gap-2.5 px-4 py-2.5 text-left text-sm text-fg-secondary! no-underline! transition-colors hover:bg-[var(--bg-hover)] focus-visible:bg-[var(--bg-hover)]">
                     <WifiOff size={14} aria-hidden={true} />
                     省流模式
                   </Link>
@@ -568,10 +526,7 @@ export default function Topbar({ onMenuClick, menuExpanded }: TopbarProps) {
                     href="/settings/security"
                     role="menuitem"
                     onClick={() => setShowMenu(false)}
-                    className="w-full text-left px-4 py-2.5 text-sm flex items-center gap-2.5 transition-colors cursor-pointer text-fg-secondary! no-underline!"
-                    style={{ display: "flex" }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-hover)")}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
+                    className="flex w-full cursor-pointer items-center gap-2.5 px-4 py-2.5 text-left text-sm text-fg-secondary! no-underline! transition-colors hover:bg-[var(--bg-hover)] focus-visible:bg-[var(--bg-hover)]">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
@@ -580,15 +535,12 @@ export default function Topbar({ onMenuClick, menuExpanded }: TopbarProps) {
                     安全設定
                   </Link>
 
-                  <div style={{ margin: "4px 0" }}  className="border-t! border-t-border!"/>
+                  <div className="my-1 border-t! border-t-border!" />
 
                   <button
                     role="menuitem"
                     onClick={handleLogout}
-                    className="w-full text-left px-4 py-2.5 text-sm flex items-center gap-2.5 transition-colors cursor-pointer text-danger! border-0!"
-                    style={{ background: "transparent", width: "100%" }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = "var(--danger-dim)")}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
+                    className="flex w-full cursor-pointer items-center gap-2.5 border-0! bg-transparent px-4 py-2.5 text-left text-sm text-danger! transition-colors hover:bg-[var(--danger-dim)] focus-visible:bg-[var(--danger-dim)]">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
@@ -604,10 +556,8 @@ export default function Topbar({ onMenuClick, menuExpanded }: TopbarProps) {
         ) : (
           <Link
             href="/login"
-            className="topbar-login-action flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-medium transition-colors bg-accent-soft! text-accent-text! border! border-border-strong! no-underline!"
-
-            onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.85")}
-            onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}>
+            className="topbar-login-action flex h-9 items-center gap-1.5 rounded-lg border! border-border-strong! bg-accent-soft! px-3 text-xs font-medium text-accent-text! no-underline! transition-colors hover:opacity-85"
+          >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
