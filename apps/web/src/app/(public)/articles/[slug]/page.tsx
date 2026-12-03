@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { Clock3, List } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -15,6 +14,7 @@ import { fetchPublicPage, fetchPublicShellData } from "@/lib/serverFetch";
 import { breadcrumbJsonLd, organizationJsonLd } from "@/lib/structured-data";
 import { absoluteUrl, excerpt, pageMetadata } from "@/lib/seo";
 import { JsonLd } from "@/lib/seo-jsonld";
+import ArticleCoverImage from "@/components/site/ArticleCoverImage";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -88,16 +88,13 @@ export default async function ArticleDetailPage({ params }: { params: Promise<{ 
               </div>
             </div>
             {coverImageUrl && (
-              <div className="public-article-detail-cover">
-                <Image
-                  src={coverImageUrl}
-                  alt={page.cover_image_alt || page.title}
-                  fill
-                  unoptimized
-                  priority
-                  sizes="(min-width: 900px) 38vw, 100vw"
-                />
-              </div>
+              <ArticleCoverImage
+                src={coverImageUrl}
+                alt={page.cover_image_alt || page.title}
+                className="public-article-detail-cover"
+                priority
+                sizes="(min-width: 900px) 38vw, 100vw"
+              />
             )}
           </header>
 

@@ -83,6 +83,19 @@
   font-weight: 700;
 }
 
+.public-article-cover-state {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.65rem;
+  color: var(--public-accent-text);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+}
+
 .public-article-feature-copy {
   display: flex;
   flex-direction: column;

@@ -1,10 +1,10 @@
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 
 import PublicSiteShell from "@/components/site/PublicSiteShell";
 import PublicLoadFailure from "@/components/site/PublicLoadFailure";
+import ArticleCoverImage from "@/components/site/ArticleCoverImage";
 import { articleReadingTime } from "@/lib/article-utils";
 import { uploadUrl } from "@/lib/config";
 import { publicPageHref } from "@/lib/publicNav";
@@ -43,15 +43,12 @@ export default async function ArticlesPage() {
         {pages === null ? <PublicLoadFailure message="無法取得文章列表" /> : featured ? (
           <section className={`public-article-feature${featuredCoverUrl ? "" : " public-article-feature-text"}`} aria-labelledby="featured-article-title">
             {featuredCoverUrl && (
-            <div className="public-article-feature-media">
-                <Image
-                  src={featuredCoverUrl}
-                  alt={featured.cover_image_alt || featured.title}
-                  fill
-                  unoptimized
-                  sizes="(min-width: 900px) 50vw, 100vw"
-                />
-            </div>
+              <ArticleCoverImage
+                src={featuredCoverUrl}
+                alt={featured.cover_image_alt || featured.title}
+                className="public-article-feature-media"
+                sizes="(min-width: 900px) 50vw, 100vw"
+              />
             )}
             <div className="public-article-feature-copy">
               <h2 id="featured-article-title"><Link href={publicPageHref(featured)}>{featured.title}</Link></h2>
