@@ -63,28 +63,30 @@ function GroupMembers({ entry }: { entry: GroupProduct }) {
   const people = new Map(result?.rows.map((person) => [person.identifier, person]));
   return <div className="space-y-2 pt-2">
     {!result && <p role="status" className="text-sm">正在核對人員與訂購狀態…</p>}
-    {result?.error && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>
-      {result.error}<button type="button" className="btn btn-ghost min-h-11" onClick={() => {
+    {result?.error && <div role="alert" className="flex flex-col gap-2 break-words text-sm text-[var(--danger)] sm:flex-row sm:items-center">
+      <p className="min-w-0 flex-1">{result.error}</p><button type="button" className="btn btn-ghost min-h-11 w-full sm:w-auto" onClick={() => {
         setResult(null); setAttempt((value) => value + 1);
       }}>重新核對</button>
-    </p>}
-    <ul aria-label={`${entry.product.name}人員名單`} className="divide-y" style={{ borderColor: "var(--border)" }}>
+    </div>}
+    <ul aria-label={`${entry.product.name}人員名單`} className="divide-y divide-(color:--border)">
       {entry.identifiers.slice(0, visible).map((identifier) => {
         const person = people.get(identifier);
-        return <li key={identifier} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+        return <li key={identifier} className="flex flex-col gap-2 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 break-words">
             <p className="font-medium">{person?.display_name ?? identifier}</p>
-            <p style={{ color: "var(--text-secondary)" }}>{[identifier, person?.class_label,
+            <p className="break-words text-[var(--text-secondary)]">{[identifier, person?.class_label,
               person?.seat_number ? `${person.seat_number} 號` : null].filter(Boolean).join(" · ")}</p>
-            {person?.matched === false && <p style={{ color: "var(--warning)" }}>查無人員資料，請確認學號。</p>}
+            {person?.matched === false && <p className="text-[var(--warning)]">查無人員資料，請確認學號。</p>}
           </div>
-          <span>{person?.has_ordered === true ? "已訂購" : person?.has_ordered === false ? "未訂購" : "狀態待核對"}</span>
+          <span className="inline-flex min-h-8 w-fit shrink-0 items-center rounded-full border border-[var(--border)] px-2.5 text-xs font-medium text-[var(--text-secondary)]">
+            {person?.has_ordered === true ? "已訂購" : person?.has_ordered === false ? "未訂購" : "狀態待核對"}
+          </span>
         </li>;
       })}
     </ul>
-    {visible < entry.identifiers.length && <button type="button" className="btn btn-secondary min-h-11"
+    {visible < entry.identifiers.length && <button type="button" className="btn btn-secondary min-h-11 w-full sm:w-auto"
       onClick={() => setVisible((value) => value + 50)}>再顯示 50 人（剩餘 {entry.identifiers.length - visible} 人）</button>}
-    <p className="text-sm" style={{ color: "var(--text-secondary)" }}>訂購狀態包含代訂；取消、退款與測試訂單不計。</p>
+    <p className="break-words text-sm text-[var(--text-secondary)]">訂購狀態包含代訂；取消、退款與測試訂單不計。</p>
   </div>;
 }
 
@@ -133,11 +135,11 @@ export default function ShopNoteGroupsPanel() {
   const groups = useMemo(() => groupByNote(currentRules?.rows ?? []), [currentRules]);
   const filtered = groups.filter(([note]) => (note || "未填備註").toLocaleLowerCase().includes(noteQuery.trim().toLocaleLowerCase()));
   return <section className="card min-w-0 space-y-5 p-4 sm:p-6" aria-label="依備註分組查看購買名單">
-    <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+    <p className="text-sm text-[var(--text-secondary)]">
       依允許購買名單統計，非實際訂購張數；不計禁止名單。
     </p>
-    {catalogError ? <div role="alert" className="text-sm" style={{ color: "var(--danger)" }}>
-      <p>{catalogError}</p><button type="button" className="btn btn-secondary min-h-11" onClick={() => {
+    {catalogError ? <div role="alert" className="space-y-2 break-words text-sm text-[var(--danger)]">
+      <p>{catalogError}</p><button type="button" className="btn btn-secondary min-h-11 w-full sm:w-auto" onClick={() => {
         setCatalogError(""); setAttempt((value) => value + 1);
       }}>重新載入商品目錄</button>
     </div> : !catalog ? <LoadingState title="正在載入商品目錄" compact plain />
@@ -145,7 +147,7 @@ export default function ShopNoteGroupsPanel() {
         : <>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-medium" htmlFor={`${id}-category`}>商品分類
-              <select id={`${id}-category`} className="input mt-1 min-h-11 w-full text-base" value={categoryId}
+              <select id={`${id}-category`} className="input mt-1 min-h-11! w-full text-base" value={categoryId}
                 onChange={(event) => { setCategoryId(event.target.value); setNoteQuery(""); setOpened([]); }}>
                 <option value="">選擇商品分類</option>
                 {catalog.categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -158,14 +160,14 @@ export default function ShopNoteGroupsPanel() {
           </div>
           {!categoryId ? <p className="text-sm">請選擇商品分類</p>
             : !currentRules ? <p role="status">正在彙整購買名單…</p>
-              : currentRules.error ? <div role="alert" className="text-sm" style={{ color: "var(--danger)" }}>
-                <p>{currentRules.error}</p><button type="button" className="btn btn-secondary min-h-11"
+              : currentRules.error ? <div role="alert" className="space-y-2 break-words text-sm text-[var(--danger)]">
+                <p>{currentRules.error}</p><button type="button" className="btn btn-secondary min-h-11 w-full sm:w-auto"
                   onClick={() => { setOpened([]); setRulesAttempt((value) => value + 1); }}>重新讀取購買名單</button>
               </div> : <>
                 <p role="status" className="text-sm">共 {groups.length} 組備註，顯示 {filtered.length} 組。相同完整備註視為同組，忽略前後空白；未填備註另列一組。</p>
                 {groups.length === 0 ? <p>此分類尚無允許購買名單，請先在商品的購買資格加入人員並儲存。</p>
                   : filtered.length === 0 ? <p>沒有符合的備註分組，請調整搜尋文字。</p>
-                    : <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+                    : <div className="divide-y divide-(color:--border)">
                       {filtered.map(([note, entries]) => <section key={note} className="space-y-2 py-4" aria-label={`備註：${note || "未填備註"}`}>
                         <h2 className="whitespace-pre-wrap break-words text-lg font-semibold">{note || "未填備註"}</h2>
                         {entries.map((entry) => {
