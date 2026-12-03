@@ -1508,3 +1508,55 @@ export interface ClassCorrectionRequestOut {
   reviewed_at: string | null;
   review_note: string | null;
 }
+
+// 網站漏洞與功能錯誤回報（對應 schemas/security_report.py）
+export type SecurityReportKind = "vulnerability" | "bug" | "other";
+export type SecurityReportSeverity = "low" | "medium" | "high" | "critical";
+export type SecurityReportStatus = "new" | "triaged" | "resolved" | "closed";
+
+export interface SecurityReportOptionOut {
+  value: string;
+  label: string;
+}
+
+export interface SecurityReportFormOut {
+  kinds: SecurityReportOptionOut[];
+  severities: SecurityReportOptionOut[];
+}
+
+export interface SecurityReportCreate {
+  kind: SecurityReportKind;
+  severity: SecurityReportSeverity;
+  title: string;
+  description: string;
+  steps_to_reproduce?: string | null;
+  page_url?: string | null;
+  contact_name?: string | null;
+  contact_email?: string | null;
+}
+
+export interface SecurityReportOut {
+  id: string;
+  reference_code: string;
+  kind: SecurityReportKind;
+  severity: SecurityReportSeverity;
+  status: SecurityReportStatus;
+  title: string;
+  description: string;
+  steps_to_reproduce: string | null;
+  page_url: string | null;
+  contact_name: string | null;
+  contact_email: string | null;
+  reporter_user_id: string | null;
+  handled_by: string | null;
+  resolution_note: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SecurityReportUpdate {
+  status?: SecurityReportStatus;
+  severity?: SecurityReportSeverity;
+  resolution_note?: string | null;
+}

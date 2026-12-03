@@ -157,6 +157,12 @@ const OPTIONS: NotificationOption[] = [
     group: "personal",
   },
   {
+    key: "security_report",
+    label: "網站回報",
+    group: "personal",
+    permissions: ["site:manage"],
+  },
+  {
     key: "system",
     label: "系統通知",
     group: "personal",

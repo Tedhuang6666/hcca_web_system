@@ -74,6 +74,7 @@ const OTHER_TYPE_LABELS: Record<string, string> = {
   regulation_review_assigned: "法規審議",
   shop_order_paid: "商品訂單",
   survey_invitation: "問卷邀請",
+  security_report: "網站回報",
   work_item_assigned: "工作指派",
   work_item_due: "工作期限",
 };

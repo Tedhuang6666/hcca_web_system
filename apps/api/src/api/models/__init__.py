@@ -267,6 +267,12 @@ from api.models.seating import (  # noqa: F401
     SeatingZone,
     SeatStatus,
 )
+from api.models.security_report import (  # noqa: F401
+    SecurityReport,
+    SecurityReportKind,
+    SecurityReportSeverity,
+    SecurityReportStatus,
+)
 
 # 商品訂購系統 [M-23]
 from api.models.shop import (  # noqa: F401

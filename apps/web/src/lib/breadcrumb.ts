@@ -92,6 +92,7 @@ const PATH_OVERRIDES: Record<string, string> = {
   "/":                            "平台首頁",
   "/admin":                       "系統總覽",
   "/admin/system":                "系統營運",
+  "/admin/security-reports":      "網站回報",
   "/admin/settings":              "系統設定",
   "/shop/admin/stats":            "訂購統計",
   "/exam-papers/admin":           "題庫管理",

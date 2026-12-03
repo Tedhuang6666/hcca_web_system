@@ -10072,6 +10072,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/security-reports/admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 列出網站回報 */
+        get: operations["list_reports_security_reports_admin_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security-reports/admin/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 更新網站回報處理狀態 */
+        patch: operations["update_report_security_reports_admin__report_id__patch"];
+        trace?: never;
+    };
+    "/security-reports/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 取得網站回報表單選項 */
+        get: operations["get_report_form_security_reports_form_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security-reports/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 送出網站漏洞或功能錯誤回報 */
+        post: operations["submit_report_security_reports_submit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/shop/catalog": {
         parameters: {
             query?: never;
@@ -22677,6 +22745,7 @@ export interface components {
             regulation_publish_ready?: components["schemas"]["ChannelPref"] | null;
             regulation_published?: components["schemas"]["ChannelPref"] | null;
             regulation_review_assigned?: components["schemas"]["ChannelPref"] | null;
+            security_report?: components["schemas"]["ChannelPref"] | null;
             shop_order_paid?: components["schemas"]["ChannelPref"] | null;
             survey_invitation?: components["schemas"]["ChannelPref"] | null;
             system?: components["schemas"]["ChannelPref"] | null;
@@ -22700,6 +22769,7 @@ export interface components {
             regulation_publish_ready: components["schemas"]["ChannelPref"];
             regulation_published: components["schemas"]["ChannelPref"];
             regulation_review_assigned: components["schemas"]["ChannelPref"];
+            security_report: components["schemas"]["ChannelPref"];
             shop_order_paid: components["schemas"]["ChannelPref"];
             survey_invitation: components["schemas"]["ChannelPref"];
             system: components["schemas"]["ChannelPref"];
@@ -30373,6 +30443,113 @@ export interface components {
             id: string;
             /** Summary */
             summary: string | null;
+        };
+        /**
+         * SecurityReportCreate
+         * @description 公開回報表單；所有欄位都有長度上限，避免匿名請求塞入過大內容。
+         */
+        SecurityReportCreate: {
+            /** Contact Email */
+            contact_email?: string | null;
+            /** Contact Name */
+            contact_name?: string | null;
+            /** Description */
+            description: string;
+            /** @default bug */
+            kind: components["schemas"]["SecurityReportKind"];
+            /** Page Url */
+            page_url?: string | null;
+            /** @default medium */
+            severity: components["schemas"]["SecurityReportSeverity"];
+            /** Steps To Reproduce */
+            steps_to_reproduce?: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * SecurityReportFormOut
+         * @description 公開表單的固定選項，同時用來建立 CSRF cookie。
+         */
+        SecurityReportFormOut: {
+            /** Kinds */
+            kinds: components["schemas"]["SecurityReportOptionOut"][];
+            /** Severities */
+            severities: components["schemas"]["SecurityReportOptionOut"][];
+        };
+        /**
+         * SecurityReportKind
+         * @enum {string}
+         */
+        SecurityReportKind: "vulnerability" | "bug" | "other";
+        /** SecurityReportOptionOut */
+        SecurityReportOptionOut: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** SecurityReportOut */
+        SecurityReportOut: {
+            /** Contact Email */
+            contact_email: string | null;
+            /** Contact Name */
+            contact_name: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string;
+            /** Handled By */
+            handled_by: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["SecurityReportKind"];
+            /** Page Url */
+            page_url: string | null;
+            /** Reference Code */
+            reference_code: string;
+            /** Reporter User Id */
+            reporter_user_id: string | null;
+            /** Resolution Note */
+            resolution_note: string | null;
+            /** Resolved At */
+            resolved_at: string | null;
+            severity: components["schemas"]["SecurityReportSeverity"];
+            status: components["schemas"]["SecurityReportStatus"];
+            /** Steps To Reproduce */
+            steps_to_reproduce: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * SecurityReportSeverity
+         * @enum {string}
+         */
+        SecurityReportSeverity: "low" | "medium" | "high" | "critical";
+        /**
+         * SecurityReportStatus
+         * @enum {string}
+         */
+        SecurityReportStatus: "new" | "triaged" | "resolved" | "closed";
+        /**
+         * SecurityReportUpdate
+         * @description 後台處理回報；未提供的欄位維持原值。
+         */
+        SecurityReportUpdate: {
+            /** Resolution Note */
+            resolution_note?: string | null;
+            severity?: components["schemas"]["SecurityReportSeverity"] | null;
+            status?: components["schemas"]["SecurityReportStatus"] | null;
         };
         /** SelectedOption */
         SelectedOption: {
@@ -56001,6 +56178,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchIndexOut"];
+                };
+            };
+        };
+    };
+    list_reports_security_reports_admin_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["SecurityReportStatus"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityReportOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_report_security_reports_admin__report_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityReportUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_form_security_reports_form_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityReportFormOut"];
+                };
+            };
+        };
+    };
+    submit_report_security_reports_submit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
