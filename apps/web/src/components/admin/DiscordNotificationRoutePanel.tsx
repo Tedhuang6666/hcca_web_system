@@ -124,24 +124,24 @@ export default function DiscordNotificationRoutePanel({
   };
 
   return (
-    <section className="card p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-semibold">模組通知路由</h2>
-          <p className="mt-1 max-w-2xl text-xs" style={{ color: "var(--text-muted)" }}>
+    <section className="card min-w-0 p-4 sm:p-5">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold">模組通知路由</h2>
+          <p className="mt-1 max-w-2xl break-words text-sm text-[var(--text-muted)]">
             依事件、陳情分類或機關指定通知頻道與標註身分組。
           </p>
         </div>
-        <span className="rounded-full px-2.5 py-1 text-xs" style={{ background: "var(--surface-hover)", color: "var(--text-muted)" }}>
+        <span className="whitespace-nowrap rounded-full bg-[var(--surface-hover)] px-2.5 py-1 text-xs text-[var(--text-muted)]">
           {routes.filter((route) => route.is_active).length} 條啟用
         </span>
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="space-y-1 text-xs" style={{ color: "var(--text-muted)" }}>
+        <label className="space-y-1 text-sm text-[var(--text-muted)]">
           <span>通知事件</span>
           <select
-            className="input w-full"
+            className="input !min-h-[44px] w-full"
             value={draft.event_key}
             disabled={!guildId || events.length === 0}
             onChange={(event) => {
@@ -153,65 +153,65 @@ export default function DiscordNotificationRoutePanel({
             {events.map((event) => <option key={event.key} value={event.key}>{event.label}</option>)}
           </select>
         </label>
-        <label className="space-y-1 text-xs" style={{ color: "var(--text-muted)" }}>
+        <label className="space-y-1 text-sm text-[var(--text-muted)]">
           <span>送到頻道</span>
-          <select className="input w-full" value={draft.channel_id} disabled={channels.length === 0} onChange={(event) => setDraft((current) => ({ ...current, channel_id: event.target.value }))}>
+          <select className="input !min-h-[44px] w-full" value={draft.channel_id} disabled={channels.length === 0} onChange={(event) => setDraft((current) => ({ ...current, channel_id: event.target.value }))}>
             <option value="">選擇頻道</option>
             {channels.map((channel) => <option key={channel.id} value={channel.id}>#{channel.name}</option>)}
           </select>
         </label>
-        <label className="space-y-1 text-xs" style={{ color: "var(--text-muted)" }}>
+        <label className="space-y-1 text-sm text-[var(--text-muted)]">
           <span>陳情分類（可選）</span>
-          <select className="input w-full" value={draft.petition_type_id ?? ""} onChange={(event) => setDraft((current) => ({ ...current, petition_type_id: event.target.value || null }))}>
+          <select className="input !min-h-[44px] w-full" value={draft.petition_type_id ?? ""} onChange={(event) => setDraft((current) => ({ ...current, petition_type_id: event.target.value || null }))}>
             <option value="">全部分類</option>
             {petitionTypes.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
           </select>
         </label>
-        <label className="space-y-1 text-xs" style={{ color: "var(--text-muted)" }}>
+        <label className="space-y-1 text-sm text-[var(--text-muted)]">
           <span>負責機關（可選）</span>
-          <select className="input w-full" value={draft.org_id ?? ""} onChange={(event) => setDraft((current) => ({ ...current, org_id: event.target.value || null }))}>
+          <select className="input !min-h-[44px] w-full" value={draft.org_id ?? ""} onChange={(event) => setDraft((current) => ({ ...current, org_id: event.target.value || null }))}>
             <option value="">全部機關</option>
             {orgs.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}
           </select>
         </label>
-        <label className="space-y-1 text-xs lg:col-span-2" style={{ color: "var(--text-muted)" }}>
+        <label className="space-y-1 text-sm text-[var(--text-muted)] lg:col-span-2">
           <span>標註身分組（可選）</span>
-          <select className="input w-full" value={draft.role_id ?? ""} disabled={roles.length === 0} onChange={(event) => setDraft((current) => ({ ...current, role_id: event.target.value || null }))}>
+          <select className="input !min-h-[44px] w-full" value={draft.role_id ?? ""} disabled={roles.length === 0} onChange={(event) => setDraft((current) => ({ ...current, role_id: event.target.value || null }))}>
             <option value="">不標註</option>
             {roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
           </select>
         </label>
-        <label className="flex min-h-11 items-center gap-2 text-xs lg:col-span-1" style={{ color: "var(--text-muted)" }}>
+        <label className="flex min-h-11 items-center gap-2 text-sm text-[var(--text-muted)] lg:col-span-1">
           <input type="checkbox" checked={Boolean(draft.mention_role)} disabled={!draft.role_id} onChange={(event) => setDraft((current) => ({ ...current, mention_role: event.target.checked }))} />
           發送時標註身分組
         </label>
-        <label className="space-y-1 text-xs" style={{ color: "var(--text-muted)" }}>
+        <label className="space-y-1 text-sm text-[var(--text-muted)]">
           <span>優先序</span>
-          <NumberInput className="input w-full" type="number" min={0} max={9999} value={draft.priority ?? 100} onChange={(event) => setDraft((current) => ({ ...current, priority: Number(event.target.value) }))} />
+          <NumberInput className="input !min-h-[44px] w-full" type="number" min={0} max={9999} value={draft.priority ?? 100} onChange={(event) => setDraft((current) => ({ ...current, priority: Number(event.target.value) }))} />
         </label>
       </div>
-      <button className="btn btn-primary mt-4" disabled={busy || !guildId || !draft.event_key || !draft.channel_id} onClick={() => void save()}>
+      <button className="btn btn-primary mt-4 min-h-11 w-full sm:w-auto" disabled={busy || !guildId || !draft.event_key || !draft.channel_id} onClick={() => void save()}>
         新增通知路由
       </button>
 
-      <div className="mt-5 overflow-hidden rounded border" style={{ borderColor: "var(--border)" }}>
+      <div className="mt-5 overflow-hidden rounded border border-[var(--border)]">
         {routes.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm" style={{ color: "var(--text-muted)" }}>
+          <p className="px-4 py-8 text-center text-sm text-[var(--text-muted)]">
             尚未設定模組通知
           </p>
         ) : (
           <ul>
             {routes.map((route) => (
-              <li key={route.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3" style={{ borderBottom: "1px solid var(--border)", opacity: route.is_active ? 1 : 0.55 }}>
+              <li key={route.id} className={`flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3 ${route.is_active ? "" : "opacity-[0.55]"}`}>
                 <div className="min-w-0">
-                  <p className="text-sm font-medium">{eventName[route.event_key] ?? route.event_key} → {channelName[route.channel_id] ?? route.channel_id}</p>
-                  <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+                  <p className="break-words text-sm font-medium">{eventName[route.event_key] ?? route.event_key} → {channelName[route.channel_id] ?? route.channel_id}</p>
+                  <p className="mt-1 break-words text-sm text-[var(--text-muted)]">
                     {route.petition_type_id ? `分類：${petitionTypeName[route.petition_type_id] ?? route.petition_type_id}` : "全部分類"}
                     {route.org_id ? ` · 機關：${orgName[route.org_id] ?? route.org_id}` : " · 全部機關"}
                     {route.role_id && route.mention_role ? ` · 標註 ${roleName[route.role_id] ?? route.role_id}` : ""}
                   </p>
                 </div>
-                <button className="btn btn-ghost btn-sm" disabled={busy || !route.is_active} onClick={() => void disable(route.id)}>
+                <button className="btn btn-ghost min-h-11 w-full sm:w-auto" disabled={busy || !route.is_active} onClick={() => void disable(route.id)}>
                   {route.is_active ? "停用" : "已停用"}
                 </button>
               </li>
