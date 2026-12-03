@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
-import { Circle, Plus, Square, X } from "lucide-react";
+import { Circle, ImageOff, Loader2, Plus, Square, X } from "lucide-react";
 import { uploadUrl } from "@/lib/config";
 import { SurveyImageUploadButton } from "@/components/surveys/SurveyImageField";
 
@@ -15,6 +16,65 @@ type OptionImageFieldsProps = {
 
 function normaliseImageSets(options: string[], value: string[][]): string[][] {
   return options.map((_, index) => value[index]?.filter(Boolean) ?? []);
+}
+
+function OptionImagePreview({ src, alt, removeLabel, onRemove }: {
+  src: string;
+  alt: string;
+  removeLabel: string;
+  onRemove: () => void;
+}) {
+  const [imageState, setImageState] = useState<{
+    src: string;
+    status: "loaded" | "error";
+  } | null>(null);
+  const status = imageState?.src === src ? imageState.status : "loading";
+  const imageUnavailable = status !== "loaded";
+
+  return (
+    <div
+      className="relative h-20 w-20 overflow-hidden rounded-lg border border-[var(--border)]"
+      aria-busy={status === "loading"}
+    >
+      <Image
+        src={uploadUrl(src)}
+        alt={imageUnavailable ? "" : alt}
+        fill
+        unoptimized
+        sizes="80px"
+        onLoad={() => setImageState({ src, status: "loaded" })}
+        onError={() => setImageState({ src, status: "error" })}
+        className={`object-cover ${imageUnavailable ? "invisible" : ""}`}
+      />
+      {status === "loading" && (
+        <span
+          role="status"
+          className="absolute inset-0 flex items-center justify-center bg-[var(--bg-elevated)] text-[var(--text-secondary)]"
+        >
+          <Loader2 size={18} className="animate-spin" aria-hidden="true" />
+          <span className="sr-only">圖片載入中</span>
+        </span>
+      )}
+      {status === "error" && (
+        <span
+          role="status"
+          aria-live="polite"
+          className="absolute inset-0 flex items-center justify-center bg-[var(--bg-elevated)] text-[var(--danger)]"
+        >
+          <ImageOff size={18} aria-hidden="true" />
+          <span className="text-xs">載入失敗</span>
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={onRemove}
+        className="absolute right-1 top-1 inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--danger)] text-white"
+        aria-label={removeLabel}
+      >
+        <X size={16} aria-hidden="true" />
+      </button>
+    </div>
+  );
 }
 
 /** 選項文字與其圖片維持在同一列，避免新增或修改時失去對應關係。 */
@@ -44,22 +104,22 @@ export default function OptionImageFields({
   return (
     <section aria-label="選項設定" className="space-y-2">
       <div>
-        <h4 className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+        <h4 className="text-sm font-medium text-[var(--text-primary)]">
           選項（至少 2 個）
         </h4>
-        <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+        <p className="mt-1 text-xs text-[var(--text-muted)]">
           直接修改選項文字；需要圖稿時，在同一列按「加入圖片」。
         </p>
       </div>
 
       {options.length > 0 && (
-        <div className="divide-y rounded-xl" style={{ border: "1px solid var(--border)" }}>
+        <div className="divide-y divide-[var(--border)] overflow-hidden rounded-xl border border-[var(--border)]">
           {options.map((option, index) => {
             const images = imageSets[index];
             return (
-              <div key={index} className="space-y-2 p-3" style={{ background: "var(--bg-surface)" }}>
+              <div key={index} className="space-y-2 bg-[var(--bg-surface)] p-3">
                 <div className="flex items-center gap-2">
-                  <Marker size={17} aria-hidden="true" style={{ color: "var(--text-muted)" }} />
+                  <Marker size={17} aria-hidden="true" className="shrink-0 text-[var(--text-muted)]" />
                   {isEditable ? (
                     <input
                       value={option}
@@ -70,7 +130,7 @@ export default function OptionImageFields({
                       aria-label={`選項 ${index + 1}`}
                     />
                   ) : (
-                    <p className="min-w-0 flex-1 break-words text-sm" style={{ color: "var(--text-primary)" }}>
+                    <p className="min-w-0 flex-1 break-words text-sm text-[var(--text-primary)]">
                       {option}
                     </p>
                   )}
@@ -78,8 +138,7 @@ export default function OptionImageFields({
                     <button
                       type="button"
                       onClick={() => removeOption(index)}
-                      className="topbar-icon-btn shrink-0"
-                      style={{ color: "var(--danger)" }}
+                      className="topbar-icon-btn min-h-11 min-w-11 shrink-0 text-[var(--danger)]"
                       aria-label={`刪除選項 ${index + 1}`}
                     >
                       <X size={17} aria-hidden="true" />
@@ -89,25 +148,13 @@ export default function OptionImageFields({
                 {images.length > 0 && (
                   <div className="flex flex-wrap gap-2">
                     {images.map((image) => (
-                      <div key={image} className="relative h-20 w-20 overflow-hidden rounded-lg" style={{ border: "1px solid var(--border)" }}>
-                        <Image
-                          src={uploadUrl(image)}
-                          alt={`選項 ${index + 1} 的圖稿預覽`}
-                          fill
-                          unoptimized
-                          sizes="80px"
-                          className="object-cover"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => updateImages(index, images.filter((candidate) => candidate !== image))}
-                          className="absolute right-1 top-1 inline-flex h-11 w-11 items-center justify-center rounded-full"
-                          style={{ background: "var(--danger)", color: "white" }}
-                          aria-label={`移除選項 ${index + 1} 的圖片`}
-                        >
-                          <X size={16} aria-hidden="true" />
-                        </button>
-                      </div>
+                      <OptionImagePreview
+                        key={image}
+                        src={image}
+                        alt={`選項 ${index + 1} 的圖稿預覽`}
+                        removeLabel={`移除選項 ${index + 1} 的圖片`}
+                        onRemove={() => updateImages(index, images.filter((candidate) => candidate !== image))}
+                      />
                     ))}
                   </div>
                 )}
