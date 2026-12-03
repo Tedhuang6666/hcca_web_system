@@ -52,21 +52,15 @@ export default function PasskeyLogin({ nextPath }: { nextPath: string }) {
   return (
     <>
       <div className="my-7 flex items-center gap-4">
-        <div className="h-px flex-1" style={{ background: "var(--border)" }} />
-        <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+        <div className="h-px flex-1 bg-border!" />
+        <span className="text-xs text-fg-muted!">
           本機快速登入
         </span>
-        <div className="h-px flex-1" style={{ background: "var(--border)" }} />
+        <div className="h-px flex-1 bg-border!" />
       </div>
       <button
         type="button"
-        className="flex h-13 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-[border-color,background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2"
-        style={{
-          background: "var(--bg-surface)",
-          color: "var(--text-primary)",
-          border: "1px solid var(--border-strong)",
-          boxShadow: "var(--shadow-sm)",
-        }}
+        className="flex min-h-13 h-auto w-full items-center justify-center gap-2 rounded-lg border border-border-strong! bg-surface! px-4 py-3 text-center text-sm font-semibold text-fg-primary! shadow-sm transition-[border-color,background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2"
         disabled={busy}
         onClick={handlePasskeyLogin}
       >

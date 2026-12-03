@@ -57,21 +57,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
   const discordLoginHref = oauthLoginHref("discord", nextPath, origin);
 
   return (
-    <div
-      className="relative min-h-dvh overflow-hidden"
-      style={{ background: "var(--bg-base)" }}
-    >
+    <div className="relative min-h-dvh overflow-hidden bg-canvas!">
       <LoginClientEffects nextPath={nextPath} />
 
       <Link
         href="/"
-        className="fixed right-4 top-4 z-20 inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors hover:bg-[var(--bg-surface)] sm:right-6 sm:top-6"
-        style={{
-          background: "color-mix(in srgb, var(--bg-surface) 92%, transparent)",
-          border: "1px solid var(--border-strong)",
-          color: "var(--text-secondary)",
-          textDecoration: "none",
-        }}
+        className="fixed right-4 top-4 z-20 inline-flex h-11 items-center gap-2 rounded-full border border-border-strong! bg-[color-mix(in_srgb,var(--bg-surface)_92%,transparent)] px-4 text-sm font-medium text-fg-secondary! no-underline transition-colors hover:bg-surface sm:right-6 sm:top-6"
         aria-label="離開登入頁並回到首頁"
       >
         <ArrowLeft size={16} aria-hidden="true" />
@@ -80,20 +71,15 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
 
       <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1.12fr)_minmax(440px,0.88fr)]">
         <section
-          className="login-aside relative hidden overflow-hidden px-12 py-10 lg:flex lg:flex-col lg:justify-between xl:px-20 xl:py-14"
-          style={{
-            background: "color-mix(in srgb, var(--bg-surface) 86%, var(--primary-dim))",
-            borderRight: "1px solid var(--border)",
-            color: "var(--text-primary)",
-          }}
+          className="login-aside relative hidden overflow-hidden border-r border-border! bg-[color-mix(in_srgb,var(--bg-surface)_86%,var(--primary-dim))] px-12 py-10 text-fg-primary! lg:flex lg:flex-col lg:justify-between xl:px-20 xl:py-14"
         >
           <header className="relative z-10 flex items-center gap-3">
             <BrandEmblem size={46} />
             <div>
-              <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+              <p className="text-sm font-semibold text-fg-primary!">
                 {BRANDING.orgShortName}
               </p>
-              <p className="mt-0.5 text-xs" style={{ color: "var(--text-secondary)" }}>
+              <p className="mt-0.5 text-xs text-fg-secondary!">
                 {BRANDING.acronym}
               </p>
             </div>
@@ -101,31 +87,30 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
 
           <div className="login-brand-stage relative z-10 flex w-full flex-col items-center py-16 text-center">
             <BrandEmblem size={172} />
-            <p className="mt-8 text-2xl font-semibold" style={{ color: "var(--text-primary)" }}>
+            <p className="mt-8 text-2xl font-semibold text-fg-primary!">
               {BRANDING.platformName}
             </p>
-            <p className="mt-2 text-sm" style={{ color: "var(--text-secondary)" }}>
+            <p className="mt-2 text-sm text-fg-secondary!">
               公文、會議與校園服務
             </p>
           </div>
 
-          <footer className="relative z-10 text-xs" style={{ color: "var(--text-muted)" }}>
+          <footer className="relative z-10 text-xs text-fg-muted!">
             <span>© {new Date().getFullYear()} {BRANDING.orgName}</span>
           </footer>
         </section>
 
         <section
-          className="relative flex min-h-dvh items-center justify-center px-5 py-24 sm:px-10 lg:py-16"
-          style={{ background: "var(--bg-base)" }}
+          className="relative flex min-h-dvh items-center justify-center bg-canvas! px-4 py-20 sm:px-10 sm:py-24 lg:py-16"
         >
           <main className="relative z-10 w-full max-w-md text-center">
             <div className="mb-12 flex items-center justify-center gap-3 text-center lg:hidden">
               <BrandEmblem size={44} priority />
               <div className="text-left">
-                <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+                <p className="text-sm font-semibold text-fg-primary!">
                   {BRANDING.orgShortName}
                 </p>
-                <p className="mt-0.5 text-xs" style={{ color: "var(--text-muted)" }}>
+                <p className="mt-0.5 text-xs text-fg-muted!">
                   {BRANDING.platformName}
                 </p>
               </div>
@@ -133,8 +118,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
 
             <div className="mb-8">
               <h1
-                className="text-3xl font-semibold tracking-[-0.025em] sm:text-4xl"
-                style={{ color: "var(--text-primary)" }}
+                className="text-3xl font-semibold tracking-[-0.025em] text-fg-primary! sm:text-4xl"
               >
                 登入
               </h1>
@@ -142,12 +126,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
 
             {error && (
               <div
-                className="mb-5 flex items-start gap-2.5 rounded-xl px-4 py-3 text-left text-sm"
-                style={{
-                  background: "var(--danger-dim)",
-                  border: "1px solid var(--danger-border)",
-                  color: "var(--danger)",
-                }}
+                className="mb-5 flex items-start gap-2.5 rounded-xl border border-danger-border! bg-danger-soft! px-4 py-3 text-left text-sm text-danger!"
                 role="alert"
                 aria-live="assertive"
               >
@@ -174,13 +153,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
               href={googleLoginHref}
               data-no-prefetch="true"
               data-full-navigation="true"
-              className="login-oauth group flex h-13 w-full cursor-pointer items-center justify-between rounded-lg px-4 text-sm font-semibold transition-[border-color,background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2"
-              style={{
-                background: "var(--primary)",
-                color: "var(--primary-fg)",
-                border: "1px solid var(--primary)",
-                textDecoration: "none",
-              }}
+              className="login-oauth group flex min-h-13 h-auto w-full min-w-0 cursor-pointer items-center justify-between gap-3 rounded-lg border border-accent! bg-accent! px-4 py-3 text-left text-sm font-semibold text-accent-foreground! no-underline transition-[border-color,background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <span className="flex items-center gap-3">
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -199,24 +172,18 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
             </a>
 
             <div className="my-7 flex items-center gap-4">
-              <div className="h-px flex-1" style={{ background: "var(--border)" }} />
-              <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+              <div className="h-px flex-1 bg-border!" />
+              <span className="text-xs text-fg-muted!">
                 或
               </span>
-              <div className="h-px flex-1" style={{ background: "var(--border)" }} />
+              <div className="h-px flex-1 bg-border!" />
             </div>
 
             <a
               href={discordLoginHref}
               data-no-prefetch="true"
               data-full-navigation="true"
-              className="login-oauth group flex h-13 w-full cursor-pointer items-center justify-between rounded-lg px-4 text-sm font-semibold transition-[border-color,background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2"
-              style={{
-                background: "var(--bg-elevated)",
-                color: "var(--text-primary)",
-                border: "1px solid var(--border-strong)",
-                textDecoration: "none",
-              }}
+              className="login-oauth group flex min-h-13 h-auto w-full min-w-0 cursor-pointer items-center justify-between gap-3 rounded-lg border border-border-strong! bg-elevated! px-4 py-3 text-left text-sm font-semibold text-fg-primary! no-underline transition-[border-color,background-color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <span className="flex items-center gap-3">
                 <svg width="20" height="16" viewBox="0 0 24 18" fill="currentColor" aria-hidden="true">
@@ -233,7 +200,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
 
             <PasskeyLogin nextPath={nextPath} />
 
-            <p className="mt-8 text-center text-xs leading-6" style={{ color: "var(--text-muted)" }}>
+            <p className="mt-8 text-center text-xs leading-6 text-fg-muted!">
               平台政策：
               <Link
                 className="mx-1 inline-flex min-h-11 items-center underline underline-offset-4 hover:text-[var(--text-primary)]"
