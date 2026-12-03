@@ -7,7 +7,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal, preconnect } from "react-dom";
 import Link from "next/link";
 import Image from "next/image";
-import { AtSign, Clock, ExternalLink, LocateFixed, Mail, MapPin, MessageCircle, Phone, Search, Share2, Tag } from "lucide-react";
+import {
+  AtSign,
+  Clock,
+  ExternalLink,
+  ImageOff,
+  LoaderCircle,
+  LocateFixed,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Search,
+  Share2,
+  Tag,
+} from "lucide-react";
 import { partnerMapApi, recommendedVendorsApi, ApiError } from "@/lib/api";
 import type { PartnerBusinessDetail, PartnerBusinessDirectoryItem } from "@/lib/api";
 import { uploadUrl } from "@/lib/config";
@@ -88,6 +102,66 @@ function promoImagesFor(business: PartnerBusinessDetail): PartnerPromoImage[] {
     : [];
 }
 
+function PartnerDetailImage({
+  src,
+  width,
+  height,
+  frameClassName,
+  imageClassName,
+  loadingLabel,
+  failureLabel,
+  sizes,
+  showStatusText,
+}: {
+  src: string;
+  width: number;
+  height: number;
+  frameClassName: string;
+  imageClassName: string;
+  loadingLabel: string;
+  failureLabel: string;
+  sizes: string;
+  showStatusText: boolean;
+}) {
+  const [imageState, setImageState] = useState<{
+    src: string;
+    status: "loaded" | "error";
+  } | null>(null);
+  const status = imageState?.src === src ? imageState.status : "loading";
+
+  return (
+    <div className={`relative shrink-0 overflow-hidden bg-elevated! ${frameClassName}`} aria-busy={status === "loading"}>
+      <Image
+        src={uploadUrl(src)}
+        alt=""
+        width={width}
+        height={height}
+        unoptimized
+        sizes={sizes}
+        onLoad={() => setImageState({ src, status: "loaded" })}
+        onError={() => setImageState({ src, status: "error" })}
+        className={`${imageClassName} ${status === "loaded" ? "" : "invisible"}`}
+      />
+      {status !== "loaded" && (
+        <span
+          role="status"
+          aria-live="polite"
+          className="absolute inset-0 flex items-center justify-center gap-2 text-fg-muted!"
+        >
+          {status === "loading"
+            ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
+            : <ImageOff size={18} aria-hidden="true" />}
+          {showStatusText ? (
+            <span className="text-xs">{status === "loading" ? loadingLabel : failureLabel}</span>
+          ) : (
+            <span className="sr-only">{status === "loading" ? loadingLabel : failureLabel}</span>
+          )}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function attachCategoryTag<T extends { category: string | null; tags: PartnerTagOut[] }>(
   item: T,
   availableTags: PartnerTagOut[],
@@ -164,25 +238,31 @@ function DetailPanel({
             />
           </div>
           {business.cover_image_url && (
-            <Image
-              src={uploadUrl(business.cover_image_url)}
-              alt=""
+            <PartnerDetailImage
+              src={business.cover_image_url}
               width={640}
               height={240}
-              unoptimized
-              className="h-36 w-full rounded-lg object-cover"
+              frameClassName="h-36 w-full rounded-lg"
+              imageClassName="h-full w-full rounded-lg object-cover"
+              loadingLabel="店家封面載入中"
+              failureLabel="店家封面載入失敗"
+              sizes="(max-width: 1023px) calc(100vw - 56px), 352px"
+              showStatusText
             />
           )}
           <PartnerPromoCarousel images={promoImagesFor(business)} businessName={business.name} />
           <div className="flex items-start gap-3">
             {business.logo_url && (
-              <Image
-                src={uploadUrl(business.logo_url)}
-                alt=""
+              <PartnerDetailImage
+                src={business.logo_url}
                 width={48}
                 height={48}
-                unoptimized
-                className="h-12 w-12 rounded-lg border object-cover border-border!"
+                frameClassName="h-12 w-12 rounded-lg border border-border!"
+                imageClassName="h-full w-full rounded-lg object-cover"
+                loadingLabel="店家標誌載入中"
+                failureLabel="店家標誌載入失敗"
+                sizes="48px"
+                showStatusText={false}
               />
             )}
             <div className="min-w-0 flex-1">
