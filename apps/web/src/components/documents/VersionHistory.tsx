@@ -8,11 +8,10 @@ export function VersionHistory({ revisions }: { revisions: RevisionOut[] }) {
   if (revisions.length === 0) {
     return (
       <div className="card p-4">
-        <h2 className="text-xs font-semibold uppercase tracking-widest mb-2"
-          style={{ color: "var(--text-muted)" }}>
+        <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-[var(--text-muted)]">
           版本歷程
         </h2>
-        <p className="text-xs" style={{ color: "var(--text-disabled)" }}>尚無版本記錄</p>
+        <p className="text-xs text-[var(--text-disabled)]">尚無版本記錄</p>
       </div>
     );
   }
@@ -22,13 +21,11 @@ export function VersionHistory({ revisions }: { revisions: RevisionOut[] }) {
   return (
     <div className="card p-4">
       <div className="flex items-center gap-2 mb-3">
-        <h2 className="text-xs font-semibold uppercase tracking-widest"
-          style={{ color: "var(--text-muted)" }}>
+        <h2 className="text-xs font-semibold uppercase tracking-widest text-[var(--text-muted)]">
           版本歷程
         </h2>
         <span
-          className="badge text-xs"
-          style={{ color: "var(--primary-text)", background: "var(--primary-dim)", borderColor: "var(--primary-dim)" }}>
+          className="badge border border-[var(--primary-dim)]! bg-[var(--primary-dim)]! text-xs text-[var(--primary-text)]!">
           {revisions.length}
         </span>
       </div>
@@ -41,37 +38,33 @@ export function VersionHistory({ revisions }: { revisions: RevisionOut[] }) {
               <button
                 onClick={() => setExpanded(isOpen ? null : rev.id)}
                 aria-expanded={isOpen}
-                className="w-full flex items-center justify-between text-xs px-3 py-2.5 rounded-xl transition-[color,background-color,border-color,opacity,box-shadow,transform]"
-                style={{
-                  background: isOpen ? "var(--primary-dim)" : "var(--bg-elevated)",
-                  border: `1px solid ${isOpen ? "var(--border-focus)" : "var(--border)"}`,
-                  color: isOpen ? "var(--primary-text)" : "var(--text-secondary)",
-                }}>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono font-bold" style={{ color: "var(--primary-text)" }}>
+                className={`flex min-h-11! w-full min-w-0 flex-col justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs transition-[color,background-color,border-color,opacity,box-shadow,transform] sm:flex-row sm:items-center sm:gap-3 ${
+                  isOpen
+                    ? "border-[var(--border-focus)]! bg-[var(--primary-dim)]! text-[var(--primary-text)]!"
+                    : "border-[var(--border)]! bg-[var(--bg-elevated)]! text-[var(--text-secondary)]!"
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="shrink-0 font-mono font-bold text-[var(--primary-text)]">
                     v{rev.revision_number}
                   </span>
-                  <span className="truncate max-w-36" style={{ color: "var(--text-primary)" }}>
+                  <span className="min-w-0 break-words text-[var(--text-primary)] sm:max-w-36">
                     {rev.title}
                   </span>
                 </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
+                <div className="flex min-w-0 items-center justify-between gap-2 sm:flex-shrink-0 sm:justify-end">
                   {rev.change_note && (
-                    <span className="truncate max-w-24 hidden sm:block" style={{ color: "var(--text-muted)" }}>
+                    <span className="hidden min-w-0 break-words text-[var(--text-muted)] sm:block sm:max-w-24 sm:truncate">
                       {rev.change_note}
                     </span>
                   )}
-                  <span style={{ color: "var(--text-muted)" }}>
+                  <span className="shrink-0 whitespace-nowrap tabular-nums text-[var(--text-muted)]">
                     {new Date(rev.created_at).toLocaleDateString("zh-TW")}
                   </span>
                   <svg
                     width="12" height="12" viewBox="0 0 24 24" fill="none"
                     stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"
-                    className="transition-transform duration-200"
-                    style={{
-                      color: "var(--text-muted)",
-                      transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
-                    }}
+                    className={`h-3 w-3 shrink-0 text-[var(--text-muted)] transition-transform duration-200 ${isOpen ? "rotate-180" : "rotate-0"}`}
                     aria-hidden="true">
                     <polyline points="6 9 12 15 18 9" />
                   </svg>
@@ -79,15 +72,9 @@ export function VersionHistory({ revisions }: { revisions: RevisionOut[] }) {
               </button>
 
               {isOpen && (
-                <div
-                  className="mt-1 p-3 rounded-xl text-xs font-mono whitespace-pre-wrap animate-fade-in"
-                  style={{
-                    background: "var(--bg-elevated)",
-                    border: "1px solid var(--border)",
-                    color: "var(--text-secondary)",
-                  }}>
+                <div className="animate-fade-in mt-1 break-words whitespace-pre-wrap rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3 font-mono text-xs text-[var(--text-secondary)]">
                   {rev.content || (
-                    <span style={{ color: "var(--text-disabled)" }}>（無內容）</span>
+                    <span className="text-[var(--text-disabled)]">（無內容）</span>
                   )}
                 </div>
               )}
