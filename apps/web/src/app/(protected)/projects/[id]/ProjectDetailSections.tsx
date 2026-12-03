@@ -526,7 +526,7 @@ export function Links({ project, onChange, pickerType, setPickerType, busyId, on
       <div className="grid gap-2 border-t border-border! pt-3 sm:grid-cols-[9rem_1fr_auto]">
         <select aria-label="資料類型" className="input min-h-11" value={pickerType} onChange={event => { setPickerType(event.target.value); setPickerId(""); }}>
           <option value="">選擇類型</option>
-          {Object.entries(LINK_META).filter(([type]) => type !== "email_message" && type !== "agency_entry").map(([type, label]) => <option key={type} value={type}>{label}</option>)}
+          {Object.entries(LINK_META).filter(([type]) => type !== "agency_entry").map(([type, label]) => <option key={type} value={type}>{label}</option>)}
         </select>
         <select aria-label="要連結的資料" className="input min-h-11" value={pickerId} disabled={!pickerType || candidates === null}
           onChange={event => setPickerId(event.target.value)}>

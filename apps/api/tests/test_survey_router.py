@@ -225,10 +225,15 @@ async def test_survey_announcement_links_to_survey_and_publishes_on_open(
     await db_session.refresh(announcement)
     assert announcement.is_published is True
     assert announcement.is_urgent is True
-    assert (
-        announcement.link_url == "/surveys/%E6%A0%A1%E5%9C%92%E6%84%8F%E8%A6%8B%E8%AA%BF%E6%9F%A5"
-    )
+    assert announcement.link_url == f"/surveys/{survey_id}"
     assert announcement.link_label == "前往填答"
+
+    closed = await ac.post(f"/surveys/{survey_id}/close")
+    assert closed.status_code == 200, closed.text
+    await db_session.refresh(announcement)
+    assert announcement.is_published is True
+    assert announcement.link_url == f"/surveys/{survey_id}"
+    assert announcement.link_label == "查看已截止問卷"
 
 
 async def test_clearing_survey_announcement_unpublishes_linked_announcement(

@@ -1,6 +1,7 @@
 "use client";
 import ShopOfficesPanel from "@/components/shop/ShopOfficesPanel";
 import ShopSheetImportPanel from "@/components/shop/ShopSheetImportPanel";
+import LinkToProjectAction from "@/components/projects/LinkToProjectAction";
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -381,6 +382,7 @@ export default function ShopAdminPage() {
       <div className="flex flex-wrap gap-2">
         <MiniBtn tone="primary" onClick={() => setCatModal({ initial: cat })}>編輯商品分類</MiniBtn>
         <MiniBtn tone="primary" onClick={() => setProductModal({ initial: null, seriesId: null })}>新增商品</MiniBtn>
+        <LinkToProjectAction targetType="product_category" targetId={cat.id} />
       </div>
     </div>
   ) : (

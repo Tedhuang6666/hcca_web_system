@@ -139,6 +139,7 @@ class ProjectListItem(BaseModel):
     title: str
     project_type: str
     status: str
+    agency_id: uuid.UUID | None
     owner_name: str | None
     steps_done: int
     steps_total: int

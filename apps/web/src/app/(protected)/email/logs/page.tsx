@@ -19,6 +19,7 @@ import { ListPageSkeleton } from "@/components/ui/Skeleton";
 import AnimatedDownloadButton from "@/components/ui/AnimatedDownloadButton";
 import SmartEmptyState from "@/components/ui/SmartEmptyState";
 import Modal from "@/components/ui/Modal";
+import LinkToProjectAction from "@/components/projects/LinkToProjectAction";
 import { useOrgOptions } from "@/components/ui/targeting";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
 
@@ -559,6 +560,7 @@ export default function EmailLogsPage() {
           }
         >
           <div className="space-y-4">
+            <LinkToProjectAction targetType="email_message" targetId={detail.id} />
             <p className="text-xs text-[var(--text-muted)]">
               {detail.sender_name ?? (isSystemNotification ? "系統自動通知" : "—")} · {detail.recipient_count} 人 · {fmt(detail.created_at)} ·{" "}
               <span className={STATUS_META[detail.status as EmailStatus].tone}>

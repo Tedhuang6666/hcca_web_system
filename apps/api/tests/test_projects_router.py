@@ -471,6 +471,82 @@ async def test_adopting_topic_entries_moves_them_into_the_schedule(
     assert count == 1
 
 
+async def test_adopt_single_calendar_entry_from_agency_page(
+    db_session, admin_user, authed_client_factory
+) -> None:
+    agency = AgencyProfile(slug=f"event-{uuid.uuid4().hex[:6]}", branch="executive", name="學生會")
+    db_session.add(agency)
+    await db_session.flush()
+    starts_at = datetime(2030, 9, 15, 4, tzinfo=UTC)
+    entry = AgencyEntry(
+        agency_id=agency.id,
+        kind="event",
+        title="迎新活動",
+        occurred_on=starts_at.date(),
+        starts_at=starts_at,
+        ends_at=starts_at + timedelta(hours=2),
+        location="活動中心",
+    )
+    db_session.add(entry)
+    await db_session.flush()
+
+    ac = authed_client_factory(admin_user)
+    created = await ac.post(
+        "/projects",
+        json={"title": "新生迎新", "project_type": "registration", "agency_id": str(agency.id)},
+    )
+    assert created.status_code == 201, created.text
+    project_id = created.json()["id"]
+
+    response = await ac.post(f"/projects/{project_id}/calendar-entries/{entry.id}")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    linked_milestones = [item for item in body["milestones"] if item["calendar_entry_id"]]
+    assert len(linked_milestones) == 1
+    milestone = linked_milestones[0]
+    assert milestone["label"] == "迎新活動"
+    assert milestone["starts_at"].startswith("2030-09-15T04:00")
+    assert milestone["ends_at"].startswith("2030-09-15T06:00")
+    assert milestone["location"] == "活動中心"
+    assert milestone["calendar_entry_id"] == str(entry.id)
+
+    # 重複操作不會複製里程碑，且同一筆行事曆日程仍與活動連動。
+    repeated = await ac.post(f"/projects/{project_id}/calendar-entries/{entry.id}")
+    assert repeated.status_code == 200, repeated.text
+    assert len([item for item in repeated.json()["milestones"] if item["calendar_entry_id"]]) == 1
+    await db_session.refresh(entry)
+    topic = await db_session.get(AgencyCalendarTopic, entry.topic_id)
+    assert topic is not None and topic.project_id == uuid.UUID(project_id)
+
+
+async def test_adopting_calendar_entry_requires_agency_maintenance_access(
+    db_session, member_user, authed_client_factory
+) -> None:
+    await _grant(db_session, member_user, "project:manage")
+    agency = AgencyProfile(slug=f"event-{uuid.uuid4().hex[:6]}", branch="executive", name="學生會")
+    db_session.add(agency)
+    await db_session.flush()
+    entry = AgencyEntry(
+        agency_id=agency.id,
+        kind="event",
+        title="未授權日程",
+        occurred_on=datetime(2030, 9, 15, tzinfo=UTC).date(),
+    )
+    db_session.add(entry)
+    await db_session.flush()
+
+    ac = authed_client_factory(member_user)
+    created = await ac.post(
+        "/projects",
+        json={"title": "測試活動", "project_type": "general", "agency_id": str(agency.id)},
+    )
+    assert created.status_code == 201, created.text
+    response = await ac.post(f"/projects/{created.json()['id']}/calendar-entries/{entry.id}")
+    assert response.status_code == 404
+    await db_session.refresh(entry)
+    assert entry.topic_id is None
+
+
 async def test_calendar_sync_requires_agency_permission(
     db_session, member_user, authed_client_factory
 ) -> None:

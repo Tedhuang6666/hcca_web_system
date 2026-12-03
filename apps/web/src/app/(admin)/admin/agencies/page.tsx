@@ -590,8 +590,7 @@ function EntriesPanel({ agency, canManageSurveys }: { agency: AgencyManageOut; c
           initial={editing === "new" ? { ...emptyEntry(kind), occurred_on: newDate || null } : editing}
           entryId={editing === "new" ? null : editing.id}
           onDone={(saved) => {
-            if (saved && occurrence) void load();
-            else if (saved) setEntries((rows) => [saved, ...rows.filter((row) => row.id !== saved.id)]);
+            if (saved) void load();
             setOccurrence(null);
             setEditing(null);
           }}

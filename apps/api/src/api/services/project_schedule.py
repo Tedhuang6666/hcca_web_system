@@ -99,3 +99,52 @@ async def adopt_topic_entries(
         item.sort_order = index
     await db.flush()
     return len(adopted)
+
+
+async def adopt_calendar_entry(
+    db: AsyncSession,
+    project: Project,
+    entry: AgencyEntry,
+    agency_ids: set[uuid.UUID],
+) -> Project:
+    """把單一機關日程接入活動時程，保留原日程並以同一筆資料同步。"""
+    if entry.agency_id not in agency_ids:
+        raise LookupError("找不到這筆日程")
+    if entry.kind != "event":
+        raise ValueError("只有活動日程可以加入活動時程")
+    if entry.occurred_on is None:
+        raise ValueError("這筆日程尚未設定日期")
+    if entry.repeat_rule:
+        raise ValueError("重複日程目前需先在活動時程另行設定")
+    if len(entry.time_slots) > 1:
+        raise ValueError("多時段日程目前無法加入單一活動時程")
+    if project.agency_id and project.agency_id != entry.agency_id:
+        raise ValueError("活動與日程所屬機關不同")
+    existing_project_id = await db.scalar(
+        select(ProjectMilestone.project_id).where(ProjectMilestone.calendar_entry_id == entry.id)
+    )
+    if existing_project_id is not None:
+        if existing_project_id == project.id:
+            return project
+        raise ValueError("這筆日程已加入其他活動")
+
+    agency = await db.get(AgencyProfile, entry.agency_id)
+    assert agency is not None
+    project.agency_id = entry.agency_id
+    topic = await ensure_topic(db, project, agency)
+    entry.topic_id = topic.id
+    starts_at, ends_at, _all_day = _entry_times(entry)
+    project.milestones.append(
+        ProjectMilestone(
+            label=entry.title[:100],
+            starts_at=starts_at,
+            ends_at=ends_at,
+            repeat_daily=bool(
+                entry.time_slots and entry.end_on and entry.end_on > entry.occurred_on
+            ),
+            location=entry.location,
+            calendar_entry_id=entry.id,
+        )
+    )
+    await db.flush()
+    return project

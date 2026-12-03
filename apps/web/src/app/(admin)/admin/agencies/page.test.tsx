@@ -184,7 +184,7 @@ describe("機關專頁維護", () => {
     fireEvent.click(screen.getByRole("button", { name: "選擇既有公告" }));
     const select = await screen.findByLabelText("選擇公開公告");
     expect(within(select).queryByRole("option", { name: "內部公告" })).toBeNull();
-    expect(screen.getByRole("link", { name: "建立公告" })).toHaveAttribute("href", "/announcements/new");
+    expect(screen.getByRole("link", { name: "建立公告（另開分頁）" })).toHaveAttribute("href", "/announcements/new");
     fireEvent.change(select, { target: { value: "public" } });
     fireEvent.submit(screen.getByRole("form", { name: "新增日程主題" }));
     await waitFor(() => expect(mocks.createCalendarTopic).toHaveBeenCalledWith("a1", {
@@ -284,6 +284,13 @@ describe("機關專頁維護", () => {
   });
 
   it("creates an entry of the selected kind and flags calendar items without a date", async () => {
+    const savedEntry = {
+      id: "e1", agency_id: "a1", kind: "achievement", title: "校慶園遊會",
+      occurred_on: "2026-11-08", show_on_calendar: true, is_published: false,
+      time_slots: [], updated_at: "2026-11-28T00:00:00Z",
+    };
+    mocks.entries.mockResolvedValueOnce([]).mockResolvedValue([savedEntry]);
+    mocks.createEntry.mockResolvedValue(savedEntry);
     render(<AgencyAdminPage />);
     fireEvent.click(await screen.findByRole("tab", { name: /活動成果/ }));
     fireEvent.click(screen.getByRole("button", { name: "新增活動成果" }));

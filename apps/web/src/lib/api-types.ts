@@ -8913,6 +8913,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/calendar-entries/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 把單一行事曆日程加入活動 */
+        post: operations["adopt_calendar_entry_projects__project_id__calendar_entries__entry_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{project_id}/calendar-sync": {
         parameters: {
             query?: never;
@@ -26770,6 +26787,8 @@ export interface components {
         ProjectLinkType: "product_category" | "survey" | "announcement" | "document" | "budget_node" | "email_message" | "agency_entry";
         /** ProjectListItem */
         ProjectListItem: {
+            /** Agency Id */
+            agency_id: string | null;
             /**
              * Id
              * Format: uuid
@@ -53275,6 +53294,38 @@ export interface operations {
             header?: never;
             path: {
                 project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adopt_calendar_entry_projects__project_id__calendar_entries__entry_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                entry_id: string;
             };
             cookie?: never;
         };

@@ -10,6 +10,7 @@ import { surveysApi, orgsApi, usersApi, apiErrorMessage } from "@/lib/api";
 import type { SurveyQuestionBody, OrgRead } from "@/lib/api";
 import type { SurveyOut, SurveyQuestionOut, QuestionType, UserSummary } from "@/lib/types";
 import { usePermissions } from "@/hooks/usePermissions";
+import LinkToProjectAction from "@/components/projects/LinkToProjectAction";
 import UserPicker from "@/components/surveys/UserPicker";
 import SurveyGradeSelector from "@/components/surveys/SurveyGradeSelector";
 import OptionImageFields from "@/components/surveys/OptionImageFields";
@@ -906,19 +907,22 @@ export default function EditSurveyPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 sm:space-y-6">
-      <div className="flex items-start gap-3 sm:items-center">
-        <Link href={`/surveys/${encodeURIComponent(survey.id)}`} className="topbar-icon-btn" aria-label="返回問卷">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-        </Link>
-        <div>
-          <h1 className="text-2xl font-semibold text-fg-primary! sm:text-3xl">編輯問卷</h1>
-          <p className="text-sm mt-0.5 text-fg-muted!">
-            {survey.status === "open" ? "問卷開放中，調整會即時生效" : "草稿編輯"}
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3 sm:items-center">
+          <Link href={`/surveys/${encodeURIComponent(survey.id)}`} className="topbar-icon-btn" aria-label="返回問卷">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </Link>
+          <div>
+            <h1 className="text-2xl font-semibold text-fg-primary! sm:text-3xl">編輯問卷</h1>
+            <p className="text-sm mt-0.5 text-fg-muted!">
+              {survey.status === "open" ? "問卷開放中，調整會即時生效" : "草稿編輯"}
+            </p>
+          </div>
         </div>
+        <LinkToProjectAction targetType="survey" targetId={survey.id} />
       </div>
 
       {/* 基本資料 */}

@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.core.database import get_db
 from api.core.permission_codes import PermissionCode
 from api.dependencies.auth import get_current_active_user
+from api.models.agency import AgencyEntry
 from api.models.project import Project
 from api.models.user import User
 from api.schemas.project import (
@@ -179,6 +180,7 @@ async def list_projects(
                 title=row.title,
                 project_type=row.project_type,
                 status=row.status,
+                agency_id=row.agency_id,
                 owner_name=row.owner.display_name if row.owner else None,
                 steps_done=sum(
                     step.done_at is not None or step.id in auto_done for step in row.steps
@@ -235,6 +237,33 @@ async def adopt_calendar(project_id: uuid.UUID, db: DbDep, user: CurrentUser) ->
         await _audit(
             db, user, project, "adopt_calendar", f"「{project.title}」搬入 {adopted} 筆行事曆"
         )
+    return await _out(db, project)
+
+
+@router.post(
+    "/{project_id}/calendar-entries/{entry_id}",
+    response_model=ProjectOut,
+    summary="把單一行事曆日程加入活動",
+)
+async def adopt_calendar_entry(
+    project_id: uuid.UUID, entry_id: uuid.UUID, db: DbDep, user: CurrentUser
+) -> ProjectOut:
+    project = await _project_for(db, user, project_id)
+    entry = await db.get(AgencyEntry, entry_id)
+    if entry is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="找不到這筆日程")
+    try:
+        project = await project_schedule.adopt_calendar_entry(
+            db, project, entry, await _managed_agencies(db, user)
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    project = await project_svc.reload(db, project.id)
+    await _audit(
+        db, user, project, "adopt_calendar_entry", f"將「{entry.title}」加入「{project.title}」"
+    )
     return await _out(db, project)
 
 

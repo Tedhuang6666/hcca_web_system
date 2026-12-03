@@ -31,6 +31,8 @@ export const projectsApi = {
     del<ProjectOut>(`${base(id)}/links/${encodeURIComponent(linkId)}`),
   applyFlow: (id: string, body: ProjectFlowApply) => post<ProjectOut>(`${base(id)}/flow`, body),
   adoptCalendar: (id: string) => post<ProjectOut>(`${base(id)}/adopt-calendar`, {}),
+  adoptCalendarEntry: (id: string, entryId: string) =>
+    post<ProjectOut>(`${base(id)}/calendar-entries/${encodeURIComponent(entryId)}`, {}),
   discover: (id: string) => post<ProjectOut>(`${base(id)}/discover`, {}),
   syncCalendar: (id: string, publish = false) =>
     post<ProjectCalendarSyncOut>(`${base(id)}/calendar-sync${publish ? "?publish=true" : ""}`, {}),

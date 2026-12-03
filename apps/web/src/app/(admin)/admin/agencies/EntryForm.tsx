@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { Save } from "lucide-react";
 import { toast } from "sonner";
 
 import { Field, Select, TextArea, TextInput, Toggle } from "@/components/site/PublicSiteAdminFields";
-import { agenciesApi, apiErrorMessage } from "@/lib/api";
+import { agenciesApi, apiErrorMessage, projectsApi } from "@/lib/api";
 import {
   BODY_LABEL,
   KIND_META,
@@ -14,7 +15,7 @@ import {
   STATUS_LABEL,
   type AgencyEntryStatus,
 } from "@/lib/agency-meta";
-import type { AgencyCalendarTopicOut, AgencyEntryCreate, AgencyEntryOut } from "@/lib/types";
+import type { AgencyCalendarTopicOut, AgencyEntryCreate, AgencyEntryOut, ProjectListItem } from "@/lib/types";
 import { taipeiDate, taipeiTime } from "@/lib/calendar";
 
 const nullable = (value: string) => (value.trim() ? value : null);
@@ -67,7 +68,40 @@ export default function EntryForm({ agencyId, topics, occurrence, initial, entry
     return Boolean(initial.occurred_on && endDate !== initial.occurred_on);
   });
   const [busy, setBusy] = useState(false);
+  const [projects, setProjects] = useState<ProjectListItem[] | null>(null);
+  const [loadingProjects, setLoadingProjects] = useState(false);
+  const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [adopting, setAdopting] = useState(false);
+  const [adoptError, setAdoptError] = useState("");
+  const compatibleProjects = projects?.filter((project) => !project.agency_id || project.agency_id === agencyId) ?? [];
   const statuses = KIND_STATUSES[initial.kind];
+
+  const loadProjects = async () => {
+    setAdoptError("");
+    setLoadingProjects(true);
+    try {
+      setProjects(await projectsApi.list());
+    } catch (cause) {
+      setAdoptError(apiErrorMessage(cause, "無法載入活動"));
+    } finally {
+      setLoadingProjects(false);
+    }
+  };
+
+  const adoptToProject = async () => {
+    if (!entryId || !selectedProjectId) return;
+    setAdopting(true);
+    setAdoptError("");
+    try {
+      await projectsApi.adoptCalendarEntry(selectedProjectId, entryId);
+      toast.success("日程已加入活動，時間與地點沿用原資料");
+      onDone(initial as AgencyEntryOut);
+    } catch (cause) {
+      setAdoptError(apiErrorMessage(cause, "無法加入活動"));
+    } finally {
+      setAdopting(false);
+    }
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -265,6 +299,44 @@ export default function EntryForm({ agencyId, topics, occurrence, initial, entry
       </>}
       {form.show_on_calendar && !form.occurred_on && (
         <p className="text-sm text-[var(--warning)]">需要日期才會出現在行事曆</p>
+      )}
+      {entryId && initial.kind === "event" && form.occurred_on && !form.repeat_rule && (
+        <section className="space-y-3 border-t border-[var(--border)] pt-3" aria-label="加入活動">
+          <div>
+            <h3 className="text-sm font-semibold">加入活動</h3>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">沿用這筆日程的日期、時間與地點。</p>
+          </div>
+          {projects === null ? (
+            <button type="button" className="btn btn-secondary min-h-11" disabled={loadingProjects}
+              onClick={() => void loadProjects()}>
+              {loadingProjects ? "載入活動中…" : "選擇活動"}
+            </button>
+          ) : compatibleProjects.length === 0 ? (
+            <div className="space-y-1">
+              <p className="text-sm text-[var(--text-muted)]">沒有同機關的活動，或尚未建立活動。</p>
+              <Link href="/projects" target="_blank" rel="noreferrer"
+                className="text-sm font-medium text-[var(--primary-text)] underline underline-offset-2">
+                開啟活動管理
+              </Link>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-end gap-2">
+              <Field label="活動">
+                <Select value={selectedProjectId} onChange={(event) => setSelectedProjectId(event.target.value)}>
+                  <option value="">選擇活動</option>
+                  {compatibleProjects.map((project) => (
+                    <option key={project.id} value={project.id}>{project.title}</option>
+                  ))}
+                </Select>
+              </Field>
+              <button type="button" className="btn btn-secondary min-h-11"
+                disabled={!selectedProjectId || adopting} onClick={() => void adoptToProject()}>
+                {adopting ? "加入中…" : "加入活動"}
+              </button>
+            </div>
+          )}
+          {adoptError && <p role="alert" className="text-sm text-[var(--danger)]">{adoptError}</p>}
+        </section>
       )}
       <div className="flex gap-2">
         <button type="submit" className="btn btn-primary" disabled={busy}><Save size={16} aria-hidden /> 儲存</button>

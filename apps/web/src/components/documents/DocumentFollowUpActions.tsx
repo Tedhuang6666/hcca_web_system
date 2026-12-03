@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import Modal from "@/components/ui/Modal";
 import EntryForm from "@/app/(admin)/admin/agencies/EntryForm";
+import LinkToProjectAction from "@/components/projects/LinkToProjectAction";
 import { agenciesApi, apiErrorMessage, emailApi } from "@/lib/api";
 import type { AgencyCalendarTopicOut, AgencyManageOut, DocumentOut } from "@/lib/types";
 import { buildDocumentEmailDraft, documentCalendarInitial, isMeetingDocument } from "./documentFollowUp";
@@ -106,6 +107,7 @@ export function DocumentFollowUpActions({ doc, canEmail, canCalendar }: Props) {
           加入行事曆
         </button>
       )}
+      {canEmail && <LinkToProjectAction targetType="document" targetId={doc.id} />}
       {calendarOpen && <CalendarModal doc={doc} documentUrl={documentUrl} onClose={() => setCalendarOpen(false)} />}
     </>
   );

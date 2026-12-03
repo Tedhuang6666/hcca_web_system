@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   addLink: vi.fn(),
   setStepDone: vi.fn(),
   createMessage: vi.fn(),
+  emails: vi.fn(),
   categories: vi.fn(),
   surveys: vi.fn(),
   setMilestones: vi.fn(),
@@ -40,7 +41,7 @@ vi.mock("@/lib/api", () => ({
     discover: mocks.discover,
     remove: vi.fn(),
   },
-  emailApi: { createMessage: mocks.createMessage },
+  emailApi: { createMessage: mocks.createMessage, listMessages: mocks.emails },
   agenciesApi: { manageable: vi.fn().mockResolvedValue([]) },
   surveysApi: { get: mocks.surveyGet, responses: mocks.surveyResponses, list: mocks.surveys },
   documentsApi: { get: vi.fn(), list: vi.fn().mockResolvedValue([]) },
@@ -83,6 +84,7 @@ beforeEach(() => {
   mocks.addLink.mockReset().mockResolvedValue(project);
   mocks.setStepDone.mockReset().mockResolvedValue(project);
   mocks.createMessage.mockReset().mockResolvedValue({ id: "msg1" });
+  mocks.emails.mockReset().mockResolvedValue([{ id: "em1", subject: "迎新通知" }]);
   mocks.categories.mockReset().mockResolvedValue([{ id: "c1", name: "迎新" }, { id: "c2", name: "校慶商品" }]);
   mocks.setMilestones.mockReset().mockResolvedValue({ ...project, agency_id: "a1" });
   mocks.syncCalendar.mockReset().mockResolvedValue({ created: 1, updated: 0, skipped: 1 });
@@ -107,6 +109,13 @@ describe("活動頁", () => {
     expect(screen.queryByRole("button", { name: /校慶商品/ })).not.toBeInTheDocument();
     fireEvent.click(suggestion);
     await waitFor(() => expect(mocks.addLink).toHaveBeenCalledWith("p1", { target_type: "survey", target_id: "sv1" }));
+  });
+
+  it("suggests related emails from the activity", async () => {
+    render(<ProjectDetailPage />);
+    expect(await screen.findByRole("button", { name: /寄出的信：迎新通知/ })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("資料類型"), { target: { value: "email_message" } });
+    expect(await screen.findByRole("option", { name: "迎新通知" })).toHaveValue("em1");
   });
 
   it("creates a reminder draft from the next milestone and records it on the project", async () => {

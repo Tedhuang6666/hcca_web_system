@@ -8,6 +8,7 @@ import { apiErrorMessage } from "@/lib/api-helpers";
 import type { AnnouncementOut } from "@/lib/types";
 import { recordRecent } from "@/lib/recents";
 import AnnouncementMarkdown from "@/components/announcements/AnnouncementMarkdown";
+import LinkToProjectAction from "@/components/projects/LinkToProjectAction";
 import { usePermissions } from "@/hooks/usePermissions";
 import { API_BASE } from "@/lib/config";
 
@@ -33,6 +34,7 @@ export default function AnnouncementDetailPageClient({
     "announcement:set_urgent",
     "announcement:media_manage",
   );
+  const canLinkToActivity = canAny("announcement:edit", "announcement:publish");
 
   useEffect(() => {
     const hasInitialItem = initialItem?.id === id;
@@ -69,6 +71,9 @@ export default function AnnouncementDetailPageClient({
             <Link href={`/announcements/${item.id}/edit`} className="btn btn-secondary self-end sm:self-auto">
               編輯公告
             </Link>
+          )}
+          {canLinkToActivity && (
+            <LinkToProjectAction targetType="announcement" targetId={item.id} />
           )}
         </div>
       </div>

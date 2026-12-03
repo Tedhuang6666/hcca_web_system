@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { announcementsApi, apiErrorMessage, documentsApi, financeApi, shopApi, surveysApi } from "@/lib/api";
+import { announcementsApi, apiErrorMessage, documentsApi, emailApi, financeApi, shopApi, surveysApi } from "@/lib/api";
 
 export type LinkCandidate = { targetType: string; id: string; title: string };
 
@@ -24,11 +24,12 @@ export function useLinkCandidates(enabled: boolean): LinkSources {
       return fallback;
     });
     void (async () => {
-      const [categories, surveys, announcements, documents, budgetNodes] = await Promise.all([
+      const [categories, surveys, announcements, documents, messages, budgetNodes] = await Promise.all([
         safe("product_category", shopApi.listCategories(), []),
         safe("survey", surveysApi.list({ limit: 100 }), []),
         safe("announcement", announcementsApi.list({ limit: 100 }), []),
         safe("document", documentsApi.list({ limit: "100" }), []),
+        safe("email_message", emailApi.listMessages({ limit: 100 }), []),
         safe("budget_node", loadBudgetNodes(), []),
       ]);
       if (cancelled) return;
@@ -42,6 +43,7 @@ export function useLinkCandidates(enabled: boolean): LinkSources {
           id: item.id,
           title: [item.serial_number, item.subject || item.title].filter(Boolean).join(" "),
         })),
+        ...messages.map(item => ({ targetType: "email_message", id: item.id, title: item.subject })),
         ...budgetNodes,
       ].filter(item => item.title));
     })();

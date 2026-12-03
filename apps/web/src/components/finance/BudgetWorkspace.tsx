@@ -7,6 +7,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import BudgetExpenseRegister from "./BudgetExpenseRegister";
 import BudgetConsolidatedTable from "./BudgetConsolidatedTable";
 import BudgetIncomeRegister from "./BudgetIncomeRegister";
+import LinkToProjectAction from "@/components/projects/LinkToProjectAction";
 import { financeApi } from "@/lib/api";
 import type { FinanceBudget, FinanceBudgetDetail, OrgRead, PeriodOut } from "@/lib/types";
 
@@ -142,6 +143,13 @@ export default function BudgetWorkspace({ ledgerId, periods, orgs, canManage, ca
     {importResult && <div className="finance-simple__import-result" role="status"><p>已更新 {importResult.expenses} 筆支出預算、{importResult.incomes} 筆收入預算。</p>{importResult.skipped.length > 0 && <details><summary>有 {importResult.skipped.length} 列未匯入</summary><ul>{importResult.skipped.map((row) => <li key={row}>{row}</li>)}</ul></details>}</div>}
     {loading && !detail ? <p role="status">正在載入預算…</p> : detail ? <div aria-busy={loading}>
       {period?.is_closed && <p role="status">此會計期間已關閉。</p>}
+      {detail.nodes.some((node) => !node.parent_id) && <section aria-label="關聯活動" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-border! p-3">
+        <p className="text-sm text-fg-muted!">把預算主項目關聯到活動，活動頁就能一起查看預算。</p>
+        {detail.nodes.filter((node) => !node.parent_id).map((node) => <div key={node.id} className="flex items-center gap-2">
+          <span className="text-sm font-medium">{node.name}</span>
+          <LinkToProjectAction targetType="budget_node" targetId={node.id} />
+        </div>)}
+      </section>}
       <BudgetConsolidatedTable key={detail.id} detail={detail} canRecordIncome={canRecordIncome && canWrite} canRecordExpense={canRecordExpense && canWrite} disabled={loading || importing} renderItem={(row) => row.incomeItem ? (
         <BudgetIncomeRegister key={row.id} detail={detail} item={row.incomeItem} period={period} canRecord={canRecordIncome && canWrite} quickIncome={null} onQuickRegistrationHandled={handleQuickRegistration} onRecorded={refreshDetail} />
       ) : row.allocation ? (
