@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Save } from "lucide-react";
+import { ExternalLink, Save } from "lucide-react";
 import { toast } from "sonner";
 
 import { Field, Select, TextArea, TextInput, Toggle } from "@/components/site/PublicSiteAdminFields";
@@ -316,7 +316,8 @@ export default function EntryForm({ agencyId, topics, occurrence, initial, entry
               <p className="text-sm text-[var(--text-muted)]">沒有同機關的活動，或尚未建立活動。</p>
               <Link href="/projects" target="_blank" rel="noreferrer"
                 className="text-sm font-medium text-[var(--primary-text)] underline underline-offset-2">
-                開啟活動管理
+                開啟活動管理 <ExternalLink size={12} aria-hidden="true" className="ml-1 inline-block align-text-top" />
+                <span className="sr-only">（另開分頁）</span>
               </Link>
             </div>
           ) : (

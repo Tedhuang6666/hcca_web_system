@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { ExternalLink } from "lucide-react";
 import { announcementsApi } from "@/lib/api/announcements";
 import { apiErrorMessage } from "@/lib/api-helpers";
 import type { AnnouncementOut } from "@/lib/types";
@@ -130,7 +131,8 @@ export default function AnnouncementDetailPageClient({
                 rel="noreferrer"
                 className="btn btn-ghost btn-sm"
               >
-                圖片 {index + 1}
+                圖片 {index + 1} <ExternalLink size={12} aria-hidden="true" className="ml-1 inline-block align-text-top" />
+                <span className="sr-only">（另開分頁）</span>
               </a>
             );
           })}
@@ -140,14 +142,20 @@ export default function AnnouncementDetailPageClient({
       <div className="card p-5 md:p-7">
         <AnnouncementMarkdown content={item.content} />
         {item.link_url && (
-          <a
-            href={item.link_url}
-            className="btn btn-primary mt-6"
-            target={/^https?:\/\//.test(item.link_url) ? "_blank" : undefined}
-            rel={/^https?:\/\//.test(item.link_url) ? "noreferrer" : undefined}
-          >
-            {item.link_label || "前往連結"}
-          </a>
+          (() => {
+            const opensExternal = /^https?:\/\//.test(item.link_url);
+            return (
+              <a
+                href={item.link_url}
+                className="btn btn-primary mt-6"
+                target={opensExternal ? "_blank" : undefined}
+                rel={opensExternal ? "noreferrer" : undefined}
+              >
+                {item.link_label || "前往連結"}
+                {opensExternal && <><ExternalLink size={14} aria-hidden="true" className="ml-1 inline-block align-text-top" /><span className="sr-only">（另開分頁）</span></>}
+              </a>
+            );
+          })()
         )}
         {item.author_name && (
           <div className="mt-8 border-t pt-4 text-sm" style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}>

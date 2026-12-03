@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ExternalLink } from "lucide-react";
 
 import { apiErrorMessage, projectsApi } from "@/lib/api";
 import type { ProjectListItem, ProjectLinkType, ProjectOut } from "@/lib/types";
@@ -108,7 +109,8 @@ export default function LinkToProjectAction({
               <p className="text-sm text-[var(--text-muted)]">目前沒有可關聯的活動。</p>
               <Link href="/projects" target="_blank" rel="noreferrer"
                 className="text-sm font-medium text-[var(--primary-text)] underline underline-offset-2">
-                開啟活動管理
+                開啟活動管理 <ExternalLink size={12} aria-hidden="true" className="ml-1 inline-block align-text-top" />
+                <span className="sr-only">（另開分頁）</span>
               </Link>
             </div>
           ) : (

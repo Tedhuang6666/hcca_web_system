@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
+import { ExternalLink } from "lucide-react";
 import { announcementsApi } from "@/lib/api";
 import { useLowDataMode } from "@/hooks/useLowDataMode";
 import { usePublicWS } from "@/hooks/usePublicWS";
@@ -214,6 +215,7 @@ export default function UrgentAnnouncementPopup() {
             onClick={dismiss}
           >
             {targetLabel}
+            {opensExternal && <><ExternalLink size={14} aria-hidden="true" className="ml-1 inline-block align-text-top" /><span className="sr-only">（另開分頁）</span></>}
           </a>
         </div>
       </section>

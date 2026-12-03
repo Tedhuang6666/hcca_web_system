@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ArrowRight, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, ExternalLink, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { announcementsApi } from "@/lib/api/announcements";
@@ -184,7 +184,9 @@ export default function ImportantAnnouncementBanner({
         <span className="public-important-strip-title">{announcement.title}</span>
         <span className="public-important-strip-cta">
           {announcement.link_label || (announcement.link_url ? "前往連結" : "查看公告")}
-          <ArrowRight size={15} aria-hidden />
+          {opensExternal
+            ? <><ExternalLink size={15} aria-hidden="true" /><span className="sr-only">（另開分頁）</span></>
+            : <ArrowRight size={15} aria-hidden="true" />}
         </span>
       </a>
       <button

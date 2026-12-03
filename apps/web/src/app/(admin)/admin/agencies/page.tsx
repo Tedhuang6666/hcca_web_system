@@ -299,7 +299,7 @@ function ProfileForm({ agency, orgs, onSaved, onDeleted }: {
         </h2>
         {agency.is_published && (
           <Link href={`/agencies/${encodeURIComponent(agency.slug)}`} target="_blank" className="inline-flex items-center gap-1 text-sm text-[var(--primary-text)]">
-            查看公開頁 <ExternalLink size={14} aria-hidden />
+            查看公開頁 <ExternalLink size={14} aria-hidden="true" /><span className="sr-only">（另開分頁）</span>
           </Link>
         )}
       </div>

@@ -2,7 +2,7 @@
 
 import ActivityImage from "./ActivityImage";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { ChevronLeft, ChevronRight, Download, Share2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, ExternalLink, Share2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { copyText } from "@/lib/clipboard";
 import { uploadUrl } from "@/lib/config";
 import { galleryDate, type GalleryPhoto } from "@/lib/public-activity-albums";
@@ -216,7 +216,7 @@ export default function GalleryViewer({ items, initialIndex, origin, onClose }: 
       </div>
       <footer className="gallery-viewer-caption">
         <div><strong>{item.caption || item.albumTitle}</strong><span>{item.albumTitle}{item.date ? " · " + galleryDate(item.date) : ""}{item.photographer ? (item.isKeyVisual ? " · 主視覺／" : " · 攝影／") + item.photographer : ""}</span></div>
-        {item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer">來源相簿<span className="sr-only">（另開分頁）</span></a>}
+        {item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer">來源相簿 <ExternalLink size={12} aria-hidden="true" className="inline-block align-text-top" /><span className="sr-only">（另開分頁）</span></a>}
         {imageFailed && <p role="alert">照片載入失敗，請關閉後重試。</p>}
         {message && <p role="status">{message}</p>}
         {shareUrl && <label>照片連結<input readOnly value={shareUrl} onFocus={(event) => event.target.select()} /></label>}

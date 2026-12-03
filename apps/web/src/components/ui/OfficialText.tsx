@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { ExternalLink } from "lucide-react";
 
 type OfficialLine = {
   prefix: string;
@@ -120,16 +121,18 @@ export function SmartLinkedText({ text }: { text: string }) {
     const index = match.index ?? 0;
     if (index > cursor) parts.push(text.slice(cursor, index));
     const href = smartLinkHref(token);
+    const opensExternal = href.startsWith("http");
     parts.push(
       <a
         key={`${token}-${key++}`}
         href={href}
         className="official-smart-link"
-        target={href.startsWith("http") ? "_blank" : undefined}
-        rel={href.startsWith("http") ? "noreferrer" : undefined}
+        target={opensExternal ? "_blank" : undefined}
+        rel={opensExternal ? "noreferrer" : undefined}
         onClick={(event) => event.stopPropagation()}
       >
         {token}
+        {opensExternal && <><ExternalLink size={12} aria-hidden="true" className="ml-1 inline-block align-text-top" /><span className="sr-only">（另開分頁）</span></>}
       </a>,
     );
     cursor = index + token.length;

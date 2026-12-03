@@ -1,6 +1,7 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Children, isValidElement, type ComponentProps, type ReactNode } from "react";
+import { ExternalLink } from "lucide-react";
 
 import { uploadUrl } from "@/lib/config";
 import { isArticleChartSpec } from "@/lib/article-charts";
@@ -169,6 +170,7 @@ export default function ArticleMarkdown({
             return (
               <a href={href} target={external ? "_blank" : undefined} rel={external ? "noreferrer" : undefined}>
                 {children}
+                {external && <><ExternalLink size={12} aria-hidden="true" className="ml-1 inline-block align-text-top" /><span className="sr-only">（另開分頁）</span></>}
               </a>
             );
           },
