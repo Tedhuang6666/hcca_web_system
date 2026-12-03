@@ -528,6 +528,10 @@
   background: var(--public-soft);
 }
 
+.article-markdown-gallery-image-state {
+  color: var(--public-secondary);
+}
+
 .article-markdown-gallery-caption {
   color: var(--public-secondary);
 }

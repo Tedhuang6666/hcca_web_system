@@ -768,6 +768,7 @@ select.input-field {
 }
 
 .article-markdown-gallery-viewport {
+  position: relative;
   display: grid;
   min-height: 14rem;
   grid-template-rows: minmax(14rem, 1fr) auto;
@@ -777,11 +778,27 @@ select.input-field {
   user-select: none;
 }
 
+.article-markdown-gallery-image-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
 .article-markdown-gallery-image {
   display: block;
   width: 100%;
   height: min(65vh, 38rem);
   object-fit: contain;
+}
+
+.article-markdown-gallery-image--pending {
+  visibility: hidden;
 }
 
 .article-markdown-gallery-caption {

@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowLeft, ArrowRight } from "lucide-react";
-import { useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, ImageOff, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 import { uploadUrl } from "@/lib/config";
 
@@ -12,9 +12,21 @@ export type ArticleGalleryPhoto = {
 
 export default function ArticleGallery({ photos }: { photos: ArticleGalleryPhoto[] }) {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [imageState, setImageState] = useState<{
+    src: string;
+    status: "loaded" | "error";
+  } | null>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const photo = photos[activeIndex];
   const imageSrc = uploadUrl(photo?.url);
+  const imageStatus = imageState?.src === imageSrc ? imageState.status : "loading";
+
+  useEffect(() => {
+    const image = imageRef.current;
+    if (!image?.complete) return;
+    setImageState({ src: imageSrc, status: image.naturalWidth > 0 ? "loaded" : "error" });
+  }, [imageSrc]);
 
   if (!photo || !imageSrc) return null;
 
@@ -26,7 +38,13 @@ export default function ArticleGallery({ photos }: { photos: ArticleGalleryPhoto
   };
 
   return (
-    <figure className="article-markdown-gallery" role="region" aria-label="文章圖片集" aria-roledescription="輪播">
+    <figure
+      className="article-markdown-gallery"
+      role="region"
+      aria-label="文章圖片集"
+      aria-roledescription="輪播"
+      aria-busy={imageStatus === "loading"}
+    >
       <div
         className="article-markdown-gallery-viewport"
         role="group"
@@ -49,12 +67,28 @@ export default function ArticleGallery({ photos }: { photos: ArticleGalleryPhoto
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          className="article-markdown-gallery-image"
+          key={imageSrc}
+          ref={imageRef}
+          className={imageStatus === "loaded"
+            ? "article-markdown-gallery-image"
+            : "article-markdown-gallery-image article-markdown-gallery-image--pending"}
           src={imageSrc}
           alt={photo.description.trim() ? "" : `第 ${activeIndex + 1} 張文章圖片`}
           loading="lazy"
           draggable={false}
+          onLoad={() => setImageState({ src: imageSrc, status: "loaded" })}
+          onError={() => setImageState({ src: imageSrc, status: "error" })}
         />
+        {imageStatus !== "loaded" && (
+          <span className="article-markdown-gallery-image-state" role="status">
+            {imageStatus === "loading" ? (
+              <Loader2 size={18} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <ImageOff size={18} aria-hidden="true" />
+            )}
+            <span>{imageStatus === "loading" ? "圖片載入中" : "圖片無法顯示"}</span>
+          </span>
+        )}
       </div>
       <div className="article-markdown-gallery-controls">
         <button type="button" onClick={showPrevious} aria-label="上一張圖片">
