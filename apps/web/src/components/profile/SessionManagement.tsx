@@ -102,18 +102,18 @@ export default function SessionManagement() {
       <section className="card p-5 space-y-4" aria-labelledby="sessions-heading">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 id="sessions-heading" className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+            <h2 id="sessions-heading" className="text-sm font-semibold text-fg-primary!">
               登入裝置與工作階段
             </h2>
-            <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+            <p className="mt-1 text-xs text-fg-muted!">
               檢視目前登入與最近 30 天的撤銷紀錄；發現陌生裝置時可立即撤銷。
             </p>
           </div>
-          <div className="flex gap-2">
-            <button type="button" className="btn btn-ghost text-xs" onClick={() => void revokeOthers()} disabled={busy !== null || loading}>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <button type="button" className="btn btn-ghost w-full justify-center text-xs sm:w-auto" onClick={() => void revokeOthers()} disabled={busy !== null || loading}>
               {busy === "others" ? "處理中…" : "登出其他裝置"}
             </button>
-            <button type="button" className="btn btn-danger text-xs" onClick={() => void revokeAll()} disabled={busy !== null || loading}>
+            <button type="button" className="btn btn-danger w-full justify-center text-xs sm:w-auto" onClick={() => void revokeAll()} disabled={busy !== null || loading}>
               {busy === "all" ? "處理中…" : "登出全部裝置"}
             </button>
           </div>
@@ -122,38 +122,37 @@ export default function SessionManagement() {
         {loading ? (
           <LoadingState title="正在載入工作階段" compact plain />
         ) : sessionError ? (
-          <div className="rounded-md border p-3" style={{ borderColor: "var(--danger)", color: "var(--danger)" }} role="alert">
+          <div className="rounded-md border border-danger! p-3 text-danger!" role="alert">
             <p className="text-sm">{sessionError}</p>
             <button type="button" className="btn btn-ghost mt-2 text-xs" onClick={() => void load()}>重新載入</button>
           </div>
         ) : sessions.length === 0 ? (
-          <p className="text-sm" style={{ color: "var(--text-muted)" }}>目前沒有可顯示的登入工作階段。</p>
+          <p className="text-sm text-fg-muted!">目前沒有可顯示的登入工作階段。</p>
         ) : (
-          <ul className="divide-y" style={{ borderColor: "var(--border)" }} aria-label="登入工作階段">
+          <ul className="divide-y divide-border!" aria-label="登入工作階段">
             {sessions.map((session) => (
               <li key={session.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+                  <p className="break-words text-sm font-medium text-fg-primary!">
                     {session.device_label}
                     {session.is_current && (
-                      <span className="ml-2 rounded px-1.5 py-0.5 text-xs" style={{ background: "var(--primary-dim)", color: "var(--primary-text)" }}>
+                      <span className="ml-2 rounded bg-accent-soft! px-1.5 py-0.5 text-xs text-accent-text!">
                         目前裝置
                       </span>
                     )}
                     {session.is_revoked && (
                       <span
-                        className="ml-2 rounded px-1.5 py-0.5 text-xs"
-                        style={{ background: "var(--danger-dim)", color: "var(--danger)" }}
+                        className="ml-2 rounded bg-danger-soft! px-1.5 py-0.5 text-xs text-danger!"
                       >
                         已撤銷
                       </span>
                     )}
                   </p>
-                  <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                    {authMethodLabel(session.auth_method)} · {session.ip_address ?? "未知 IP"} · 最近活動 {formatDate(session.last_seen_at)}
+                  <p className="break-words text-xs text-fg-muted!">
+                    {authMethodLabel(session.auth_method)} · <span className="break-all">{session.ip_address ?? "未知 IP"}</span> · 最近活動 {formatDate(session.last_seen_at)}
                   </p>
                 </div>
-                <div className="text-xs" style={{ color: "var(--text-muted)" }}>
+                <div className="text-xs text-fg-muted! sm:text-right">
                   <p>最近輪替 {formatDate(session.rotated_at)}</p>
                   {session.is_revoked && session.revoked_at ? (
                     <p>撤銷於 {formatDate(session.revoked_at)}</p>
@@ -169,24 +168,24 @@ export default function SessionManagement() {
 
       <section className="card p-5 space-y-3" aria-labelledby="security-events-heading">
         <div>
-          <h2 id="security-events-heading" className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+          <h2 id="security-events-heading" className="text-sm font-semibold text-fg-primary!">
             最近安全活動
           </h2>
-          <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>僅顯示與本人帳號維護相關的最近紀錄。</p>
+          <p className="mt-1 text-xs text-fg-muted!">僅顯示與本人帳號維護相關的最近紀錄。</p>
         </div>
         {eventError ? (
-          <p className="text-sm" style={{ color: "var(--danger)" }} role="alert">{eventError}</p>
+          <p className="text-sm text-danger!" role="alert">{eventError}</p>
         ) : events.length === 0 ? (
-          <p className="text-sm" style={{ color: "var(--text-muted)" }}>目前沒有安全活動紀錄。</p>
+          <p className="text-sm text-fg-muted!">目前沒有安全活動紀錄。</p>
         ) : (
-          <ul className="divide-y" style={{ borderColor: "var(--border)" }} aria-label="最近安全活動">
+          <ul className="divide-y divide-border!" aria-label="最近安全活動">
             {events.map((event) => (
-              <li key={event.id} className="flex items-start justify-between gap-3 py-2.5">
+              <li key={event.id} className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                  <p className="text-sm" style={{ color: "var(--text-primary)" }}>{event.summary ?? event.action}</p>
-                  <p className="text-xs" style={{ color: "var(--text-muted)" }}>{event.action}</p>
+                  <p className="break-words text-sm text-fg-primary!">{event.summary ?? event.action}</p>
+                  <p className="break-words text-xs text-fg-muted!">{event.action}</p>
                 </div>
-                <time className="shrink-0 text-xs" style={{ color: "var(--text-muted)" }} dateTime={event.created_at}>
+                <time className="text-xs text-fg-muted! sm:shrink-0" dateTime={event.created_at}>
                   {formatDate(event.created_at)}
                 </time>
               </li>
