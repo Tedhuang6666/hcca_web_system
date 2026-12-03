@@ -50,17 +50,17 @@ export default function DataSaverSettingsPage() {
         <div>
           <h1 className="text-xl font-semibold">省流模式</h1>
         </div>
-        <button type="button" className="btn btn-ghost" onClick={reset}>
+        <button type="button" className="btn btn-ghost w-full justify-center sm:w-auto" onClick={reset}>
           <RotateCcw size={15} aria-hidden={true} />
           依瀏覽器設定
         </button>
       </header>
 
       <section className="card overflow-hidden">
-        <div className="flex items-center gap-3 px-5 py-4">
+        <div className="flex items-center gap-3 px-4 py-4 sm:px-5">
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-semibold">減少背景流量</h2>
-            <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+            <p className="mt-1 break-words text-xs text-[var(--text-muted)]">
               目前狀態：{statusLabel}
             </p>
           </div>
