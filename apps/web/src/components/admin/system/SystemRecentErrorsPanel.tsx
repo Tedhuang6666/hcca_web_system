@@ -30,40 +30,40 @@ function ErrorRow({ item }: { item: RecentErrorItem }) {
   const meta = ERROR_CATEGORY[item.category] ?? ERROR_CATEGORY.unhandled;
 
   return (
-    <article className="rounded-md border p-3" style={{ borderColor: "var(--border)" }}>
+    <article className="min-w-0 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`rounded border px-2 py-0.5 text-xs font-medium ${ERROR_TONE_CLASS[meta.tone]}`}>
           {meta.label}
         </span>
-        <span className="font-mono text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+        <span className="break-all font-mono text-sm font-semibold text-[var(--text-primary)]">
           {item.exc_type}
         </span>
-        {item.status_code > 0 && <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>{item.status_code}</span>}
-        {item.occurrences > 1 && <span className="text-xs" style={{ color: "var(--text-muted)" }}>×{item.occurrences}</span>}
-        <time className="ml-auto text-xs" style={{ color: "var(--text-muted)" }}>
+        {item.status_code > 0 && <span className="font-mono text-xs text-[var(--text-muted)]">{item.status_code}</span>}
+        {item.occurrences > 1 && <span className="text-xs text-[var(--text-muted)]">×{item.occurrences}</span>}
+        <time className="w-full text-xs text-[var(--text-muted)] sm:ml-auto sm:w-auto">
           {new Date(item.last_seen * 1000).toLocaleString()}
         </time>
       </div>
-      <p className="mt-1.5 break-all font-mono text-xs" style={{ color: "var(--text-secondary)" }}>
-        <span style={{ color: "var(--text-muted)" }}>{item.method}</span> {item.path}
-        <span className="ml-2" style={{ color: "var(--text-muted)" }}>錯誤代碼 {item.error_id}</span>
-        {item.request_id && <span className="ml-2" style={{ color: "var(--text-muted)" }}>請求 {item.request_id}</span>}
+      <p className="mt-1.5 break-all font-mono text-xs text-[var(--text-secondary)]">
+        <span className="text-[var(--text-muted)]">{item.method}</span> {item.path}
+        <span className="ml-2 text-[var(--text-muted)]">錯誤代碼 {item.error_id}</span>
+        {item.request_id && <span className="ml-2 text-[var(--text-muted)]">請求 {item.request_id}</span>}
       </p>
       {(item.client_ip || item.user_agent || item.source) && (
-        <p className="mt-1 break-all text-xs" style={{ color: "var(--text-muted)" }}>
+        <p className="mt-1 break-all text-xs text-[var(--text-muted)]">
           {item.client_ip && <>IP：{item.client_ip}　</>}
           {item.source && <>來源：{item.source === "redis" ? "報告事件" : "即時緩衝"}　</>}
           {item.user_agent && <>UA：{item.user_agent}</>}
         </p>
       )}
-      {item.message && <p className="mt-1 break-words text-sm" style={{ color: "var(--text-primary)" }}>{item.message}</p>}
-      <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>{meta.hint}</p>
+      {item.message && <p className="mt-1 break-words text-sm text-[var(--text-primary)]">{item.message}</p>}
+      <p className="mt-1 text-xs text-[var(--text-muted)]">{meta.hint}</p>
       {item.traceback_head && (
         <details className="mt-2">
-          <summary className="min-h-11 cursor-pointer py-3 text-xs" style={{ color: "var(--text-secondary)" }}>
+          <summary className="min-h-11 cursor-pointer py-3 text-xs text-[var(--text-secondary)]">
             展開追蹤資訊
           </summary>
-          <pre className="max-h-72 overflow-auto rounded-md p-2 font-mono text-xs leading-snug" style={{ background: "var(--bg-hover)", color: "var(--text-secondary)" }}>
+          <pre className="max-h-72 overflow-auto rounded-md bg-[var(--bg-hover)] p-2 font-mono text-xs leading-snug text-[var(--text-secondary)]">
             {item.traceback_head}
           </pre>
         </details>
@@ -136,25 +136,25 @@ export default function SystemRecentErrorsPanel({
   };
 
   return (
-    <section className="rounded-md border" style={{ borderColor: "var(--border)" }}>
+    <section className="rounded-lg border border-[var(--border)] bg-[var(--bg-surface)]">
       <details>
         <summary className="flex min-h-14 cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-3">
           <span>
-            <span className="block text-sm font-semibold" style={{ color: "var(--text-primary)" }}>即時錯誤緩衝</span>
+            <span className="block text-sm font-semibold text-[var(--text-primary)]">即時錯誤緩衝</span>
           </span>
-          <span className="text-xs" style={{ color: "var(--text-secondary)" }}>展開查詢與清理</span>
+          <span className="text-xs text-[var(--text-secondary)]">展開查詢與清理</span>
         </summary>
-        <div className="space-y-3 border-t p-4" style={{ borderColor: "var(--border)" }}>
-          <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" onClick={() => void load()} disabled={loading} className="btn btn-ghost text-xs">
+        <div className="space-y-3 border-t border-[var(--border)] p-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={() => void load()} disabled={loading} className="btn btn-ghost w-full text-xs sm:w-auto">
               {loading ? "載入中…" : "重新整理"}
             </button>
-            <button type="button" onClick={() => void clear()} disabled={items.length === 0} className="btn-sm btn-danger-ghost">
+            <button type="button" onClick={() => void clear()} disabled={items.length === 0} className="btn-sm btn-danger-ghost w-full sm:w-auto">
               <Trash2 size={13} aria-hidden /> 清空緩衝
             </button>
           </div>
-          <form onSubmit={lookup} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <label htmlFor="observability-error-code" className="shrink-0 text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+          <form onSubmit={lookup} className="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
+            <label htmlFor="observability-error-code" className="shrink-0 text-xs font-medium text-[var(--text-secondary)]">
               錯誤代碼
             </label>
             <input
@@ -162,9 +162,9 @@ export default function SystemRecentErrorsPanel({
               value={lookupCode}
               onChange={(event) => setLookupCode(event.target.value)}
               placeholder="貼上使用者回報的錯誤代碼"
-              className="input min-w-0 flex-1 font-mono"
+              className="input min-w-0 font-mono"
             />
-            <button type="submit" disabled={lookupLoading} className="btn btn-primary">
+            <button type="submit" disabled={lookupLoading} className="btn btn-primary w-full sm:w-auto">
               <Search size={14} aria-hidden /> {lookupLoading ? "查詢中…" : "查詢"}
             </button>
           </form>
@@ -174,7 +174,7 @@ export default function SystemRecentErrorsPanel({
               <div className="flex justify-center py-4">
                 <LoadingState title="正在載入錯誤紀錄" compact plain />
               </div>
-            ) : <p className="py-4 text-center text-sm" style={{ color: "var(--text-muted)" }}>目前沒有錯誤紀錄。</p>
+            ) : <p className="py-4 text-center text-sm text-[var(--text-muted)]">目前沒有錯誤紀錄。</p>
           ) : (
             <div className="space-y-2">
               {items.map((item) => <ErrorRow key={`${item.error_id}-${item.first_seen}`} item={item} />)}
