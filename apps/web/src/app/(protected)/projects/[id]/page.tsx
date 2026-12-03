@@ -95,7 +95,11 @@ export default function ProjectDetailPage() {
     try {
       if (link.target_type === "survey") return await openSurveyFlow("email", link.target_id);
       if (link.target_type === "document") return await documentDraft(link.target_id);
-      if (link.target_type === "product_category") return router.push("/shop/council-orders");
+      if (link.target_type === "product_category") {
+        return router.push(
+          `/shop/council-orders?tab=orders&category_id=${encodeURIComponent(link.target_id)}`,
+        );
+      }
       if (link.target_type === "agency_entry") {
         const item = project.timeline.find(entry => entry.source_type === "agency_entry" && entry.label === link.title);
         if (!item) return void toast.info("這個行事曆項目沒有日期");

@@ -34,6 +34,7 @@ import type {
   EmailPreflightOut,
   EmailRecipientListOut,
   EmailRecipientVariableInput,
+  EmailSourceReference,
   EmailTemplateOut,
   EmailVariableDefinition,
   RecipientSelector,
@@ -58,12 +59,112 @@ import {
   type TemplateContent,
 } from "./emailComposeConfig";
 
+type EmailTemplateIntegration = {
+  recipientSource: string | null;
+  variableMapping: { key: string; label: string }[];
+};
+
+const RECIPIENT_SOURCE_LABELS: Record<string, string> = {
+  survey_responses: "問卷填答",
+  unpaid_orders: "未繳訂單",
+  class_representatives: "班級代表",
+  position_holders: "職位成員",
+  merchandise_winners: "校商入選投稿",
+  promotion_targets: "促銷指定對象",
+};
+
+function getTemplateIntegration(content: unknown): EmailTemplateIntegration | null {
+  if (!content || typeof content !== "object") return null;
+  const raw = (content as { integration?: unknown }).integration;
+  if (!raw || typeof raw !== "object") return null;
+  const integration = raw as {
+    recipient_source?: unknown;
+    variable_mapping?: unknown;
+  };
+  const variableMapping = Array.isArray(integration.variable_mapping)
+    ? integration.variable_mapping.flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const row = item as { key?: unknown; label?: unknown };
+        return typeof row.key === "string" && typeof row.label === "string"
+          ? [{ key: row.key, label: row.label }]
+          : [];
+      })
+    : [];
+  return {
+    recipientSource: typeof integration.recipient_source === "string"
+      ? integration.recipient_source
+      : null,
+    variableMapping,
+  };
+}
+
+function getTemplateVariableDefinitions(template: EmailTemplateOut): EmailVariableDefinition[] {
+  return Array.isArray(template.variable_definitions)
+    ? template.variable_definitions as EmailVariableDefinition[]
+    : [];
+}
+
+function inferRecipientSourceKind(
+  sourceRef: EmailSourceReference | null,
+  variableKeys: string[],
+): string | null {
+  if (sourceRef && Object.prototype.hasOwnProperty.call(RECIPIENT_SOURCE_LABELS, sourceRef.kind)) {
+    return sourceRef.kind;
+  }
+  const keys = new Set(variableKeys);
+  if (keys.has("order_details") && keys.has("order_count")) return "unpaid_orders";
+  if (keys.has("class_details") && keys.has("class_count")) return "class_representatives";
+  if (keys.has("職位") && keys.has("部門")) return "position_holders";
+  if (keys.has("中選品項") || keys.has("投稿品項")) return "merchandise_winners";
+  if (keys.has("優惠名稱") && keys.has("優惠內容")) return "promotion_targets";
+  return null;
+}
+
+function getInitialTemplateVariableMapping(
+  definitions: EmailVariableDefinition[],
+  integration: EmailTemplateIntegration | null,
+  rows: RecipientRow[],
+): Record<string, string> {
+  const availableKeys = new Set(rows.flatMap((row) => Object.keys(row.variables)));
+  return Object.fromEntries(definitions.map((definition) => {
+    const configuredKey = integration?.variableMapping.find((item) => item.key === definition.key)?.label;
+    const sourceKey = configuredKey && availableKeys.has(configuredKey)
+      ? configuredKey
+      : availableKeys.has(definition.key)
+        ? definition.key
+        : "";
+    return [definition.key, sourceKey];
+  }));
+}
+
+function mapRecipientRowsToTemplate(
+  rows: RecipientRow[],
+  definitions: EmailVariableDefinition[],
+  mapping: Record<string, string>,
+): RecipientRow[] {
+  return rows.map((row) => ({
+    ...row,
+    variables: {
+      ...row.variables,
+      ...Object.fromEntries(definitions.map((definition) => {
+        const sourceKey = mapping[definition.key];
+        return [
+          definition.key,
+          sourceKey ? row.variables[sourceKey] ?? definition.default_value ?? "" : definition.default_value ?? "",
+        ];
+      })),
+    },
+  }));
+}
+
 function ComposeInner() {
   const router = useRouter();
   const prompt = usePrompt();
   const searchParams = useSearchParams();
   const draftId = searchParams.get("draft");
   const [activeDraftId, setActiveDraftId] = useState<string | null>(draftId);
+  const [sourceRef, setSourceRef] = useState<EmailSourceReference | null>(null);
+  const [sourceRecipientVariableKeys, setSourceRecipientVariableKeys] = useState<string[]>([]);
   const requestedTemplateId = searchParams.get("template");
   const requestedListId = searchParams.get("list");
   const returnHref = safeReturnPath(searchParams.get("from"));
@@ -119,6 +220,8 @@ function ComposeInner() {
   const [recentMessageId, setRecentMessageId] = useState("");
   const [recipientLists, setRecipientLists] = useState<EmailRecipientListOut[]>([]);
   const [platformTemplateId, setPlatformTemplateId] = useState("");
+  const [templateVariableMapping, setTemplateVariableMapping] = useState<Record<string, string>>({});
+  const [templateMappingDirty, setTemplateMappingDirty] = useState(false);
   const [recipientListId, setRecipientListId] = useState("");
   const [attachments, setAttachments] = useState<EmailAttachmentOut[]>([]);
   const [retainedAttachmentIds, setRetainedAttachmentIds] = useState<string[]>([]);
@@ -183,10 +286,15 @@ function ComposeInner() {
   // 載入帳號同步草稿並完整還原內容與收件資料。
   useEffect(() => {
     setActiveDraftId(draftId);
-    if (!draftId) return;
+    if (!draftId) {
+      setSourceRef(null);
+      setSourceRecipientVariableKeys([]);
+      return;
+    }
     emailApi
       .getMessage(draftId)
       .then((m) => {
+        setSourceRef(m.source_ref ?? null);
         setSubject(m.subject);
         setHeading(m.heading);
         setPreviewText(m.preview_text ?? "");
@@ -221,6 +329,9 @@ function ComposeInner() {
           variables: { ...(r.variables as Record<string, string> ?? {}) },
           userId: (r.user_id as string | null | undefined) ?? undefined,
         }));
+        setSourceRecipientVariableKeys(Array.from(new Set(
+          rows.flatMap((row) => Object.keys(row.variables)),
+        )).sort((a, b) => a.localeCompare(b, "zh-TW")));
         setRecipientRows(rows);
       })
       .catch((e) => toast.error(apiErrorMessage(e, "載入草稿失敗")));
@@ -636,10 +747,28 @@ function ComposeInner() {
   };
 
   const applyPlatformTemplate = (id: string) => {
-    setPlatformTemplateId(id);
     const template = platformTemplates.find((item) => item.id === id);
-    if (!template) return;
+    setPlatformTemplateId(id);
+    setTemplateMappingDirty(false);
+    if (!template) {
+      setTemplateVariableMapping({});
+      return;
+    }
+    const integration = getTemplateIntegration(template.content);
+    if (
+      linkedRecipientSourceKind
+      && integration?.recipientSource
+      && integration.recipientSource !== linkedRecipientSourceKind
+    ) {
+      setPlatformTemplateId("");
+      setTemplateVariableMapping({});
+      toast.error(
+        `「${template.name}」適用於${RECIPIENT_SOURCE_LABELS[integration.recipientSource] ?? integration.recipientSource}名單，與目前草稿來源不符。`,
+      );
+      return;
+    }
     const content = template.content as EmailComposePayload;
+    const definitions = getTemplateVariableDefinitions(template);
     setSubject(content.subject ?? "");
     setHeading(content.heading ?? "");
     setPreviewText(content.preview_text ?? "");
@@ -656,11 +785,30 @@ function ComposeInner() {
     setCardRows(content.card_rows ?? []);
     setButtons(content.buttons ?? []);
     setBlocks(content.blocks ?? []);
-    setVariableDefinitions(template.variable_definitions as EmailVariableDefinition[] ?? []);
+    setVariableDefinitions(definitions);
     setConditionalRules(content.conditional_rules ?? []);
     setTrackOpens(content.track_opens ?? true);
     setTrackClicks(content.track_clicks ?? true);
+    if (availableRecipientVariableKeys.length > 0) {
+      const mapping = getInitialTemplateVariableMapping(definitions, integration, recipientRows);
+      const mappedRows = mapRecipientRowsToTemplate(recipientRows, definitions, mapping);
+      setTemplateVariableMapping(mapping);
+      setRecipientRows(mappedRows);
+      setPreviewVariables(mappedRows[previewRecipientIndex]?.variables ?? {});
+    } else {
+      setTemplateVariableMapping({});
+    }
     toast.success(`已套用平台範本：${template.name}`);
+  };
+
+  const applyTemplateVariableMapping = () => {
+    if (!selectedPlatformTemplate) return;
+    const definitions = getTemplateVariableDefinitions(selectedPlatformTemplate);
+    const mappedRows = mapRecipientRowsToTemplate(recipientRows, definitions, templateVariableMapping);
+    setRecipientRows(mappedRows);
+    setPreviewVariables(mappedRows[previewRecipientIndex]?.variables ?? {});
+    setTemplateMappingDirty(false);
+    toast.success("收件資料對應已更新");
   };
 
   const applyRecentMessage = async (id: string) => {
@@ -733,6 +881,61 @@ function ComposeInner() {
     (selector.org_ids?.length ?? 0) > 0 ||
     (selector.external_emails?.length ?? 0) > 0;
 
+  const selectedPlatformTemplate = platformTemplates.find((item) => item.id === platformTemplateId) ?? null;
+  const selectedTemplateIntegration = selectedPlatformTemplate
+    ? getTemplateIntegration(selectedPlatformTemplate.content)
+    : null;
+  const selectedTemplateVariables = selectedPlatformTemplate
+    ? getTemplateVariableDefinitions(selectedPlatformTemplate)
+    : [];
+  const availableRecipientVariableKeys = sourceRef
+    ? sourceRecipientVariableKeys
+    : Array.from(new Set(
+        recipientRows.flatMap((row) => Object.keys(row.variables)),
+      )).sort((a, b) => a.localeCompare(b, "zh-TW"));
+  const linkedRecipientSourceKind = inferRecipientSourceKind(sourceRef, availableRecipientVariableKeys);
+  const selectedTemplateSourceMismatch = Boolean(
+    linkedRecipientSourceKind
+      && selectedTemplateIntegration?.recipientSource
+      && selectedTemplateIntegration.recipientSource !== linkedRecipientSourceKind,
+  );
+  const sourceAwareTemplates = linkedRecipientSourceKind
+    ? platformTemplates.filter((template) => {
+        const source = getTemplateIntegration(template.content)?.recipientSource;
+        return !source || source === linkedRecipientSourceKind;
+      })
+    : platformTemplates;
+  const showTemplateVariableMapping = Boolean(
+    selectedPlatformTemplate
+      && selectedTemplateVariables.length > 0
+      && availableRecipientVariableKeys.length > 0,
+  );
+  const missingRequiredTemplateMappings = selectedTemplateVariables.filter((definition) =>
+    definition.required
+      && !String(definition.default_value ?? "").trim()
+      && !templateVariableMapping[definition.key],
+  );
+
+  const ensureTemplateIntegrationReady = (allowMissingRequiredMappings = false) => {
+    if (selectedTemplateSourceMismatch) {
+      const expected = RECIPIENT_SOURCE_LABELS[selectedTemplateIntegration?.recipientSource ?? ""]
+        ?? selectedTemplateIntegration?.recipientSource;
+      toast.error(`目前範本適用於${expected}名單，請選擇符合來源的範本。`);
+      return false;
+    }
+    if (templateMappingDirty) {
+      toast.error("請先更新收件資料對應");
+      return false;
+    }
+    if (!allowMissingRequiredMappings && missingRequiredTemplateMappings.length > 0) {
+      toast.error(
+        `請先對應必要欄位：${missingRequiredTemplateMappings.map((item) => item.label || item.key).join("、")}`,
+      );
+      return false;
+    }
+    return true;
+  };
+
   const savePlatformTemplate = async () => {
     const name = (await prompt({
       title: "另存平台範本",
@@ -743,10 +946,30 @@ function ComposeInner() {
     }))?.trim();
     if (!name) return;
     try {
+      const payload = buildPayload();
       const template = await emailApi.createTemplate({
         name,
         visibility: "private",
-        content: buildPayload(),
+        content: {
+          ...payload,
+          recipients: EMPTY_RECIPIENTS,
+          recipient_variables: [],
+          preview_variables: {},
+          preview_recipient: null,
+          template_id: null,
+          recipient_list_id: null,
+          integration: {
+            recipient_source: linkedRecipientSourceKind
+              ?? selectedTemplateIntegration?.recipientSource
+              ?? null,
+            variable_mapping: variableDefinitions
+              .filter((definition) => definition.key.trim())
+              .map((definition) => ({
+                key: definition.key,
+                label: templateVariableMapping[definition.key] || definition.key,
+              })),
+          },
+        },
         variable_definitions: variableDefinitions,
       });
       setPlatformTemplates((rows) => [template, ...rows]);
@@ -1044,6 +1267,7 @@ function ComposeInner() {
   };
 
   const handleTest = async () => {
+    if (!ensureTemplateIntegrationReady()) return;
     if (!validate(false)) return;
     setBusy(true);
     try {
@@ -1057,6 +1281,7 @@ function ComposeInner() {
   };
 
   const handleSaveDraft = async () => {
+    if (!ensureTemplateIntegrationReady(true)) return;
     setBusy(true);
     try {
       const payload = buildPayload();
@@ -1108,6 +1333,7 @@ function ComposeInner() {
   };
 
   const handleSchedule = async () => {
+    if (!ensureTemplateIntegrationReady()) return;
     if (!validate(true)) return;
     if (!scheduledAt) {
       toast.error("請選擇預約寄送時間");
@@ -1133,6 +1359,7 @@ function ComposeInner() {
 
   const doSend = async () => {
     setConfirmOpen(false);
+    if (!ensureTemplateIntegrationReady()) return;
     setBusy(true);
     try {
       if (activeDraftId) {
@@ -1156,6 +1383,7 @@ function ComposeInner() {
   };
 
   const handleSend = async () => {
+    if (!ensureTemplateIntegrationReady()) return;
     if (!validate(true)) return;
     setBusy(true);
     const result = await runPreflight();
@@ -1296,7 +1524,7 @@ function ComposeInner() {
                   onChange={(e) => applyPlatformTemplate(e.target.value)}
                 >
                   <option value="">選擇私人或組織共享範本…</option>
-                  {platformTemplates.map((template) => (
+                  {sourceAwareTemplates.map((template) => (
                     <option key={template.id} value={template.id}>
                       {template.is_favorite ? "★ " : ""}
                       {template.name}
@@ -1308,6 +1536,68 @@ function ComposeInner() {
                   另存平台範本
                 </button>
               </div>
+              {sourceRef && (
+                <p className="text-xs text-fg-muted!">
+                  目前草稿關聯「{sourceRef.label || sourceRef.kind}」。
+                </p>
+              )}
+              {linkedRecipientSourceKind && (
+                <p className="text-xs text-fg-muted!">
+                  名單來源：{RECIPIENT_SOURCE_LABELS[linkedRecipientSourceKind]}；範本清單已依來源篩選。
+                </p>
+              )}
+              {selectedTemplateSourceMismatch && (
+                <p role="alert" className="text-xs text-danger!">
+                  目前範本與收件名單來源不符，請重新選擇範本。
+                </p>
+              )}
+              {showTemplateVariableMapping && (
+                <fieldset className="space-y-3 rounded-lg border border-border! p-3">
+                  <legend className="px-1 text-xs font-medium text-fg-primary!">
+                    對應{RECIPIENT_SOURCE_LABELS[selectedTemplateIntegration?.recipientSource ?? ""] ?? "收件名單"}欄位
+                  </legend>
+                  <p className="text-xs text-fg-muted!">
+                    已依範本設定和相同欄位名稱預先對應。請核對變數要帶入的名單資料；未對應欄位會使用範本預設值。
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {selectedTemplateVariables.map((variable) => (
+                      <label key={variable.key} className="space-y-1 text-xs text-fg-muted!">
+                        <span>{variable.label || variable.key}{variable.required ? "（必要）" : ""}</span>
+                        <select
+                          className="input min-h-11 w-full"
+                          value={templateVariableMapping[variable.key] ?? ""}
+                          onChange={(event) => {
+                            setTemplateVariableMapping((current) => ({
+                              ...current,
+                              [variable.key]: event.target.value,
+                            }));
+                            setTemplateMappingDirty(true);
+                          }}
+                        >
+                          <option value="">使用範本預設值</option>
+                          {availableRecipientVariableKeys.map((key) => (
+                            <option key={key} value={key}>{key}</option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                  </div>
+                  {missingRequiredTemplateMappings.length > 0 && (
+                    <p role="status" className="text-xs text-warning!">
+                      尚未對應必要欄位：{missingRequiredTemplateMappings.map((item) => item.label || item.key).join("、")}
+                    </p>
+                  )}
+                  {templateMappingDirty && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary min-h-11"
+                      onClick={applyTemplateVariableMapping}
+                    >
+                      更新收件資料對應
+                    </button>
+                  )}
+                </fieldset>
+              )}
             </div>
             <div className="space-y-2">
               <label className="mb-1 block text-xs font-medium text-fg-muted!">
@@ -2123,6 +2413,7 @@ function ComposeInner() {
                 className="btn btn-ghost btn-sm"
                 disabled={busy}
                 onClick={async () => {
+                  if (!ensureTemplateIntegrationReady()) return;
                   try {
                     const result = await emailApi.testSample({
                       ...buildPayload(),

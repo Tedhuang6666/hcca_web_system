@@ -30,6 +30,7 @@ type StarterTemplate = {
   subject: string;
   body: string;
   variables: string[];
+  variableMapping?: Record<string, string>;
 };
 
 type TemplateContent = {
@@ -91,6 +92,11 @@ const STARTER_TEMPLATES: StarterTemplate[] = [
     subject: "商品訂單繳款提醒",
     body: "<p>{{ 姓名 }}同學您好：</p><p>以下訂單尚未記錄繳款：{{ 訂單明細 }}</p><p>待繳合計：{{ 待繳金額 }}，共 {{ 訂單數 }} 筆。</p>",
     variables: ["訂單明細", "待繳金額", "訂單數"],
+    variableMapping: {
+      訂單明細: "order_details",
+      待繳金額: "unpaid_total",
+      訂單數: "order_count",
+    },
   },
   {
     id: "class-payment",
@@ -100,6 +106,11 @@ const STARTER_TEMPLATES: StarterTemplate[] = [
     subject: "班級商品款項提醒",
     body: "<p>{{ 姓名 }}班代您好：</p><p>以下班級款項尚未由班聯確認：{{ 班級與未確認金額 }}</p><p>未確認合計：{{ 未確認合計 }}</p>",
     variables: ["班級與未確認金額", "未確認合計", "班級數"],
+    variableMapping: {
+      班級與未確認金額: "class_details",
+      未確認合計: "unpaid_total",
+      班級數: "class_count",
+    },
   },
   {
     id: "meeting",
@@ -197,7 +208,12 @@ export default function EmailTemplatesPage() {
     setSubject(starter.subject);
     setBody(starter.body);
     setSource(starter.source);
-    setVariables(starter.variables.map((key) => ({ key, label: key, required: false, default_value: "" })));
+    setVariables(starter.variables.map((key) => ({
+      key,
+      label: starter.variableMapping?.[key] ?? key,
+      required: false,
+      default_value: "",
+    })));
   };
 
   const updateVariable = (index: number, patch: Partial<VariableDefinition>) => {
