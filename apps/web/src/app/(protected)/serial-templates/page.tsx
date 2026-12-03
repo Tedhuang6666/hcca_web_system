@@ -223,12 +223,14 @@ export default function SerialTemplatesPage() {
                 onChange={e => { handleOrgChange(e.target.value); touchField("org_id"); }}
                 onBlur={() => touchField("org_id")}
                 className="w-full text-sm outline-none rounded-lg px-3 py-2 bg-elevated!"
+                aria-invalid={Boolean(showFErr("org_id"))}
+                aria-describedby={showFErr("org_id") ? "org-id-error" : undefined}
                 style={{ border: `1px solid ${showFErr("org_id") ? "var(--danger)" : "var(--border)"}` }}>
                 <option value="">選擇組織…</option>
                 {orgs.map(o => <option key={o.id} value={o.id}>{orgDisplayName(o, orgs)}</option>)}
               </select>
               {showFErr("org_id") && (
-                <p className="text-xs mt-1 text-danger!"  role="alert">請選擇組織</p>
+                <p id="org-id-error" className="text-xs mt-1 text-danger!" role="alert">請選擇組織</p>
               )}
             </div>
 
