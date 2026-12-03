@@ -2,7 +2,7 @@
 import { useState, useEffect, useReducer, useMemo, useCallback, useRef, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { RefreshCw, X } from "lucide-react";
+import { Loader2, RefreshCw, X } from "lucide-react";
 import { documentsApi } from "@/lib/api/documents";
 import { orgsApi, type OrgRead } from "@/lib/api/orgs";
 import { savedFiltersApi } from "@/lib/api/saved-filters";
@@ -1407,9 +1407,11 @@ export default function DocumentListClient({
             <button
               onClick={loadMore}
               disabled={loadingMore}
+              aria-busy={loadingMore}
               className="btn btn-ghost text-sm px-6 border! border-border!"
               >
-              {loadingMore ? "載入中…" : "載入更多"}
+              {loadingMore && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+              <span>{loadingMore ? "載入中…" : "載入更多"}</span>
             </button>
           )}
         </div>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { Loader2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { documentsApi } from "@/lib/api/documents";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -158,8 +159,9 @@ export default function DocumentSearch({ initialDocs = [] }: { initialDocs?: Doc
         </table>
       ) : null}
       {!loading && hasMore && <div className="administrative-pagination">
-        <button type="button" className="administrative-button" disabled={loadingMore} onClick={() => void loadMore()}>
-          {loadingMore ? "載入中…" : "載入更多公文"}
+        <button type="button" className="administrative-button" disabled={loadingMore} aria-busy={loadingMore} onClick={() => void loadMore()}>
+          {loadingMore && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}
+          <span>{loadingMore ? "載入中…" : "載入更多公文"}</span>
         </button>
       </div>}
     </div>
