@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Database,
+  ExternalLink,
   Inbox,
   Lock,
   Mail,
@@ -175,7 +176,11 @@ export default function SystemDiagnosticsPanel() {
                     {version.github ? (
                       <>
                         <p className="mt-2 font-mono text-lg font-bold text-[var(--text-primary)]">{version.github.version ?? "版本計算中"}</p>
-                        <a href={version.github.url ?? undefined} target="_blank" rel="noreferrer" className="mt-2 block font-mono text-base font-semibold text-[var(--primary-text)] hover:underline">{version.github.short_sha}</a>
+                        <a href={version.github.url ?? undefined} target="_blank" rel="noreferrer" className="mt-2 block font-mono text-base font-semibold text-[var(--primary-text)] hover:underline">
+                          {version.github.short_sha}
+                          <ExternalLink size={13} aria-hidden="true" className="ml-1 inline-block align-[-0.15em]" />
+                          <span className="sr-only">（另開分頁）</span>
+                        </a>
                         <p className="mt-2 line-clamp-2 text-xs text-[var(--text-secondary)]">{version.github.message}</p>
                         <p className="mt-1 text-xs text-[var(--text-secondary)]">推送時間：{version.github.pushed_at ? new Date(version.github.pushed_at).toLocaleString() : "—"}</p>
                       </>

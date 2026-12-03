@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { apiUrl } from "@/lib/config";
 
 export type PartnerPromoImage = {
@@ -86,8 +86,8 @@ export default function PartnerPromoCarousel({
           href={apiUrl(activeImage.image_url)}
           target="_blank"
           rel="noreferrer"
-          aria-label={`開啟${businessName}宣傳圖 ${safeActiveIndex + 1}`}
-          className="block"
+          aria-label={`開啟${businessName}宣傳圖 ${safeActiveIndex + 1}（另開分頁）`}
+          className="relative block"
         >
           <Image
             key={activeImage.id}
@@ -99,6 +99,11 @@ export default function PartnerPromoCarousel({
             loading="lazy"
             sizes="(min-width: 640px) 384px, calc(100vw - 2rem)"
             className="h-52 w-full object-contain sm:h-64"
+          />
+          <ExternalLink
+            aria-hidden="true"
+            size={15}
+            className="absolute right-2 top-2 rounded bg-elevated! p-0.5 text-fg-primary!"
           />
         </a>
         {images.length > 1 && (

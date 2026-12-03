@@ -39,7 +39,7 @@ describe("HomeCalendar", () => {
     );
 
     expect(screen.getByRole("heading", { name: "重要日程" })).toBeInTheDocument();
-    const subscribe = screen.getByRole("link", { name: "訂閱到 Google 日曆" });
+    const subscribe = screen.getByRole("link", { name: "訂閱到 Google 日曆（另開分頁）" });
     expect(new URL(subscribe.getAttribute("href") ?? "").searchParams.get("cid")).toMatch(
       /^webcal:\/\/.+\/agencies\/calendar\.ics$/,
     );
@@ -125,8 +125,8 @@ describe("HomeCalendar", () => {
 
     const links = screen.getAllByRole("link", { name: /加到 Google 日曆/ });
     expect(links).toHaveLength(2);
-    expect(links[0]).toHaveAccessibleName("加到 Google 日曆：跨日活動（12/07 16:00–17:00）");
-    expect(links[1]).toHaveAccessibleName("加到 Google 日曆：跨日活動（12/08 16:00–17:00）");
+    expect(links[0]).toHaveAccessibleName("加到 Google 日曆：跨日活動（12/07 16:00–17:00）（另開分頁）");
+    expect(links[1]).toHaveAccessibleName("加到 Google 日曆：跨日活動（12/08 16:00–17:00）（另開分頁）");
     expect(links[0]).not.toHaveTextContent("加到 Google 日曆");
     expect(new URL(links[0].getAttribute("href") ?? "").searchParams.get("dates"))
       .toBe("20261207T080000Z/20261207T090000Z");

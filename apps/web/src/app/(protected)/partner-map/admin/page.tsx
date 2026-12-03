@@ -5,7 +5,7 @@ import NumberInput from "@/components/ui/NumberInput";
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { toast } from "sonner";
-import { CheckCircle, Image as ImageIcon, MapPin, Pencil, Plus, RefreshCw, Save, ShieldCheck, Store, Tag, Trash2, XCircle } from "lucide-react";
+import { CheckCircle, ExternalLink, Image as ImageIcon, MapPin, Pencil, Plus, RefreshCw, Save, ShieldCheck, Store, Tag, Trash2, XCircle } from "lucide-react";
 import { partnerMapApi, ApiError } from "@/lib/api";
 import { apiUrl } from "@/lib/config";
 import type {
@@ -620,7 +620,8 @@ export default function PartnerMapAdminPage() {
                       target="_blank"
                       rel="noreferrer"
                       >
-                      開啟 Google Maps ↗
+                      開啟 Google Maps <ExternalLink size={12} aria-hidden="true" />
+                      <span className="sr-only">（另開分頁）</span>
                     </a>
                   )}
                   <div className="mt-2 flex gap-2">

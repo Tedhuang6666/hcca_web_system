@@ -216,6 +216,7 @@ function DetailPanel({
               target="_blank"
               rel="noreferrer">
               前往合作頁 <ExternalLink size={15} aria-hidden="true" />
+              <span className="sr-only">（另開分頁）</span>
             </a>
           )}
           {business.listing_type === "online" && (
@@ -235,7 +236,7 @@ function DetailPanel({
                 )}
                 {business.instagram_handle && (
                   <a className="flex items-center gap-2 hover:underline" href={instagramUrl(business.instagram_handle)} target="_blank" rel="noreferrer">
-                    <AtSign size={14} aria-hidden="true" /> @{business.instagram_handle.replace(/^@/, "")} <ExternalLink size={12} aria-hidden="true" />
+                    <AtSign size={14} aria-hidden="true" /> @{business.instagram_handle.replace(/^@/, "")} <ExternalLink size={12} aria-hidden="true" /><span className="sr-only">（另開分頁）</span>
                   </a>
                 )}
                 {business.line_id && (
@@ -304,7 +305,7 @@ function DetailPanel({
                     href={location.google_maps_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location.address)}`}
                     target="_blank"
                     rel="noreferrer">
-                    在 Google 地圖開啟 <ExternalLink size={12} aria-hidden="true" />
+                    在 Google 地圖開啟 <ExternalLink size={12} aria-hidden="true" /><span className="sr-only">（另開分頁）</span>
                   </a>
                 </div>
               ))}
@@ -388,9 +389,9 @@ function RecommendedDetailPanel({
         {formatBusinessHours(vendor.business_hours) && <p className="text-xs text-fg-muted!">{formatBusinessHours(vendor.business_hours)}</p>}
         {(vendor.website_url || vendor.social_url || vendor.google_maps_url || vendor.menu_url) && (
           <div className="flex flex-wrap gap-2">
-            {(vendor.website_url || vendor.social_url) && <a className="btn btn-secondary w-fit" href={externalUrl(vendor.website_url || vendor.social_url || "")} target="_blank" rel="noreferrer">前往網站 <ExternalLink size={15} aria-hidden="true" /></a>}
-            {vendor.google_maps_url && <a className="btn btn-secondary w-fit" href={vendor.google_maps_url} target="_blank" rel="noreferrer">開啟地圖 <ExternalLink size={15} aria-hidden="true" /></a>}
-            {vendor.menu_url && <a className="btn btn-secondary w-fit" href={vendor.menu_url} target="_blank" rel="noreferrer">查看菜單 <ExternalLink size={15} aria-hidden="true" /></a>}
+            {(vendor.website_url || vendor.social_url) && <a className="btn btn-secondary w-fit" href={externalUrl(vendor.website_url || vendor.social_url || "")} target="_blank" rel="noreferrer">前往網站 <ExternalLink size={15} aria-hidden="true" /><span className="sr-only">（另開分頁）</span></a>}
+            {vendor.google_maps_url && <a className="btn btn-secondary w-fit" href={vendor.google_maps_url} target="_blank" rel="noreferrer">開啟地圖 <ExternalLink size={15} aria-hidden="true" /><span className="sr-only">（另開分頁）</span></a>}
+            {vendor.menu_url && <a className="btn btn-secondary w-fit" href={vendor.menu_url} target="_blank" rel="noreferrer">查看菜單 <ExternalLink size={15} aria-hidden="true" /><span className="sr-only">（另開分頁）</span></a>}
           </div>
         )}
         {vendor.hygiene_verified && <p className="text-xs font-semibold text-success!">衛生檢驗資訊已確認</p>}

@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { ExternalLink, Loader2 } from "lucide-react";
 import AnimatedDownloadButton from "@/components/ui/AnimatedDownloadButton";
 import CopyButton from "@/components/ui/CopyButton";
 import Modal from "@/components/ui/Modal";
@@ -506,7 +506,8 @@ function QuestionInput({
         <SurveyMarkdown markdown={question.question_text} className="text-sm" />
         {placeholder && (
           <a href={placeholder} target="_blank" rel="noreferrer" className="btn btn-ghost inline-flex text-xs">
-            開啟影片
+            <ExternalLink aria-hidden="true" size={13} />
+            開啟影片<span className="sr-only">（另開分頁）</span>
           </a>
         )}
       </div>

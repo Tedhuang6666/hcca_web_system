@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { FileImage } from "lucide-react";
+import { ExternalLink, FileImage } from "lucide-react";
 import { toast } from "sonner";
 
 import AnimatedFileUpload from "@/components/ui/AnimatedFileUpload";
@@ -127,7 +127,7 @@ export function ReviewRow({
               href={uploadUrl(file.url)}
               target="_blank"
               rel="noreferrer"
-              className="block"
+              className="relative block"
             >
               {isPreviewableImage(file) ? (
                 <AuthenticatedPreviewImage
@@ -143,6 +143,12 @@ export function ReviewRow({
                   <FileImage size={28} />
                 </div>
               )}
+              <ExternalLink
+                aria-hidden="true"
+                size={14}
+                className="absolute right-1 top-1 rounded bg-elevated! p-0.5 text-fg-primary!"
+              />
+              <span className="sr-only">（另開分頁）</span>
             </a>
             <div className="mt-2 flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate font-medium" title={file.filename}>

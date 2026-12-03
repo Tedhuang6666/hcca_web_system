@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarPlus, ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight, ExternalLink, Star } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import PublicLoadFailure from "@/components/site/PublicLoadFailure";
@@ -40,7 +40,7 @@ function EventTime({ event }: { event: CalendarEventOut }) {
 }
 
 function calendarActionLabel(title: string, date: string, time?: string) {
-  return `加到 Google 日曆：${title}（${date}${time ? ` ${time}` : ""}）`;
+  return `加到 Google 日曆：${title}（${date}${time ? ` ${time}` : ""}）（另開分頁）`;
 }
 
 function timeSlotOccurrences(event: CalendarEventOut, month: string) {
@@ -122,6 +122,8 @@ export default function HomeCalendar({ events, firstMonth }: {
         <div className="campus-calendar-subscribe">
           <a href={googleSubscribeUrl(icsUrl)} target="_blank" rel="noopener noreferrer">
             <CalendarPlus size={16} aria-hidden />訂閱到 Google 日曆
+            <ExternalLink size={13} aria-hidden="true" className="ml-1 inline-block align-[-0.15em]" />
+            <span className="sr-only">（另開分頁）</span>
           </a>
           <a href={icsUrl}>iCal</a>
         </div>
@@ -230,7 +232,24 @@ export default function HomeCalendar({ events, firstMonth }: {
                       {event.url ? <Link href={event.url}>{event.title}</Link> : <strong>{event.title}</strong>}
                       {event.related_links && event.related_links.length > 0 && (
                         <div className="campus-calendar-subscribe">
-                          {event.related_links.map((link) => <a key={`${link.url}:${link.label}`} href={link.url} {...(/^https?:\/\//.test(link.url) ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{link.label}</a>)}
+                          {event.related_links.map((link) => {
+                            const opensNewTab = /^https?:\/\//.test(link.url);
+                            return (
+                              <a
+                                key={`${link.url}:${link.label}`}
+                                href={link.url}
+                                {...(opensNewTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                              >
+                                {link.label}
+                                {opensNewTab && (
+                                  <>
+                                    <ExternalLink size={12} aria-hidden="true" />
+                                    <span className="sr-only">（另開分頁）</span>
+                                  </>
+                                )}
+                              </a>
+                            );
+                          })}
                         </div>
                       )}
                     </div>
@@ -248,6 +267,7 @@ export default function HomeCalendar({ events, firstMonth }: {
                                 aria-label={calendarActionLabel(event.title, calendarDateRange(day), `${startTime}–${endTime}`)}
                                 target="_blank" rel="noopener noreferrer">
                                 <CalendarPlus size={18} aria-hidden />
+                                <ExternalLink size={12} aria-hidden="true" className="absolute right-0.5 top-0.5" />
                               </a>
                             );
                           })
@@ -262,6 +282,7 @@ export default function HomeCalendar({ events, firstMonth }: {
                             )}
                             target="_blank" rel="noopener noreferrer">
                             <CalendarPlus size={18} aria-hidden />
+                            <ExternalLink size={12} aria-hidden="true" className="absolute right-0.5 top-0.5" />
                           </a>
                         )}
                       </div>

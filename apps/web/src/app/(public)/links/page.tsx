@@ -55,6 +55,7 @@ export default async function LinksPage() {
                       )}
                     </span>
                     <ArrowUpRight size={18} className="shrink-0 text-[var(--primary-text)]" aria-hidden />
+                    <span className="sr-only">（另開分頁）</span>
                   </a>
                 ))}
               </div>

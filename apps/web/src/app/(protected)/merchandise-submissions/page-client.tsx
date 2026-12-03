@@ -5,6 +5,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
   Clock3,
+  ExternalLink,
   CheckCircle2,
   Download,
   ArrowLeftRight,
@@ -138,8 +139,8 @@ function UploadBox({
                   href={uploadUrl(file.url)}
                   target="_blank"
                   rel="noreferrer"
-                  className="shrink-0 overflow-hidden rounded border border-border!"
-                  aria-label={`預覽 ${file.filename}`}
+                  className="relative shrink-0 overflow-hidden rounded border border-border!"
+                  aria-label={`預覽 ${file.filename}（另開分頁）`}
                 >
                   {/* Uploaded files use runtime storage URLs, so Next image optimization cannot be applied. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -147,6 +148,11 @@ function UploadBox({
                     src={uploadUrl(file.url)}
                     alt={`${file.filename} 預覽`}
                     className="h-14 w-14 object-cover"
+                  />
+                  <ExternalLink
+                    aria-hidden="true"
+                    size={14}
+                    className="absolute right-1 top-1 rounded bg-elevated! p-0.5 text-fg-primary!"
                   />
                 </a>
               ) : (
@@ -214,7 +220,7 @@ function TemplateGallery({
             href={uploadUrl(template.url)}
             target="_blank"
             rel="noreferrer"
-            className="group overflow-hidden rounded-lg border p-3 border-border!"
+            className="group relative overflow-hidden rounded-lg border p-3 border-border!"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -224,10 +230,16 @@ function TemplateGallery({
               decoding="async"
               className="max-h-[34rem] w-full object-contain bg-elevated!"
             />
+            <ExternalLink
+              aria-hidden="true"
+              size={15}
+              className="absolute right-5 top-5 rounded bg-elevated! p-0.5 text-fg-primary!"
+            />
             <span className="mt-3 flex items-center justify-between gap-2 text-sm font-semibold">
               {template.label}
               <Download size={16} />
             </span>
+            <span className="sr-only">（另開分頁）</span>
           </a>
         ))}
       </div>
@@ -548,7 +560,7 @@ export default function MerchandiseSubmissionsPageClient({
                       href={uploadUrl(file.url)}
                       target="_blank"
                       rel="noreferrer"
-                      className="overflow-hidden rounded-lg border p-2 text-xs border-border!"
+                      className="relative overflow-hidden rounded-lg border p-2 text-xs border-border!"
                     >
                       {isPreviewableImage(file) ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
@@ -564,9 +576,15 @@ export default function MerchandiseSubmissionsPageClient({
                           <FileText size={28} />
                         </div>
                       )}
+                      <ExternalLink
+                        aria-hidden="true"
+                        size={14}
+                        className="absolute right-3 top-3 rounded bg-elevated! p-0.5 text-fg-primary!"
+                      />
                       <span className="mt-2 block truncate font-medium">
                         {file.filename}
                       </span>
+                      <span className="sr-only">（另開分頁）</span>
                     </a>
                   ))}
                 </div>

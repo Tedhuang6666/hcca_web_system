@@ -293,7 +293,7 @@
 .campus-calendar-priority { display: inline-flex; align-items: center; gap: 0.25rem; margin: 0 0 0.2rem; color: var(--public-accent-text); font-size: 0.6875rem; font-weight: 700; line-height: 1.4; }
 .campus-calendar-list li a:not(.campus-calendar-add):hover { color: var(--public-accent-text); text-decoration: underline; text-underline-offset: 0.25em; }
 .campus-calendar-event-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem; }
-.campus-calendar-add { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; border-radius: 50%; color: var(--public-secondary); text-decoration: none; }
+.campus-calendar-add { position: relative; display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; border-radius: 50%; color: var(--public-secondary); text-decoration: none; }
 .campus-calendar-add:hover { color: var(--public-accent-text); background: var(--public-soft); }
 .campus-calendar-add:focus-visible { outline: 2px solid var(--public-accent-text); outline-offset: 2px; }
 @media (min-width: 900px) {

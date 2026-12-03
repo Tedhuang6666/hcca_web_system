@@ -2,6 +2,7 @@
 
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { ExternalLink } from "lucide-react";
 
 import { API_BASE } from "@/lib/config";
 import remarkBreaks from "@/lib/remarkBreaks";
@@ -41,6 +42,8 @@ export default function AnnouncementMarkdown({
           a: ({ href, children }) => (
             <a href={href} target="_blank" rel="noreferrer">
               {children}
+              <ExternalLink size={13} aria-hidden="true" className="ml-1 inline-block align-[-0.15em]" />
+              <span className="sr-only">（另開分頁）</span>
             </a>
           ),
           img: ({ src, alt }) => {

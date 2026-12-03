@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
-import { History, Lock, Monitor, Smartphone, Undo2, X } from "lucide-react";
+import { ExternalLink, History, Lock, Monitor, Smartphone, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import CopyButton from "@/components/ui/CopyButton";
@@ -279,11 +279,13 @@ export default function ElectionCountPage({ params }: { params: Promise<{ id: st
               {item.label}
             </button>
           ))}
-          <Link className="btn btn-secondary btn-sm" target="_blank" href={`/live/elections/${shareRef}`} aria-label="公開看板">
-            <Monitor size={15} />
+          <Link className="btn btn-secondary btn-sm" target="_blank" href={`/live/elections/${shareRef}`} aria-label="公開看板（另開分頁）">
+            <Monitor aria-hidden="true" size={15} />
+            <ExternalLink aria-hidden="true" size={11} />
           </Link>
-          <Link className="btn btn-secondary btn-sm" target="_blank" href={`/live/elections/${shareRef}/vertical`} aria-label="IG 直式版">
-            <Smartphone size={15} />
+          <Link className="btn btn-secondary btn-sm" target="_blank" href={`/live/elections/${shareRef}/vertical`} aria-label="IG 直式版（另開分頁）">
+            <Smartphone aria-hidden="true" size={15} />
+            <ExternalLink aria-hidden="true" size={11} />
           </Link>
           <CopyButton
             className="btn btn-secondary btn-sm"

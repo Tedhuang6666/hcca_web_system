@@ -1534,6 +1534,7 @@ export default function PublicSiteAdminPage() {
                         className="btn btn-sm btn-ghost"
                       >
                         <ArrowUpRight size={14} aria-hidden /> 查看文章
+                        <span className="sr-only">（另開分頁）</span>
                       </a>
                     )}
                     <button type="button" className="btn btn-sm btn-ghost" onClick={() => startEditPage(page)}>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ExternalLink } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiErrorMessage, shopApi, shopSheetApi } from "@/lib/api";
 import type { ProductCategoryOut, ProductOut, ShopSheetConfig, ShopSheetRowOut, ShopSheetSourceOut } from "@/lib/types";
@@ -133,7 +134,10 @@ export default function ShopSheetImportPanel({ categories }: { categories: Produ
             <button type="button" className="btn btn-secondary min-h-11" disabled={busy} onClick={() => void act(source, "enable")}>{source.enabled ? "停用自動同步" : "啟用自動同步"}<span className="sr-only">：{source.name}</span></button>
             <button type="button" className="btn btn-ghost min-h-11" disabled={busy} onClick={() => edit(source)}>編輯設定<span className="sr-only">：{source.name}</span></button>
             <button type="button" className="btn btn-ghost min-h-11" onClick={() => { setSelectedSource(source.id); setOffset(0); }}>查看結果<span className="sr-only">：{source.name}</span></button>
-            <a className="btn btn-ghost min-h-11" href={`https://docs.google.com/spreadsheets/d/${source.spreadsheet_id}/edit`} target="_blank" rel="noreferrer">開啟試算表</a>
+            <a className="btn btn-ghost min-h-11" href={`https://docs.google.com/spreadsheets/d/${source.spreadsheet_id}/edit`} target="_blank" rel="noreferrer">
+              開啟試算表 <ExternalLink size={14} aria-hidden="true" />
+              <span className="sr-only">（另開分頁）</span>
+            </a>
           </div>
         </li>)}
       </ul>}

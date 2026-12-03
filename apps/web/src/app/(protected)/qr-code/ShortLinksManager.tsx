@@ -269,6 +269,7 @@ export default function ShortLinksManager({
                       </div>
                       <a className="short-link-url" href={shortUrl(link.slug)} target="_blank" rel="noreferrer">
                         {shortUrl(link.slug)} <ExternalLink size={13} aria-hidden="true" />
+                        <span className="sr-only">（另開分頁）</span>
                       </a>
                       <p className="short-link-target"><span>導向</span>{link.target_url}</p>
                     </div>

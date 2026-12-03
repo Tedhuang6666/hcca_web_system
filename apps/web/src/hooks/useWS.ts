@@ -11,6 +11,7 @@ export interface WsMessage {
 type Subscriber = {
   onMessage: (message: WsMessage) => void;
   onAuthError?: () => void;
+  onConnectionError?: () => void;
 };
 
 type SharedConnection = {
@@ -42,6 +43,12 @@ function clearReconnect(connection: SharedConnection) {
 function notifyAuthError(connection: SharedConnection) {
   for (const subscriber of connection.subscribers) {
     subscriber.onAuthError?.();
+  }
+}
+
+function notifyConnectionError(connection: SharedConnection) {
+  for (const subscriber of connection.subscribers) {
+    subscriber.onConnectionError?.();
   }
 }
 
@@ -146,8 +153,8 @@ function connectShared(connection: SharedConnection) {
         return;
       }
     } else if (connection.retries > 6) {
-      // 連續多次仍失敗：放棄（通常是網路問題或長時間無法連線）
-      notifyAuthError(connection);
+      // 一般網路／伺服器錯誤耗盡重試時，不要誤報成驗證失敗。
+      notifyConnectionError(connection);
       return;
     }
 
@@ -203,24 +210,29 @@ function sendToRoom(room: string, data: unknown) {
  * @param room        房間 ID，例如 `org:${orgId}` 或 `doc:${docId}`
  * @param onMessage   收到訊息的 callback
  * @param enabled     是否啟用（預設 true）
- * @param onAuthError token 過期且 refresh 失敗時呼叫（可選）
+ * @param onAuthError token 或明確驗證／授權錯誤時呼叫（可選）
+ * @param onConnectionError 一般連線重試耗盡時呼叫（可選）
  */
 export function useWS(
   room: string | null | undefined,
   onMessage: (msg: WsMessage) => void,
   enabled = true,
   onAuthError?: () => void,
+  onConnectionError?: () => void,
 ) {
   const stableCallback = useRef(onMessage);
   stableCallback.current = onMessage;
   const stableAuthError = useRef(onAuthError);
   stableAuthError.current = onAuthError;
+  const stableConnectionError = useRef(onConnectionError);
+  stableConnectionError.current = onConnectionError;
 
   useEffect(() => {
     if (!room || !enabled) return;
     return subscribe(room, {
       onMessage: (message) => stableCallback.current(message),
       onAuthError: () => stableAuthError.current?.(),
+      onConnectionError: () => stableConnectionError.current?.(),
     });
   }, [room, enabled]);
 

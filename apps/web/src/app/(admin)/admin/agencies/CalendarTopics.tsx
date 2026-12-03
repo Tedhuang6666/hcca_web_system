@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Plus, Save, Trash2 } from "lucide-react";
+import { ExternalLink, Plus, Save, Trash2 } from "lucide-react";
 
 import { Field, TextInput, Toggle } from "@/components/site/PublicSiteAdminFields";
 import { agenciesApi, announcementsApi, apiErrorMessage, projectsApi } from "@/lib/api";
@@ -81,7 +81,7 @@ export default function CalendarTopics({ agencyId, topics, onSaved }: {
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-secondary" disabled={links.length >= 20} onClick={() => setLinks([...links, { label: "", url: "" }])}><Plus size={16} aria-hidden />新增連結</button>
           <button type="button" className="btn btn-secondary" disabled={links.length >= 20} onClick={() => void loadAnnouncements()}>選擇既有公告</button>
-          <Link className="btn btn-secondary" href="/announcements/new" target="_blank">建立公告</Link>
+          <Link className="btn btn-secondary" href="/announcements/new" target="_blank"><ExternalLink size={14} aria-hidden="true" />建立公告<span className="sr-only">（另開分頁）</span></Link>
         </div>
         {announcements && <Field label="選擇公開公告"><select className="input" value="" onChange={(event) => {
           const selected = announcements.find((item) => item.id === event.target.value);

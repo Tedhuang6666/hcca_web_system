@@ -59,9 +59,9 @@ function VendorDetail({ vendor, onClose }: { vendor: VendorDetail; onClose: () =
         <p className="mt-1 whitespace-pre-wrap text-fg-secondary!">{vendor.ordering_instructions || "請直接聯絡商家確認訂購方式。"}</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        {vendor.google_maps_url && <a className="btn btn-secondary" href={vendor.google_maps_url} target="_blank" rel="noreferrer"><MapPin size={15} aria-hidden="true" />Google Maps</a>}
-        {vendor.menu_url && <a className="btn btn-secondary" href={vendor.menu_url} target="_blank" rel="noreferrer"><Menu size={15} aria-hidden="true" />查看菜單</a>}
-        {vendor.website_url && <a className="btn btn-secondary" href={vendor.website_url} target="_blank" rel="noreferrer"><ExternalLink size={15} aria-hidden="true" />官方網站</a>}
+        {vendor.google_maps_url && <a className="btn btn-secondary" href={vendor.google_maps_url} target="_blank" rel="noreferrer"><MapPin size={15} aria-hidden="true" />Google Maps <ExternalLink size={13} aria-hidden="true" /><span className="sr-only">（另開分頁）</span></a>}
+        {vendor.menu_url && <a className="btn btn-secondary" href={vendor.menu_url} target="_blank" rel="noreferrer"><Menu size={15} aria-hidden="true" />查看菜單 <ExternalLink size={13} aria-hidden="true" /><span className="sr-only">（另開分頁）</span></a>}
+        {vendor.website_url && <a className="btn btn-secondary" href={vendor.website_url} target="_blank" rel="noreferrer"><ExternalLink size={15} aria-hidden="true" />官方網站<span className="sr-only">（另開分頁）</span></a>}
       </div>
       <section>
         {vendor.menus.length > 0 && (
@@ -71,7 +71,7 @@ function VendorDetail({ vendor, onClose }: { vendor: VendorDetail; onClose: () =
               {vendor.menus.map((menu) => (
                 <a
                   key={menu.id}
-                  className="group overflow-hidden rounded-md border border-border!"
+                  className="group relative overflow-hidden rounded-md border border-border!"
                   href={menuHref(menu.url)}
                   target="_blank"
                   rel="noreferrer"
@@ -99,6 +99,12 @@ function VendorDetail({ vendor, onClose }: { vendor: VendorDetail; onClose: () =
                       </div>
                     </div>
                   )}
+                  <ExternalLink
+                    aria-hidden="true"
+                    size={14}
+                    className="absolute right-2 top-2 rounded bg-elevated! p-0.5 text-fg-primary!"
+                  />
+                  <span className="sr-only">（另開分頁）</span>
                 </a>
               ))}
             </div>

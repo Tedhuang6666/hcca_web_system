@@ -38,6 +38,7 @@ export default function PublicSiteWorkspaceHeader({ loading, onRefresh }: {
             >
               <Eye size={16} aria-hidden /> 預覽官網
               <ArrowUpRight size={15} aria-hidden />
+              <span className="sr-only">（另開分頁）</span>
             </a>
           </div>
         </div>

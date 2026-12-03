@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ImagePlus, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ExternalLink, ImagePlus, Plus, Save, Trash2 } from "lucide-react";
 import { siteApi } from "@/lib/api";
 import { usePermissions } from "@/hooks/usePermissions";
 import { uploadUrl } from "@/lib/config";
@@ -132,7 +132,7 @@ export default function GalleryAdminPage() {
   return <div className="gallery-admin">
     <header className="gallery-admin-heading">
       <div><Link href="/admin/public-site">公開網站工作台</Link><h1>活動影像管理</h1></div>
-      <div><Link className="btn btn-ghost" href="/gallery" target="_blank">預覽影像紀事</Link>
+      <div><Link className="btn btn-ghost" href="/gallery" target="_blank"><ExternalLink aria-hidden="true" size={14} />預覽影像紀事<span className="sr-only">（另開分頁）</span></Link>
         <button type="button" className="btn btn-primary" disabled={loading || busy || uploading || !dirty} onClick={() => void save()}><Save size={17} aria-hidden />{busy ? "發布中…" : "發布變更"}</button></div>
     </header>
     {error && <div role="alert" className="gallery-admin-error">{error}

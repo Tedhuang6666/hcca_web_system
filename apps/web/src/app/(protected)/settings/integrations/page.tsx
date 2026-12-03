@@ -283,6 +283,7 @@ export default function IntegrationsPage() {
               >
                 <ExternalLink size={13} aria-hidden={true} />
                 開啟 Google Tasks
+                <span className="sr-only">（另開分頁）</span>
               </a>
             </>
           )}
