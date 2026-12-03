@@ -4,7 +4,12 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import Modal from "@/components/ui/Modal";
 import { adminApi, apiErrorMessage, emailApi } from "@/lib/api";
-import type { PositionSummary, SurveyQuestionOut, SurveyResponseAdminItem } from "@/lib/types";
+import type {
+  EmailTemplateOut,
+  PositionSummary,
+  SurveyQuestionOut,
+  SurveyResponseAdminItem,
+} from "@/lib/types";
 import {
   answerableQuestions,
   buildFollowUpRecipients,
@@ -24,6 +29,7 @@ export type DraftContext = {
 };
 
 type FollowUpProps = DraftContext & {
+  surveyId: string;
   surveyTitle: string;
   questions: SurveyQuestionOut[];
   responses: SurveyResponseAdminItem[];
@@ -31,6 +37,23 @@ type FollowUpProps = DraftContext & {
 };
 
 const OPTION_TYPES = new Set(["single", "multiple", "ranking"]);
+
+type SurveyTemplateVariable = {
+  key: string;
+  label?: string;
+  required?: boolean;
+  default_value?: string;
+};
+
+type SurveyTemplateContent = {
+  subject?: unknown;
+  heading?: unknown;
+  body?: unknown;
+  integration?: {
+    recipient_source?: unknown;
+    variable_mapping?: { key: string; label: string }[];
+  };
+};
 
 function todayIso(): string {
   const now = new Date();
@@ -90,7 +113,7 @@ function RecipientPreview({ recipients }: { recipients: FollowUpRecipient[] }) {
   );
 }
 
-export function SurveyEmailModal({ surveyTitle, questions, responses, onClose, onDraftCreated, returnTo }: FollowUpProps) {
+export function SurveyEmailModal({ surveyId, surveyTitle, questions, responses, onClose, onDraftCreated, returnTo }: FollowUpProps) {
   const variables = useMemo(() => surveyVariables(questions), [questions]);
   const filterQuestions = useMemo(
     () => answerableQuestions(questions).filter(question => OPTION_TYPES.has(question.question_type)),
@@ -99,19 +122,56 @@ export function SurveyEmailModal({ surveyTitle, questions, responses, onClose, o
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const [filterQuestionId, setFilterQuestionId] = useState("");
   const [filterValue, setFilterValue] = useState("");
+  const [templates, setTemplates] = useState<EmailTemplateOut[] | null>(null);
+  const [templateLoadError, setTemplateLoadError] = useState(false);
+  const [templateReload, setTemplateReload] = useState(0);
+  const [selectedTemplateId, setSelectedTemplateId] = useState("");
+  const [templateMapping, setTemplateMapping] = useState<Record<string, string>>({});
   const { creating, create } = useCreateDraft({ onDraftCreated, returnTo });
+
+  useEffect(() => {
+    let active = true;
+    setTemplates(null);
+    setTemplateLoadError(false);
+    emailApi.listTemplates()
+      .then(rows => { if (active) setTemplates(rows); })
+      .catch(() => {
+        if (!active) return;
+        setTemplates([]);
+        setTemplateLoadError(true);
+      });
+    return () => { active = false; };
+  }, [templateReload]);
+
+  const surveyTemplates = useMemo(
+    () => (templates ?? []).filter(template =>
+      (template.content as SurveyTemplateContent).integration?.recipient_source === "survey_responses"),
+    [templates],
+  );
+  const selectedTemplate = surveyTemplates.find(template => template.id === selectedTemplateId) ?? null;
+  const templateContent = selectedTemplate?.content as SurveyTemplateContent | undefined;
+  const templateVariables = (selectedTemplate?.variable_definitions ?? []) as SurveyTemplateVariable[];
 
   const selected = useMemo(
     () => variables.filter(variable => selectedKeys.has(variable.key)),
     [variables, selectedKeys],
   );
+  const mappedKeys = new Set(Object.values(templateMapping).filter(Boolean));
+  const sourceSelection = selectedTemplate
+    ? variables.filter(variable => mappedKeys.has(variable.key))
+    : selected;
   const { recipients, unreachable } = useMemo(() => {
     const filter: SurveyAnswerFilter = filterQuestionId && filterValue
       ? { questionId: filterQuestionId, value: filterValue }
       : null;
-    return buildFollowUpRecipients(responses, questions, selected, filter);
-  }, [responses, questions, selected, filterQuestionId, filterValue]);
+    return buildFollowUpRecipients(responses, questions, sourceSelection, filter);
+  }, [responses, questions, sourceSelection, filterQuestionId, filterValue]);
   const filterOptions = filterQuestions.find(question => question.id === filterQuestionId)?.options ?? [];
+  const missingRequiredVariables = selectedTemplate
+    ? templateVariables.filter(variable => variable.required
+      && !String(variable.default_value ?? "").trim()
+      && !templateMapping[variable.key])
+    : [];
 
   const toggle = (key: string) => setSelectedKeys(current => {
     const next = new Set(current);
@@ -119,6 +179,58 @@ export function SurveyEmailModal({ surveyTitle, questions, responses, onClose, o
     else next.add(key);
     return next;
   });
+
+  const selectTemplate = (templateId: string) => {
+    setSelectedTemplateId(templateId);
+    const template = surveyTemplates.find(row => row.id === templateId);
+    if (!template) {
+      setTemplateMapping({});
+      return;
+    }
+    const content = template.content as SurveyTemplateContent;
+    const definitions = template.variable_definitions as SurveyTemplateVariable[];
+    setTemplateMapping(Object.fromEntries(definitions.map(definition => {
+      const hint = content.integration?.variable_mapping?.find(item => item.key === definition.key)?.label;
+      const source = variables.find(variable => variable.key === hint)
+        ?? variables.find(variable => variable.key === definition.key);
+      return [definition.key, source?.key ?? ""];
+    })));
+  };
+
+  const createSurveyDraft = () => {
+    const draft = buildSurveyEmailDraft(surveyTitle, recipients, selectedTemplate ? [] : selected);
+    draft.source_ref = { kind: "survey_responses", id: surveyId, label: surveyTitle };
+    if (selectedTemplate) {
+      const mappedRecipients = recipients.map(recipient => ({
+        user_id: recipient.user_id,
+        email: recipient.email,
+        name: recipient.name,
+        variables: Object.fromEntries(templateVariables.map(variable => [
+          variable.key,
+          templateMapping[variable.key]
+            ? recipient.variables?.[templateMapping[variable.key]] ?? ""
+            : variable.default_value ?? "",
+        ])),
+      }));
+      draft.subject = typeof templateContent?.subject === "string" ? templateContent.subject : draft.subject;
+      draft.heading = typeof templateContent?.heading === "string" ? templateContent.heading : surveyTitle;
+      draft.body = typeof templateContent?.body === "string" ? templateContent.body : draft.body;
+      draft.template_id = selectedTemplate.id;
+      draft.variable_definitions = templateVariables.map(variable => ({
+        key: variable.key,
+        label: variable.label || variable.key,
+        required: Boolean(variable.required),
+        default_value: variable.default_value ?? "",
+      }));
+      draft.default_variables = Object.fromEntries(templateVariables
+        .filter(variable => variable.default_value)
+        .map(variable => [variable.key, variable.default_value ?? ""]));
+      draft.recipient_variables = mappedRecipients;
+      draft.preview_variables = mappedRecipients[0]?.variables ?? {};
+      draft.preview_recipient = mappedRecipients[0] ?? null;
+    }
+    void create(draft);
+  };
 
   return (
     <Modal
@@ -134,8 +246,8 @@ export function SurveyEmailModal({ surveyTitle, questions, responses, onClose, o
           <button
             type="button"
             className="btn btn-primary min-h-11"
-            disabled={creating || recipients.length === 0}
-            onClick={() => { void create(buildSurveyEmailDraft(surveyTitle, recipients, selected)); }}
+            disabled={creating || recipients.length === 0 || missingRequiredVariables.length > 0}
+            onClick={createSurveyDraft}
           >
             {creating ? "建立中…" : "建立寄信草稿"}
           </button>
@@ -143,6 +255,29 @@ export function SurveyEmailModal({ surveyTitle, questions, responses, onClose, o
       )}
     >
       <div className="space-y-5">
+        <div className="space-y-2">
+          <label className="block space-y-1 text-xs text-fg-muted!">
+            <span>套用問卷信件範本</span>
+            <select
+              className="input min-h-11 w-full"
+              value={selectedTemplateId}
+              disabled={templates === null}
+              onChange={event => selectTemplate(event.target.value)}
+            >
+              <option value="">不使用範本，從空白內容建立</option>
+              {surveyTemplates.map(template => <option key={template.id} value={template.id}>{template.name}</option>)}
+            </select>
+          </label>
+          {templates === null && <p className="text-xs text-fg-muted!" aria-live="polite">載入範本中…</p>}
+          {templateLoadError && (
+            <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-warning!">
+              <span>範本載入失敗，仍可建立空白草稿。</span>
+              <button type="button" className="btn btn-ghost min-h-11" onClick={() => setTemplateReload(value => value + 1)}>
+                重新載入
+              </button>
+            </div>
+          )}
+        </div>
         {filterQuestions.length > 0 && (
           <fieldset className="grid gap-3 sm:grid-cols-2">
             <legend className="mb-2 text-sm font-medium text-fg-primary!">收件對象</legend>
@@ -174,28 +309,55 @@ export function SurveyEmailModal({ surveyTitle, questions, responses, onClose, o
             )}
           </fieldset>
         )}
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium text-fg-primary!">帶入信件的答案</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {variables.map(variable => (
-              <label key={variable.key} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-fg-secondary!">
-                <input
-                  type="checkbox"
-                  checked={selectedKeys.has(variable.key)}
-                  onChange={() => toggle(variable.key)}
-                />
-                <span className="min-w-0 break-words">{variable.key}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        {selectedTemplate ? (
+          <fieldset className="space-y-3">
+            <legend className="mb-2 text-sm font-medium text-fg-primary!">對應範本變數與問卷題目</legend>
+            <p className="text-xs text-fg-muted!">只會把你選定的答案帶入草稿；未對應的非必要欄位使用範本預設值。</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {templateVariables.map(variable => (
+                <label key={variable.key} className="block space-y-1 text-xs text-fg-muted!">
+                  <span>{variable.label || variable.key}{variable.required ? "（必要）" : ""}</span>
+                  <select
+                    className="input min-h-11 w-full"
+                    value={templateMapping[variable.key] ?? ""}
+                    onChange={event => setTemplateMapping(current => ({ ...current, [variable.key]: event.target.value }))}
+                  >
+                    <option value="">使用範本預設值</option>
+                    {variables.map(source => <option key={source.key} value={source.key}>{source.key}</option>)}
+                  </select>
+                </label>
+              ))}
+            </div>
+            {missingRequiredVariables.length > 0 && (
+              <p role="alert" className="text-xs text-danger!">
+                請對應必要欄位：{missingRequiredVariables.map(variable => variable.label || variable.key).join("、")}
+              </p>
+            )}
+          </fieldset>
+        ) : (
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-fg-primary!">帶入信件的答案</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {variables.map(variable => (
+                <label key={variable.key} className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-fg-secondary!">
+                  <input
+                    type="checkbox"
+                    checked={selectedKeys.has(variable.key)}
+                    onChange={() => toggle(variable.key)}
+                  />
+                  <span className="min-w-0 break-words">{variable.key}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <RecipientPreview recipients={recipients} />
       </div>
     </Modal>
   );
 }
 
-export function SurveyPositionModal({ surveyTitle, questions, responses, onClose, onDraftCreated, returnTo }: FollowUpProps) {
+export function SurveyPositionModal({ surveyId, surveyTitle, questions, responses, onClose, onDraftCreated, returnTo }: FollowUpProps) {
   const sourceQuestions = useMemo(() => answerableQuestions(questions), [questions]);
   const [positions, setPositions] = useState<PositionSummary[] | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -261,7 +423,9 @@ export function SurveyPositionModal({ surveyTitle, questions, responses, onClose
         className="btn btn-primary min-h-11"
         disabled={creating}
         onClick={() => {
-          void create(buildSurveyEmailDraft(surveyTitle, assigned, [], [{ key: "錄取職位", label: "錄取職位" }]));
+          const draft = buildSurveyEmailDraft(surveyTitle, assigned, [], [{ key: "錄取職位", label: "錄取職位" }]);
+          draft.source_ref = { kind: "survey_responses", id: surveyId, label: surveyTitle };
+          void create(draft);
         }}
       >
         {creating ? "建立中…" : `寄錄取通知給 ${assigned.length} 位`}

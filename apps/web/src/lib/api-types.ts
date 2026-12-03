@@ -19163,6 +19163,7 @@ export interface components {
              * @default true
              */
             show_system_footer: boolean;
+            source_ref?: components["schemas"]["EmailSourceReference"] | null;
             /** Subject */
             subject: string;
             /** Template Id */
@@ -19314,6 +19315,7 @@ export interface components {
              * @default true
              */
             show_system_footer: boolean;
+            source_ref?: components["schemas"]["EmailSourceReference"] | null;
             /** Subject */
             subject: string;
             /** Template Id */
@@ -19421,6 +19423,7 @@ export interface components {
             sender_name: string | null;
             /** Show System Footer */
             show_system_footer: boolean;
+            source_ref?: components["schemas"]["EmailSourceReference"] | null;
             /** Status */
             status: string;
             /** Subject */
@@ -19467,6 +19470,7 @@ export interface components {
             sender_id: string | null;
             /** Sender Name */
             sender_name: string | null;
+            source_ref?: components["schemas"]["EmailSourceReference"] | null;
             /** Status */
             status: string;
             /** Subject */
@@ -19541,6 +19545,7 @@ export interface components {
             scheduled_at?: string | null;
             /** Show System Footer */
             show_system_footer?: boolean | null;
+            source_ref?: components["schemas"]["EmailSourceReference"] | null;
             /** Subject */
             subject?: string | null;
             /** Template Id */
@@ -19898,6 +19903,7 @@ export interface components {
              * @default true
              */
             show_system_footer: boolean;
+            source_ref?: components["schemas"]["EmailSourceReference"] | null;
             /** Subject */
             subject: string;
             /** Template Id */
@@ -19916,6 +19922,21 @@ export interface components {
             track_opens: boolean;
             /** Variable Definitions */
             variable_definitions?: components["schemas"]["EmailVariableDefinition"][];
+        };
+        /** EmailSourceReference */
+        EmailSourceReference: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "survey_responses" | "unpaid_orders" | "class_representatives" | "position_holders" | "merchandise_winners" | "promotion_targets" | "product_category" | "document";
+            /** Label */
+            label: string;
         };
         /** EmailTemplateOut */
         EmailTemplateOut: {

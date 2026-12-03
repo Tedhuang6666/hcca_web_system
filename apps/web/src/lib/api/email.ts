@@ -106,7 +106,12 @@ export const emailApi = {
     description?: string;
     visibility: "private" | "org";
     org_id?: string | null;
-    content: Partial<EmailComposePayload>;
+    content: Partial<EmailComposePayload> & {
+      integration?: {
+        recipient_source: string | null;
+        variable_mapping: { key: string; label: string }[];
+      };
+    };
     variable_definitions: EmailComposePayload["variable_definitions"];
     is_favorite?: boolean;
   }) => post<EmailTemplateOut>("/email/templates", body),

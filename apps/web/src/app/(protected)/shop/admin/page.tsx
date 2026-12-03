@@ -4,7 +4,7 @@ import ShopSheetImportPanel from "@/components/shop/ShopSheetImportPanel";
 import LinkToProjectAction from "@/components/projects/LinkToProjectAction";
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import ShopWorkflowNav from "@/components/shop/ShopWorkflowNav";
 import { AlertTriangle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -65,6 +65,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export default function ShopAdminPage() {
+  const router = useRouter();
   const { can } = usePermissions();
   const searchParams = useSearchParams();
   const requestedView = searchParams.get("view");
@@ -115,6 +116,25 @@ export default function ShopAdminPage() {
     const url = new URL("/shop", window.location.origin);
     url.searchParams.set("product", id);
     return url.toString();
+  };
+  const activeCategoryProduct = cat
+    ? allProducts.find((item) => item.status === "active" && (
+      item.category_id === cat.id
+      || seriesList.some(seriesItem => seriesItem.category_id === cat.id && seriesItem.id === item.series_id)
+    ))
+    : undefined;
+  const createPreorderAnnouncement = () => {
+    if (!cat || !activeCategoryProduct || !can("announcement:create")) return;
+    const params = new URLSearchParams({
+      source_category: cat.id,
+      category_name: cat.name,
+      title: `${cat.name}｜開放預購`,
+      link_url: `/shop?product=${encodeURIComponent(activeCategoryProduct.id)}`,
+      link_label: "前往預購",
+    });
+    const saleEnd = activeCategoryProduct.effective_sale_end ?? activeCategoryProduct.sale_end;
+    if (saleEnd && Date.parse(saleEnd) > Date.now()) params.set("expires_at", saleEnd);
+    router.push(`/announcements/new?${params.toString()}`);
   };
 
   // Modal
@@ -382,8 +402,22 @@ export default function ShopAdminPage() {
       <div className="flex flex-wrap gap-2">
         <MiniBtn tone="primary" onClick={() => setCatModal({ initial: cat })}>編輯商品分類</MiniBtn>
         <MiniBtn tone="primary" onClick={() => setProductModal({ initial: null, seriesId: null })}>新增商品</MiniBtn>
+        {can("announcement:create") && (
+          <button
+            type="button"
+            className="btn btn-secondary min-h-11 px-3 text-xs"
+            disabled={!activeCategoryProduct}
+            onClick={createPreorderAnnouncement}
+            title={!activeCategoryProduct ? "分類內需要有上架商品，才能帶入訂購連結" : undefined}
+          >
+            建立預購公告草稿
+          </button>
+        )}
         <LinkToProjectAction targetType="product_category" targetId={cat.id} />
       </div>
+      {can("announcement:create") && !activeCategoryProduct && (
+        <p className="text-xs text-fg-muted!">分類內尚無上架商品；上架後即可帶入訂購連結。</p>
+      )}
     </div>
   ) : (
     <div className="p-5 space-y-4">

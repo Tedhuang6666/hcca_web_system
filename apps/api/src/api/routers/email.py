@@ -131,6 +131,21 @@ class EmailRecipientVariableInput(BaseModel):
     variables: dict[str, str] = Field(default_factory=dict)
 
 
+class EmailSourceReference(BaseModel):
+    kind: Literal[
+        "survey_responses",
+        "unpaid_orders",
+        "class_representatives",
+        "position_holders",
+        "merchandise_winners",
+        "promotion_targets",
+        "product_category",
+        "document",
+    ]
+    id: uuid.UUID
+    label: str = Field(min_length=1, max_length=200)
+
+
 class EmailComposePayload(BaseModel):
     """寄信內容（預覽 / 草稿 / 寄送共用）。"""
 
@@ -165,6 +180,7 @@ class EmailComposePayload(BaseModel):
     attachment_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
     track_opens: bool = True
     track_clicks: bool = True
+    source_ref: EmailSourceReference | None = None
     idempotency_key: str | None = Field(default=None, max_length=100)
 
 
@@ -206,6 +222,7 @@ class EmailMessageUpdate(BaseModel):
     attachment_ids: list[uuid.UUID] | None = Field(default=None, max_length=20)
     track_opens: bool | None = None
     track_clicks: bool | None = None
+    source_ref: EmailSourceReference | None = None
 
 
 class RecipientPreviewOut(BaseModel):
@@ -234,6 +251,7 @@ class EmailMessageOut(BaseModel):
     template_id: uuid.UUID | None
     track_opens: bool
     track_clicks: bool
+    source_ref: EmailSourceReference | None = None
 
 
 class EmailMessageDetailOut(EmailMessageOut):
@@ -470,7 +488,10 @@ def _apply_compose(msg: EmailMessage, payload: EmailComposePayload) -> None:
     msg.subject = payload.subject
     msg.body = payload.body
     msg.template = "generic"
-    msg.context = _build_context(payload, conditional_rules)
+    context = _build_context(payload, conditional_rules)
+    if payload.source_ref is not None:
+        context["_source_ref"] = payload.source_ref.model_dump(mode="json")
+    msg.context = context
     msg.recipient_spec = _spec_from_selector(payload.recipients)
     if payload.recipient_list_id:
         msg.recipient_spec["recipient_list_id"] = str(payload.recipient_list_id)
@@ -618,6 +639,13 @@ def _recipient_preview(msg: EmailMessage) -> list[str]:
 
 
 def _to_out(msg: EmailMessage, sender_name: str | None) -> EmailMessageOut:
+    source_ref_data = (msg.context or {}).get("_source_ref")
+    try:
+        source_ref = (
+            EmailSourceReference.model_validate(source_ref_data) if source_ref_data else None
+        )
+    except (TypeError, ValueError):
+        source_ref = None
     return EmailMessageOut(
         id=msg.id,
         sender_id=msg.sender_id,
@@ -634,6 +662,7 @@ def _to_out(msg: EmailMessage, sender_name: str | None) -> EmailMessageOut:
         template_id=msg.template_id,
         track_opens=msg.track_opens,
         track_clicks=msg.track_clicks,
+        source_ref=source_ref,
     )
 
 
@@ -1013,6 +1042,8 @@ async def update_message(
     if body.body is not None:
         msg.body = body.body
     ctx = dict(msg.context or {})
+    if body.source_ref is not None:
+        ctx["_source_ref"] = body.source_ref.model_dump(mode="json")
     if body.heading is not None:
         ctx["heading"] = body.heading
     for key in (

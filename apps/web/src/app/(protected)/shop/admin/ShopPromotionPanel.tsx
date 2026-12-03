@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { apiErrorMessage, shopApi } from "@/lib/api";
+import { apiErrorMessage, emailApi, shopApi } from "@/lib/api";
 import ShopTargetPicker, { targetIdentifiers } from "@/components/shop/ShopTargetPicker";
+import { usePermissions } from "@/hooks/usePermissions";
+import { emailDraft } from "@/lib/email-drafts";
 import type {
   ProductOut,
   ProductCategoryOut,
@@ -77,6 +80,8 @@ function isCategoryFreePromotion(promotion: ShopPromotionOut) {
 }
 
 export default function ShopPromotionPanel() {
+  const router = useRouter();
+  const { can } = usePermissions();
   const [promotions, setPromotions] = useState<ShopPromotionOut[]>([]);
   const [products, setProducts] = useState<ProductOut[]>([]);
   const [categories, setCategories] = useState<ProductCategoryOut[]>([]);
@@ -86,6 +91,7 @@ export default function ShopPromotionPanel() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [creatingEmailForId, setCreatingEmailForId] = useState<string | null>(null);
   const [deletingPromotionId, setDeletingPromotionId] = useState<string | null>(null);
   const formSectionRef = useRef<HTMLElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -113,10 +119,70 @@ export default function ShopPromotionPanel() {
 
   useEffect(() => { void load(); }, [load]);
 
+  const createPromotionEmailDraft = async (promotion: ShopPromotionOut, benefitLabel: string) => {
+    const variables = {
+      優惠名稱: promotion.name,
+      優惠內容: promotion.description?.trim() || benefitLabel,
+    };
+    const targetEmail = promotion.target_email?.trim().toLowerCase() ?? "";
+    const externalEmails = new Set<string>();
+    for (const target of promotion.target_users ?? []) {
+      const email = target.email?.trim();
+      if (!email || (promotion.target_user_id && email.toLowerCase() === targetEmail)) continue;
+      externalEmails.add(email);
+    }
+    if (!promotion.target_user_id && promotion.target_email?.trim()) {
+      externalEmails.add(promotion.target_email.trim());
+    }
+
+    const recipients = [
+      ...(promotion.target_user_id
+        ? [{ user_id: promotion.target_user_id, email: null, name: null, variables }]
+        : []),
+      ...[...externalEmails].map((email) => ({ user_id: null, email, name: null, variables })),
+    ];
+    if (recipients.length === 0) {
+      toast.error("這項優惠沒有可寄送的指定帳號或電子郵件");
+      return;
+    }
+
+    setCreatingEmailForId(promotion.id);
+    try {
+      const message = await emailApi.createMessage(emailDraft({
+        subject: `【${promotion.name}】優惠通知`,
+        source_ref: { kind: "promotion_targets", id: promotion.id, label: promotion.name },
+        heading: promotion.name,
+        preview_text: "您有一份指定優惠資訊。",
+        body: "<p>您好：</p><p>您有一份指定優惠：{{ 優惠名稱 }}</p><p>{{ 優惠內容 }}</p>",
+        recipients: {
+          user_ids: promotion.target_user_id ? [promotion.target_user_id] : [],
+          position_ids: [],
+          org_ids: [],
+          external_emails: [...externalEmails],
+          include_all: false,
+          include_school: false,
+        },
+        variable_definitions: [
+          { key: "優惠名稱", label: "優惠名稱", required: true, default_value: "" },
+          { key: "優惠內容", label: "優惠內容", required: true, default_value: "" },
+        ],
+        recipient_variables: recipients,
+        preview_variables: recipients[0]?.variables ?? {},
+        preview_recipient: recipients[0] ?? null,
+      }));
+      toast.success("優惠通知草稿已建立");
+      router.push(`/email?draft=${encodeURIComponent(message.id)}`);
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "建立優惠通知草稿失敗"));
+    } finally {
+      setCreatingEmailForId(null);
+    }
+  };
+
   const save = async () => {
     const targets = targetIdentifiers(form.target_identifiers);
     if (targets.length > 500 || targets.some((identifier) => !/^(?:[0-9]{1,20}|[^\s@]+@[^\s@]+)$/u.test(identifier) || identifier.length > 255)) {
-      toast.error("請確認可使用帳號名單：最多 500 人，姓名請先搜尋並選取，批次輸入僅接受學號或 電子郵件地址。");
+      toast.error("請確認可使用帳號名單：最多 500 人，姓名請先搜尋並選取，批次輸入僅接受學號或電子郵件地址。");
       return;
     }
     if (!form.name.trim()) {
@@ -366,7 +432,7 @@ export default function ShopPromotionPanel() {
               disabled={saving} max={500}
               onChange={(identifiers) => update("target_identifiers", identifiers.join("\n"))}
               help={form.discount_type === "category_free"
-                ? "限名單帳號使用；支援姓名搜尋、學號與 電子郵件地址批次輸入。"
+                ? "限名單帳號使用；支援姓名搜尋、學號與電子郵件地址批次輸入。"
                 : "留空表示不限帳號。學號可預先指定；電子郵件地址須已註冊。"} />
           </div>
           {form.discount_type !== "category_free" && <>
@@ -560,6 +626,11 @@ export default function ShopPromotionPanel() {
                   return user.email ?? "指定帳號";
                 }).join("、")
                 : promotion.target_email || "所有可使用帳號";
+              const hasEmailTargets = Boolean(
+                promotion.target_user_id
+                || promotion.target_email
+                || targetUsers.some((user) => user.email),
+              );
               const benefitLabel = isCategoryFreePromotion(promotion)
                 ? "分類免費券 · 全品項與規格加價全免 · 不限次數"
                 : promotion.discount_type === "price_override"
@@ -596,6 +667,16 @@ export default function ShopPromotionPanel() {
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                    {(can("email:send") || can("email:send_bulk") || can("admin:all")) && hasEmailTargets && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary min-h-11 text-xs"
+                        disabled={creatingEmailForId !== null}
+                        onClick={() => { void createPromotionEmailDraft(promotion, benefitLabel); }}
+                      >
+                        {creatingEmailForId === promotion.id ? "建立中…" : "寄優惠通知"}
+                      </button>
+                    )}
                     {promotion.is_active && (
                       <button className="btn btn-ghost min-h-11 text-xs" onClick={() => deactivate(promotion)} disabled={saving || deletingPromotionId !== null}>
                         停用

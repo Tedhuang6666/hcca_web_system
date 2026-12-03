@@ -138,13 +138,22 @@ export default function MerchandiseSubmissionsAdminPage() {
     });
     setEmailing(true);
     try {
-      const message = await emailApi.createMessage(buildSurveyEmailDraft(
+      const draft = buildSurveyEmailDraft(
         "校商投稿",
         recipients,
         [],
         [{ key: "投稿品項", label: "投稿品項" }],
         "感謝您參與校商投稿。",
-      ));
+      );
+      const sourceSubmission = filteredSubmissions[0];
+      if (sourceSubmission) {
+        draft.source_ref = {
+          kind: "merchandise_winners",
+          id: sourceSubmission.id,
+          label: "校商投稿篩選結果",
+        };
+      }
+      const message = await emailApi.createMessage(draft);
       toast.success("寄信草稿已建立");
       router.push(`/email?draft=${encodeURIComponent(message.id)}`);
     } catch (error) {

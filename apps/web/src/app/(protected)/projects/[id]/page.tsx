@@ -208,6 +208,7 @@ export default function ProjectDetailPage() {
 
       {surveyFlow?.kind === "email" && (
         <SurveyEmailModal
+          surveyId={surveyFlow.survey.id}
           surveyTitle={surveyFlow.survey.title}
           questions={surveyFlow.survey.questions}
           responses={surveyFlow.responses}
@@ -218,6 +219,7 @@ export default function ProjectDetailPage() {
       )}
       {surveyFlow?.kind === "positions" && (
         <SurveyPositionModal
+          surveyId={surveyFlow.survey.id}
           surveyTitle={surveyFlow.survey.title}
           questions={surveyFlow.survey.questions}
           responses={surveyFlow.responses}

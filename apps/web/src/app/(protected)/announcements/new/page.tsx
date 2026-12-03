@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { announcementsApi, apiErrorMessage } from "@/lib/api";
@@ -37,6 +37,16 @@ type AnnouncementDraft = {
 
 export default function NewAnnouncementPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const sourceCategoryId = searchParams.get("source_category") ?? "";
+  const sourceCategoryName = searchParams.get("category_name")?.slice(0, 200) ?? "";
+  const sourceTitle = searchParams.get("title")?.slice(0, 200) ?? "";
+  const sourceLinkUrl = searchParams.get("link_url") ?? "";
+  const sourceLinkLabel = searchParams.get("link_label")?.slice(0, 60) ?? "";
+  const sourceExpiresAt = searchParams.get("expires_at") ?? "";
+  const hasFutureSourceExpiry = Number.isFinite(Date.parse(sourceExpiresAt))
+    && Date.parse(sourceExpiresAt) > Date.now();
+  const sourcePresetApplied = useRef(false);
   const { can } = usePermissions();
   const [title, setTitle] = useState("");
   const [markdown, setMarkdown] = useState("");
@@ -64,6 +74,18 @@ export default function NewAnnouncementPage() {
     initialPublishedAt.current = current;
     setPublishedAt((value) => value || current);
   }, []);
+  useEffect(() => {
+    if (!sourceCategoryId || sourcePresetApplied.current) return;
+    sourcePresetApplied.current = true;
+    setTitle(sourceTitle || `${sourceCategoryName}｜開放預購`);
+    setMarkdown("商品已開放預購，歡迎選購。");
+    const internalLink = sourceLinkUrl.startsWith("/") && !sourceLinkUrl.startsWith("//")
+      ? sourceLinkUrl
+      : "";
+    setLinkUrl(internalLink);
+    setLinkLabel(internalLink ? sourceLinkLabel || "前往預購" : "");
+    setExpiresAt(hasFutureSourceExpiry ? toDateTimeLocalValue(sourceExpiresAt) : "");
+  }, [hasFutureSourceExpiry, sourceCategoryId, sourceCategoryName, sourceExpiresAt, sourceLinkLabel, sourceLinkUrl, sourceTitle]);
   const draftValue = useMemo<AnnouncementDraft>(() => ({
     title,
     markdown,
@@ -90,7 +112,7 @@ export default function NewAnnouncementPage() {
     toast.info("已復原未送出的公告草稿");
   }, []);
   const { clearDraft, flushDraft } = useDraftAutosave({
-    key: "announcements:new",
+    key: sourceCategoryId ? `announcements:category:${sourceCategoryId}` : "announcements:new",
     value: draftValue,
     onRestore: restoreDraft,
     isEmpty: useCallback((draft: AnnouncementDraft) => (
@@ -172,6 +194,11 @@ export default function NewAnnouncementPage() {
         <h1 className="text-xl font-semibold">新增公告</h1>
         <Link href="/announcements" className="btn btn-ghost">取消</Link>
       </div>
+      {sourceCategoryName && (
+        <p className="text-sm text-fg-secondary!" role="status">
+          已從「{sourceCategoryName}」帶入預購標題、訂購連結{hasFutureSourceExpiry ? "與截止時間" : ""}；檢查內容後再儲存草稿。
+        </p>
+      )}
 
       <input
         value={title}

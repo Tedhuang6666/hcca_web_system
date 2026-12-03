@@ -317,6 +317,7 @@ export type {
   EmailRecipientListPayload,
   EmailRecipientListUpdate,
   EmailRecipientVariableInput,
+  EmailSourceReference,
   EmailRequest,
   EmailSampleTestPayload,
   EmailTemplateOut,

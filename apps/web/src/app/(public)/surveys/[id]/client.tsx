@@ -1107,6 +1107,7 @@ function StatsView({
     <div className="space-y-4">
       {followUp === "email" && (
         <SurveyEmailModal
+          surveyId={surveyId}
           surveyTitle={surveyTitle}
           questions={questions}
           responses={responses}
@@ -1115,6 +1116,7 @@ function StatsView({
       )}
       {followUp === "positions" && (
         <SurveyPositionModal
+          surveyId={surveyId}
           surveyTitle={surveyTitle}
           questions={questions}
           responses={responses}

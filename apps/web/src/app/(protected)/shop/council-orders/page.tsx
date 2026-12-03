@@ -88,7 +88,9 @@ export default function CouncilOrdersPage() {
     || permissions.has("finance:view");
   const canViewAdvancedStats = hasAdminPermission || permissions.has("shop:manage");
   const workflowAccess = { manage: canViewAdvancedStats, confirm: canConfirmClassPayment, report: canViewClassPaymentReport };
-  const requestedTab = useSearchParams().get("tab");
+  const searchParams = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const requestedCategoryId = searchParams.get("category_id") ?? "";
   const [selectedTab, setTab] = useState<Tab>(() => (requestedTab as Tab | null) ?? "summary");
   const tab = (shopWorkflowSteps("council", workflowAccess).find((item) => item.key === selectedTab)?.key ?? "summary") as Tab;
   const hasOrderFilters = ["summary", "receipts", "quantities", "orders", "analytics"].includes(tab);
@@ -102,7 +104,7 @@ export default function CouncilOrdersPage() {
   // 篩選
   const [grade, setGrade] = useState("");
   const [classId, setClassId] = useState("");
-  const [categoryId, setCategoryId] = useState("");
+  const [categoryId, setCategoryId] = useState(requestedCategoryId);
   const [receiptCategoryId, setReceiptCategoryId] = useState("");
   const [productId, setProductId] = useState("");
   const [isPaid, setIsPaid] = useState("");
@@ -508,7 +510,15 @@ export default function CouncilOrdersPage() {
         );
       }
 
-      const draft = await emailApi.createMessage(buildPaymentReminderDraft(kind, recipients));
+      const reminderDraft = buildPaymentReminderDraft(kind, recipients);
+      if (categoryId) {
+        reminderDraft.source_ref = {
+          kind: kind === "orders" ? "unpaid_orders" : "class_representatives",
+          id: categoryId,
+          label: selectedCategory?.name ?? "商品分類",
+        };
+      }
+      const draft = await emailApi.createMessage(reminderDraft);
       setReminderStatus(
         classesWithoutRepresentatives > 0
           ? `提醒草稿已建立；另有 ${classesWithoutRepresentatives} 個班級沒有有效班代帳號，未列入收件名單。`

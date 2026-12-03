@@ -12,6 +12,7 @@ import type {
   EmailComposePayload,
   EmailMessageDetailOut,
   EmailMessageOut,
+  EmailSourceReference,
   EmailStatus,
   EmailTemplateOut,
 } from "@/lib/types";
@@ -72,6 +73,33 @@ const RESENDABLE_STATUSES: EmailStatus[] = ["queued", "failed", "retrying", "dea
 const RESEND_PAGE_SIZE = 200;
 const DETAIL_RECIPIENT_PAGE_SIZE = 200;
 const RESEND_CONCURRENCY = 5;
+
+function sourceHref(source: EmailSourceReference): string | null {
+  switch (source.kind) {
+    case "document":
+      return `/documents/${encodeURIComponent(source.id)}`;
+    case "promotion_targets":
+      return "/shop/admin?view=promotions";
+    case "product_category":
+      return "/shop/admin";
+    case "survey_responses":
+      return `/surveys/${encodeURIComponent(source.id)}`;
+    case "unpaid_orders": {
+      const query = new URLSearchParams({ tab: "orders", category_id: source.id });
+      return `/shop/council-orders?${query.toString()}`;
+    }
+    case "class_representatives": {
+      const query = new URLSearchParams({ tab: "summary", category_id: source.id });
+      return `/shop/council-orders?${query.toString()}`;
+    }
+    case "position_holders":
+      return "/admin/permissions";
+    case "merchandise_winners":
+      return "/merchandise-submissions/admin";
+    default:
+      return null;
+  }
+}
 
 const STATUS_META: Record<EmailStatus, { label: string; tone: string }> = {
   draft: { label: "草稿", tone: "text-[var(--text-muted)]" },
@@ -561,6 +589,14 @@ export default function EmailLogsPage() {
         >
           <div className="space-y-4">
             <LinkToProjectAction targetType="email_message" targetId={detail.id} />
+            {detail.source_ref && sourceHref(detail.source_ref) && (
+              <Link
+                className="inline-flex min-h-11 items-center text-sm text-accent! underline underline-offset-4"
+                href={sourceHref(detail.source_ref)!}
+              >
+                回到來源：{detail.source_ref.label}
+              </Link>
+            )}
             <p className="text-xs text-[var(--text-muted)]">
               {detail.sender_name ?? (isSystemNotification ? "系統自動通知" : "—")} · {detail.recipient_count} 人 · {fmt(detail.created_at)} ·{" "}
               <span className={STATUS_META[detail.status as EmailStatus].tone}>

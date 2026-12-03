@@ -311,6 +311,7 @@ export type EmailRecipientListUpdate = components['schemas']['EmailRecipientList
 export type EmailRecipientVariableInput = components['schemas']['EmailRecipientVariableInput']
 export type EmailRequest = components['schemas']['EmailRequest']
 export type EmailSampleTestPayload = components['schemas']['EmailSampleTestPayload']
+export type EmailSourceReference = components['schemas']['EmailSourceReference']
 export type EmailTemplateOut = components['schemas']['EmailTemplateOut']
 export type EmailTemplatePayload = components['schemas']['EmailTemplatePayload']
 export type EmailTemplateUpdate = components['schemas']['EmailTemplateUpdate']
