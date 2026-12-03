@@ -44,8 +44,7 @@ function OfficeRow({ office, disabled, dragging, sortingDisabled, beginMutation,
     finally { setBusy(false); endMutation(); }
   };
 
-  return <li ref={sortable.setNodeRef} className="relative py-4" style={{
-    borderBottom: "1px solid var(--border)",
+  return <li ref={sortable.setNodeRef} className="relative border-b border-[var(--border)] py-4" style={{
     transform: CSS.Transform.toString(sortable.transform),
     transition: sortable.transition,
     zIndex: sortable.isDragging ? 1 : undefined,
@@ -55,25 +54,31 @@ function OfficeRow({ office, disabled, dragging, sortingDisabled, beginMutation,
       <button type="button" ref={sortable.setActivatorNodeRef}
         id={`shop-office-handle-${office.id}`}
         {...sortable.attributes} {...sortable.listeners}
-        className="btn btn-ghost mt-6 min-h-11 min-w-11 shrink-0 cursor-grab active:cursor-grabbing"
+        className="btn btn-ghost mt-1 min-h-11 min-w-11 shrink-0 cursor-grab active:cursor-grabbing"
         style={{ touchAction: "none" }} disabled={disabled || sortingDisabled}
-        aria-label={`拖曳排序：${office.name}`} aria-roledescription="可排序處室" title="拖曳更改順序">
+        aria-label={`拖曳排序：${office.name}`} aria-describedby="office-sort-help"
+        aria-roledescription="可排序處室" title="拖曳更改順序">
         <GripVertical size={20} aria-hidden="true" />
       </button>
       <div className="min-w-0 flex-1">
-        <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-          <label className="flex-1 min-w-0 basis-52 text-sm" style={{ color: "var(--text-primary)" }}>
+        <form className="grid min-w-0 gap-3 lg:grid-cols-[minmax(12rem,1fr)_auto] lg:items-end"
+          onSubmit={(event) => { event.preventDefault(); void save(); }}>
+          <label className="min-w-0 text-sm text-[var(--text-primary)]">
             處室名稱
             <input className="input mt-1 w-full min-h-11" aria-label={`${office.name}的名稱`} value={name} maxLength={100} required disabled={locked}
               onChange={(event) => { setName(event.target.value); setMessage(""); }} />
           </label>
-          <span className="pb-3 text-sm" style={{ color: "var(--text-secondary)" }}>{office.is_active ? "啟用中" : "已停用"}</span>
-          <button type="submit" className="btn btn-secondary min-h-11" disabled={locked || !name.trim() || name.trim() === office.name}>儲存名稱</button>
-          <button type="button" className="btn btn-ghost min-h-11" disabled={locked} aria-label={`${office.is_active ? "停用" : "啟用"}${office.name}`}
-            onClick={() => void save(!office.is_active)}>{office.is_active ? "停用" : "啟用"}</button>
+          <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+            <span className="inline-flex min-h-8 items-center rounded-full border border-[var(--border)] px-2.5 text-xs font-medium text-[var(--text-secondary)]">
+              {office.is_active ? "啟用中" : "已停用"}
+            </span>
+            <button type="submit" className="btn btn-secondary min-h-11" disabled={locked || !name.trim() || name.trim() === office.name}>儲存名稱</button>
+            <button type="button" className="btn btn-ghost min-h-11" disabled={locked} aria-label={`${office.is_active ? "停用" : "啟用"}${office.name}`}
+              onClick={() => void save(!office.is_active)}>{office.is_active ? "停用" : "啟用"}</button>
+          </div>
         </form>
-        {error && <p role="alert" className="mt-2 text-sm" style={{ color: "var(--danger)" }}>{error}</p>}
-        {message && <p role="status" className="mt-2 text-sm" style={{ color: "var(--text-secondary)" }}>{message}</p>}
+        {error && <p role="alert" className="mt-2 break-words text-sm text-[var(--danger)]">{error}</p>}
+        {message && <p role="status" className="mt-2 break-words text-sm text-[var(--text-secondary)]">{message}</p>}
       </div>
     </div>
   </li>;
@@ -151,25 +156,25 @@ export default function ShopOfficesPanel() {
   const officeName = (id: string | number) => offices.find((office) => office.id === id)?.name ?? "處室";
 
   return <section className="max-w-3xl" aria-label="教師處室選項管理">
-    <h2 className="text-lg font-semibold" style={{ color: "var(--text-primary)" }}>教師處室選項</h2>
-    <p className="mt-2 text-sm leading-6" style={{ color: "var(--text-secondary)" }}>停用後不再提供選取，既有訂單保留原名稱。</p>
-    <p id="office-sort-help" className="mt-2 text-sm leading-6" style={{ color: "var(--text-secondary)" }}>可拖曳排序；鍵盤使用空白鍵拿起／放下、上下鍵移動。</p>
+    <h2 className="text-lg font-semibold text-[var(--text-primary)]">教師處室選項</h2>
+    <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">停用後不再提供選取，既有訂單保留原名稱。</p>
+    <p id="office-sort-help" className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">可拖曳排序；鍵盤使用空白鍵拿起／放下、上下鍵移動。</p>
     {loading ? <div className="mt-4"><LoadingState title="正在載入處室" compact plain /></div> : loadError ? <div className="mt-4" role="alert">
       <p>{loadError}</p><button type="button" className="btn btn-secondary min-h-11 mt-2" onClick={() => void load()}>重新載入處室</button>
     </div> : <>
-      <form className="mt-6 flex flex-wrap items-end gap-3" onSubmit={create}>
-        <label className="flex-1 min-w-0 basis-52 text-sm" style={{ color: "var(--text-primary)" }}>新增處室名稱
+      <form className="mt-6 grid gap-3 sm:grid-cols-[minmax(14rem,1fr)_auto] sm:items-end" onSubmit={create}>
+        <label className="min-w-0 text-sm text-[var(--text-primary)]">新增處室名稱
           <input className="input mt-1 w-full min-h-11" placeholder="例如：國文科、學務處" maxLength={100} required value={name} disabled={busy || activeId !== null}
             onChange={(event) => { setName(event.target.value); setMessage(""); }} />
         </label>
-        <button type="submit" className="btn btn-primary min-h-11" disabled={busy || activeId !== null || !name.trim()}>新增處室</button>
+        <button type="submit" className="btn btn-primary min-h-11 w-full sm:w-auto" disabled={busy || activeId !== null || !name.trim()}>新增處室</button>
       </form>
-      {saveError && <p role="alert" className="mt-2 text-sm" style={{ color: "var(--danger)" }}>{saveError}</p>}
+      {saveError && <p role="alert" className="mt-2 break-words text-sm text-[var(--danger)]">{saveError}</p>}
       {ordering && <p role="status" className="mt-2 text-sm">正在儲存處室順序…</p>}
-      {orderError && <div role="alert" className="mt-2 text-sm" style={{ color: "var(--danger)" }}>
+      {orderError && <div role="alert" className="mt-2 break-words text-sm text-[var(--danger)]">
         <p>{orderError}</p>
         <button type="button" className="btn btn-secondary min-h-11 mt-2" disabled={busy} onClick={() => void load()}>重新載入處室</button>
-        <p className="mt-1" style={{ color: "var(--text-secondary)" }}>重新載入會清除尚未儲存的名稱。</p>
+        <p className="mt-1 text-[var(--text-secondary)]">重新載入會清除尚未儲存的名稱。</p>
       </div>}
       {message && <p role="status" className="mt-2 text-sm">{message}</p>}
       {offices.length === 0 ? <p className="mt-6 text-sm">尚未設定處室，請先新增老師可選的選項。</p>
