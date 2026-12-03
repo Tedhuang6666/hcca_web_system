@@ -27,49 +27,47 @@ function UnsubscribeInner() {
 
   return (
     <main
-      className="flex min-h-dvh items-center justify-center px-4"
-      style={{ background: "var(--bg-base)" }}
+      className="flex min-h-dvh items-center justify-center bg-[var(--bg-base)] px-4 py-8 sm:px-6"
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-2xl"
-        style={{ background: "var(--bg-surface)", border: "1px solid var(--border)" }}
+        className="w-full max-w-lg overflow-hidden rounded-2xl border bg-[var(--bg-surface)] shadow-lg border-border!"
       >
-        <div className="flex items-center gap-3 px-6 py-5" style={{ background: "#1a1a2e" }}>
+        <div className="flex items-center gap-3 bg-[#1a1a2e] px-5 py-5 sm:px-6">
           <BrandEmblem size={40} />
           <div>
             <p className="text-sm font-semibold text-white">新竹高中班聯會數位整合系統</p>
-            <p className="text-xs font-medium tracking-widest" style={{ color: "#c9a84c" }}>
+            <p className="text-xs font-medium tracking-widest text-[#c9a84c]">
               新竹高中班聯會
             </p>
           </div>
         </div>
 
-        <div className="px-6 py-7">
-          <h1 className="text-lg font-semibold" style={{ color: "var(--text-primary)" }}>
+        <div className="px-5 py-6 sm:px-6 sm:py-7">
+          <h1 className="text-lg font-semibold text-fg-primary!">
             退訂電子郵件通知
           </h1>
 
           {!token ? (
-            <p className="mt-3 text-sm" style={{ color: "var(--text-muted)" }}>
+            <p role="alert" className="mt-3 text-sm leading-6 text-fg-muted!">
               退訂連結無效或缺少參數，請從電子郵件中重新點擊連結。
             </p>
           ) : status === "done" ? (
-            <p className="mt-3 text-sm" style={{ color: "var(--success)" }}>
+            <p role="status" className="mt-3 text-sm leading-6 text-success!">
               {message}
             </p>
           ) : status === "error" ? (
-            <p className="mt-3 text-sm" style={{ color: "var(--danger)" }}>
+            <p role="alert" className="mt-3 text-sm leading-6 text-danger!">
               {message}
             </p>
           ) : (
             <>
-              <p className="mt-3 text-sm" style={{ color: "var(--text-muted)" }}>
+              <p className="mt-3 text-sm leading-6 text-fg-muted!">
                 確認後將關閉此類通知的電子郵件寄送。您仍可在登入後的「通知設定」中隨時重新開啟，
                 站內通知不受影響。
               </p>
               <button
                 type="button"
-                className="btn btn-primary mt-5 w-full"
+                className="btn btn-primary mt-5 min-h-11 w-full"
                 disabled={status === "loading"}
                 onClick={handleUnsubscribe}
               >
@@ -78,14 +76,14 @@ function UnsubscribeInner() {
             </>
           )}
 
-          <div className="mt-6 flex gap-4 text-sm">
-            <Link href="/settings/notifications" style={{ color: "var(--primary-text)" }}>
+          <nav aria-label="退訂後導覽" className="mt-6 flex flex-col gap-2 sm:flex-row sm:gap-3">
+            <Link href="/settings/notifications" className="btn btn-ghost min-h-11 flex-1 justify-center">
               通知設定
             </Link>
-            <Link href="/" style={{ color: "var(--text-muted)" }}>
+            <Link href="/" className="btn btn-ghost min-h-11 flex-1 justify-center">
               回首頁
             </Link>
-          </div>
+          </nav>
         </div>
       </div>
     </main>
