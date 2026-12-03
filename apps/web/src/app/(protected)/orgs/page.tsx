@@ -29,34 +29,32 @@ export default function OrgsPage() {
     return (
       <div style={{ marginLeft: depth * 16 }}>
         <Link href={`/orgs/${org.id}`}
-          className="flex items-center gap-3 px-4 py-3 rounded-xl transition-[color,background-color,border-color,opacity,box-shadow,transform] group"
-          style={{ background: "var(--bg-elevated)", border: "1px solid var(--border)", textDecoration: "none" }}
-          onMouseEnter={e => (e.currentTarget.style.borderColor = "var(--border-strong)")}
-          onMouseLeave={e => (e.currentTarget.style.borderColor = "var(--border)")}>
+          className="group flex min-h-11 min-w-0 items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3 no-underline transition-[color,background-color,border-color,opacity,box-shadow,transform] hover:border-[var(--border-strong)]">
           {/* 縮排指示 */}
           {depth > 0 && (
             <div className="w-3 h-3 flex-shrink-0 flex items-end justify-end">
-              <div className="w-2 h-2 border-l border-b rounded-bl" style={{ borderColor: "var(--border-strong)" }} />
+              <div className="w-2 h-2 rounded-bl border-b border-l border-[var(--border-strong)]" />
             </div>
           )}
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold flex-shrink-0"
-            style={{ background: org.is_active ? "var(--primary-dim)" : "var(--bg-surface)", color: org.is_active ? "var(--primary-text)" : "var(--text-muted)" }}>
+          <div className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-xs font-bold ${org.is_active
+            ? "bg-[var(--primary-dim)] text-[var(--primary-text)]"
+            : "bg-[var(--bg-surface)] text-[var(--text-muted)]"}`}>
             {org.name.charAt(0)}
           </div>
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>{org.name}</p>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <p className="min-w-0 flex-1 break-words text-sm font-medium text-[var(--text-primary)]">{org.name}</p>
               {!org.is_active && (
-                <span className="text-xs px-1.5 py-0.5 rounded" style={{ color: "#f59e0b", border: "1px solid rgba(245,158,11,0.3)" }}>停用</span>
+                <span className="rounded border border-warning/30 px-1.5 py-0.5 text-xs text-warning">停用</span>
               )}
             </div>
             {org.description && (
-              <p className="text-xs truncate mt-0.5" style={{ color: "var(--text-muted)" }}>{org.description}</p>
+              <p className="mt-0.5 truncate text-xs text-[var(--text-muted)]">{org.description}</p>
             )}
           </div>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="2" strokeLinecap="round" className="flex-shrink-0 opacity-40 group-hover:opacity-80 transition-opacity"
-            style={{ color: "var(--primary-text)" }}>
+            strokeWidth="2" strokeLinecap="round"
+            className="flex-shrink-0 text-[var(--primary-text)] opacity-40 transition-opacity group-hover:opacity-80">
             <polyline points="9 18 15 12 9 6" />
           </svg>
         </Link>
@@ -74,15 +72,18 @@ export default function OrgsPage() {
       {/* 頁首 */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold" style={{ color: "var(--text-primary)" }}>組織總覽</h1>
-          <p className="text-sm mt-0.5" style={{ color: "var(--text-muted)" }}>
+          <h1 className="text-xl font-semibold text-[var(--text-primary)]">組織總覽</h1>
+          <p className="mt-0.5 text-sm text-[var(--text-muted)]">
             {orgs.filter(o => o.is_active).length} 個有效組織 · {orgs.filter(o => !o.is_active).length} 個停用組織
           </p>
         </div>
         <button
+          type="button"
           onClick={() => setShowInactive(v => !v)}
-          className="text-xs px-3 py-2 rounded-lg cursor-pointer"
-          style={{ border: "1px solid var(--border)", color: showInactive ? "var(--primary-text)" : "var(--text-secondary)", background: showInactive ? "var(--primary-dim)" : "transparent" }}
+          aria-pressed={showInactive}
+          className={`min-h-11 w-full cursor-pointer rounded-lg border px-3 py-2 text-xs transition-colors sm:w-auto ${showInactive
+            ? "border-[var(--border)] bg-[var(--primary-dim)] text-[var(--primary-text)]"
+            : "border-[var(--border)] bg-transparent text-[var(--text-secondary)]"}`}
         >
           {showInactive ? "隱藏停用組織" : "顯示停用組織"}
         </button>
@@ -93,7 +94,7 @@ export default function OrgsPage() {
       ) : visibleOrgs.length === 0 ? (
         <SmartEmptyState reason="new" subject="組織" message="尚未建立任何組織，請聯絡管理員設定組織架構" />
       ) : (
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           {roots.map(org => <OrgCard key={org.id} org={org} />)}
         </div>
       )}
