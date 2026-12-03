@@ -112,7 +112,7 @@ const UserPicker = memo(function UserPicker({
       <input
         value={search}
         onChange={e => setSearch(e.target.value)}
-        placeholder="搜尋姓名或 Email..."
+        placeholder="搜尋姓名或電子郵件地址…"
         className="w-full bg-transparent text-xs px-2 py-1.5 rounded outline-none border! border-border!"
       />
       <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
@@ -279,7 +279,7 @@ export default function DocumentDetailPageClient({
 
   const handleReject = async (comment: string, mode: "to_creator" | "to_previous") => {
     await documentsApi.reject(id, comment, mode);
-    toast.success("已退件");
+    toast.success("已退回");
     router.refresh();
     fetchDoc();
   };
@@ -346,7 +346,7 @@ export default function DocumentDetailPageClient({
 
   const handleResendEmail = async () => {
     if (!(await confirm({
-      title: "重寄公文 Email？",
+      title: "重寄公文電子郵件？",
       description: "只會依目前公文內容寄送一次，不會因為之後編輯而自動重寄。",
       confirmLabel: "確認重寄",
     }))) return;
@@ -354,12 +354,12 @@ export default function DocumentDetailPageClient({
     try {
       const result = await documentsApi.resendEmail(id);
       if (result.queued > 0) {
-        toast.success(`已排入 ${result.queued} 個收件信箱的重寄佇列`);
+        toast.success(`已將 ${result.queued} 位收件者加入電子郵件重寄佇列`);
       } else {
-        toast.info("目前沒有可寄送的 Email 受文者");
+        toast.info("目前沒有可寄送電子郵件的受文者");
       }
     } catch (e) {
-      toast.error(apiErrorMessage(e, "重寄 Email 失敗"));
+      toast.error(apiErrorMessage(e, "重寄電子郵件失敗"));
     } finally {
       setResendEmailBusy(false);
     }
@@ -379,7 +379,7 @@ export default function DocumentDetailPageClient({
       return;
     }
     if (dispatchMode === "email" && !dispatchEmail.trim()) {
-      toast.error("請輸入收件 Email");
+      toast.error("請輸入收件者電子郵件地址");
       return;
     }
     setDispatchBusy(true);
@@ -692,12 +692,12 @@ export default function DocumentDetailPageClient({
               onClick={handleResendEmail}
               disabled={resendEmailBusy}
               className="btn btn-ghost text-sm gap-1.5 disabled:opacity-50"
-              title="僅在你明確操作時重寄公文 Email"
+              title="僅在你明確操作時重寄公文電子郵件通知"
             >
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <path d="M4 4h16v16H4z" /><path d="m4 4 8 7 8-7" /><path d="M16 16a4 4 0 1 1-1.2-2.85" />
               </svg>
-              {resendEmailBusy ? "寄送中…" : "重寄 Email"}
+              {resendEmailBusy ? "寄送中…" : "重寄電子郵件"}
             </button>
           )}
           {doc.status === "approved" && canEditSummary && (
@@ -782,7 +782,7 @@ export default function DocumentDetailPageClient({
             <div>
               <h2 id="dispatch-title" className="text-sm font-semibold">指定派送</h2>
               <p className="mt-1 text-xs text-fg-muted!">
-                會新增一筆副本派送紀錄，並立即寄出含公文 PDF 的 Email；不會重寄原本的受文者。
+                會新增一筆副本派送紀錄，並立即寄出含公文 PDF 的電子郵件；不會重寄原本的受文者。
               </p>
             </div>
             <button type="button" onClick={() => setDispatchOpen(false)} className="text-xs text-fg-muted!" >
@@ -809,7 +809,7 @@ export default function DocumentDetailPageClient({
                 ? { background: "var(--primary-dim)", color: "var(--primary-text)", border: "1px solid var(--border-strong)" }
                 : { border: "1px solid var(--border)", color: "var(--text-muted)" }}
             >
-              外部 Email
+              外部電子郵件地址
             </button>
           </div>
 
@@ -828,13 +828,13 @@ export default function DocumentDetailPageClient({
                 ))}
               </select>
               <span className="text-xs text-fg-muted!">
-                對方會收到 Email，並取得這份公文的查閱權限。
+                對方會收到電子郵件通知，並取得這份公文的查閱權限。
               </span>
             </label>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1.5">
-                <span className="text-xs text-fg-secondary!">收件 Email</span>
+                <span className="text-xs text-fg-secondary!">收件者電子郵件地址</span>
                 <input
                   type="email"
                   value={dispatchEmail}

@@ -248,8 +248,8 @@ function UserPicker({
             <div className="px-3 py-3 text-xs text-fg-muted!" role="status" >
               {keyword.length < 2
                 ? seatRoster.length
-                  ? "以座號搜尋，或輸入至少 2 字查找學號、Email、姓名。"
-                  : "請輸入至少 2 個字搜尋學號、Email 或姓名。"
+                  ? "以座號搜尋，或輸入至少 2 字查找學號、電子郵件地址、姓名。"
+                  : "請輸入至少 2 個字搜尋學號、電子郵件地址或姓名。"
                 : "找不到符合的帳號。"}
             </div>
           )}
@@ -624,7 +624,7 @@ function MemberDetailDialog({
             </p>
           </div>
           <div>
-            <p className="text-xs text-fg-muted!">Email</p>
+            <p className="text-xs text-fg-muted!">電子郵件地址</p>
             <p className="mt-1 break-all font-medium text-fg-primary!">{member.user?.email || member.email || "未提供"}</p>
           </div>
           <div className="sm:col-span-2">
@@ -815,7 +815,7 @@ function MembershipPanel({
       </div>
       <details>
         <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-accent-text!">新增班級成員</summary>
-        <UserPicker placeholder="搜尋姓名、Email 或學號加入本班" onPick={onAdd} />
+        <UserPicker placeholder="搜尋姓名、電子郵件地址或學號加入本班" onPick={onAdd} />
       </details>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <input className="input min-h-11 min-w-0 flex-1" aria-label="搜尋班級成員" placeholder="搜尋座號、姓名、學號" value={query} onChange={(event) => setQuery(event.target.value)} />

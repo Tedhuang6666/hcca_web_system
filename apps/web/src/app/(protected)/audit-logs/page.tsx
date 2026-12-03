@@ -529,7 +529,7 @@ export default function AuditLogsPage() {
                   setActorKeyword(e.target.value);
                   setActor(null);
                 }}
-                placeholder="輸入姓名或 email 篩選操作者"
+                placeholder="輸入姓名或電子郵件地址篩選操作者"
               />
             </label>
             {(actorOptions.length > 0 || searchingUsers) && !actor && (

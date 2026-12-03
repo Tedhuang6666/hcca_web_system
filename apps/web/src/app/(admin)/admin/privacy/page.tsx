@@ -103,7 +103,7 @@ export default function PrivacyPage() {
     }
     const confirm1 = await prompt({
       title: "假名化使用者？",
-      description: `使用者 ${uid} 的姓名、Email、電話與頭像等 PII 會被去識別化，並停用帳號。既有 audit log、公文、簽核與訂單保留；此動作不可逆。`,
+      description: `使用者 ${uid} 的姓名、電子郵件地址、電話與頭像等個人資料會被去識別化，並停用帳號。既有稽核紀錄、公文、簽核與訂單保留；此動作不可逆。`,
       inputLabel: "請輸入「假名化」以確認",
       required: true,
       confirmLabel: "執行假名化",
@@ -172,7 +172,7 @@ export default function PrivacyPage() {
         <div className="space-y-3">
           <div className="space-y-1.5">
             <span className="block text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-              依姓名或信箱搜尋
+              依姓名或電子郵件地址搜尋
             </span>
             <Combobox
               value={selectedUser?.value ?? ""}
@@ -183,7 +183,7 @@ export default function PrivacyPage() {
               onSearch={searchUsers}
               options={userOptions}
               placeholder="輸入至少 2 個字搜尋使用者"
-              ariaLabel="依姓名或信箱搜尋當事人"
+              ariaLabel="依姓名或電子郵件地址搜尋當事人"
               clearable
               className="w-full max-w-xl"
               inputStyle={{ fontSize: "16px" }}

@@ -1150,7 +1150,7 @@ export default function NewDocumentPage() {
                           : "min-h-11 rounded bg-[var(--bg-surface)] px-2 text-xs text-[var(--text-muted)] border! border-border!"}
                         aria-pressed={r.delivery_method === "email"}
                       >
-                        {r.delivery_method === "email" ? "Email 通知中" : "通知 Email"}
+                        {r.delivery_method === "email" ? "電子郵件通知中" : "電子郵件通知"}
                       </button>
                     )}
                     <button type="button" onClick={() => setRecipients((p) => p.filter((x) => x.id !== r.id))}
@@ -1385,16 +1385,16 @@ export default function NewDocumentPage() {
                   className="input min-w-0 flex-1 text-xs" />
               </div>
             ))}
-            {/* Email + 顯示切換 */}
+            {/* 電子郵件地址與顯示切換 */}
             <div className="flex items-center gap-3">
               <span className="text-xs w-12 flex-shrink-0 font-medium text-fg-muted!">
-                Email
+                電子郵件地址
               </span>
                 <input value={handlerEmail} onChange={(e) => setHandlerEmail(e.target.value)}
-                placeholder="電子郵件" type="email"
+                placeholder="電子郵件地址" type="email"
                 className="input min-w-0 flex-1 text-xs" />
               <div className="flex-shrink-0" title="顯示於公文上">
-                <Toggle checked={showEmail} onChange={setShowEmail} label="顯示" ariaLabel="顯示 Email" />
+                <Toggle checked={showEmail} onChange={setShowEmail} label="顯示" ariaLabel="顯示電子郵件地址" />
               </div>
             </div>
             <div className="flex items-center gap-3">

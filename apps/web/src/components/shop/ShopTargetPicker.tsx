@@ -98,11 +98,11 @@ export default function ShopTargetPicker({ label, value, onChange, productId = n
   return <fieldset disabled={disabled} className="min-w-0 space-y-3" aria-describedby={`${id}-help`}>
     <legend className="text-sm font-medium">{label}</legend>
     <p id={`${id}-help`} className="text-sm" style={{ color: "var(--text-secondary)" }}>{help}</p>
-    <label htmlFor={`${id}-search`} className="block text-sm">搜尋姓名、學號或 Email</label>
+    <label htmlFor={`${id}-search`} className="block text-sm">搜尋姓名、學號或電子郵件地址</label>
     <div className="relative">
       <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5" style={{ color: "var(--text-secondary)" }} />
       <input id={`${id}-search`} type="search" className="input min-h-11 w-full pl-10 text-base"
-        aria-label={`${label}：搜尋姓名、學號或 Email`} autoComplete="off" value={query}
+        aria-label={`${label}：搜尋姓名、學號或電子郵件地址`} autoComplete="off" value={query}
         placeholder="例如：王小明或 310001" onChange={(event) => setQuery(event.target.value)}
         onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
     </div>
@@ -198,10 +198,10 @@ export default function ShopTargetPicker({ label, value, onChange, productId = n
         </>}
     </div>
     <details>
-      <summary className="min-h-11 cursor-pointer py-3 text-sm underline underline-offset-4">批次輸入學號或 Email</summary>
+      <summary className="min-h-11 cursor-pointer py-3 text-sm underline underline-offset-4">批次輸入學號或電子郵件地址</summary>
       <label htmlFor={`${id}-bulk`} className="mb-2 block text-sm">{label}（批次輸入）</label>
       <textarea id={`${id}-bulk`} rows={3} className="input w-full text-base" value={bulk.text}
-        aria-describedby={`${id}-bulk-help`} placeholder="每行一筆學號或 Email，也可用逗號分隔"
+        aria-describedby={`${id}-bulk-help`} placeholder="每行一筆學號或電子郵件地址，也可用逗號分隔"
         onChange={(event) => {
           const next = targetIdentifiers(event.target.value);
           setBulk({ key: next.join("\n"), text: event.target.value });
@@ -210,7 +210,7 @@ export default function ShopTargetPicker({ label, value, onChange, productId = n
       <p id={`${id}-bulk-help`} className="mt-2 text-sm" style={{ color: "var(--text-secondary)" }}>最多 {max.toLocaleString()} 人；姓名請用上方搜尋選取。</p>
     </details>
     {(invalid.length > 0 || value.length > max) && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>
-      {value.length > max ? `名單超過 ${max.toLocaleString()} 人，請刪減後再儲存。` : `「${invalid.slice(0, 3).join("、")}」不是學號或 Email，姓名請用上方搜尋後選取。`}
+      {value.length > max ? `名單超過 ${max.toLocaleString()} 人，請刪減後再儲存。` : `「${invalid.slice(0, 3).join("、")}」不是學號或電子郵件地址，姓名請用上方搜尋後選取。`}
     </p>}
   </fieldset>;
 }

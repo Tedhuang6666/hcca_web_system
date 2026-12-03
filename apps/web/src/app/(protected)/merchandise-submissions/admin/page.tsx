@@ -338,7 +338,7 @@ export default function MerchandiseSubmissionsAdminPage() {
                   })
                 }
               />
-              僅限校務信箱投稿
+              僅限使用校務電子郵件地址投稿
             </label>
             <label>
               <FieldCaption>公告標題</FieldCaption>
@@ -729,7 +729,7 @@ export default function MerchandiseSubmissionsAdminPage() {
                 value={reviewUserQuery}
                 onChange={(event) => setReviewUserQuery(event.target.value)}
                 className="input w-full"
-                placeholder="搜尋姓名、校務信箱或學號"
+                placeholder="搜尋姓名、校務電子郵件地址或學號"
               />
             </label>
             <label>

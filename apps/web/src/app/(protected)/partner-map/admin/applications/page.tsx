@@ -19,13 +19,13 @@ const STATUS_LABELS: Record<PartnerBusinessApplicationStatus, string> = {
   in_review: "審核中",
   needs_info: "待補件",
   approved: "已核准",
-  rejected: "已退件",
+  rejected: "已駁回",
 };
 
 const FIELD_TYPE_LABELS: Record<PartnerApplicationFieldType, string> = {
   text: "單行文字",
   textarea: "多行文字",
-  email: "Email",
+  email: "電子郵件地址",
   tel: "電話",
   url: "網址",
   select: "下拉選單",

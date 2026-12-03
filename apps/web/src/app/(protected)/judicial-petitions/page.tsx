@@ -104,7 +104,7 @@ export default function JudicialPetitionsPage() {
               <input className="input mt-1 w-full" value={form.petitioner_name} onChange={(e) => setForm({ ...form, petitioner_name: e.target.value })} required />
             </label>
             <label className="block">
-              <span className="text-sm font-medium">聯絡 email</span>
+              <span className="text-sm font-medium">聯絡電子郵件地址</span>
               <input className="input mt-1 w-full" type="email" value={form.petitioner_email} onChange={(e) => setForm({ ...form, petitioner_email: e.target.value })} required />
             </label>
             <label className="block">

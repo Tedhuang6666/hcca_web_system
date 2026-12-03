@@ -733,7 +733,7 @@ export default function NewSurveyPage() {
                   ? "不列於公開列表，持有連結者仍可填答。"
                   : accessMode === "public"
                     ? "所有人都能在公開問卷列表找到並填答。"
-                    : "需要登入後填答；可指定使用者、組織或校務信箱網域。"}
+                    : "需要登入後填答；可指定使用者、組織或校務電子郵件網域。"}
               </p>
             </div>
             {accessMode === "members" && (
@@ -743,7 +743,7 @@ export default function NewSurveyPage() {
                 </p>
                 <SurveyGradeSelector value={allowedGrades} onChange={setAllowedGrades} />
                 <div>
-                  <Label>限定 email 網域（一行一個，例：hchs.hc.edu.tw 即限本校）</Label>
+                  <Label>限定電子郵件網域（一行一個，例如 hchs.hc.edu.tw 即限本校）</Label>
                   <textarea value={allowedDomains} onChange={e => setAllowedDomains(e.target.value)}
                     rows={2} placeholder="hchs.hc.edu.tw" className="input resize-y" />
                 </div>

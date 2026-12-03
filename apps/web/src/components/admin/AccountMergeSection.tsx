@@ -38,7 +38,7 @@ export function AccountMergeSection({ user, users, onChanged }: {
         .then((rows) => {
           if (!cancelled) setKnownUsers((current) => [...new Map([...current, ...rows].map((item) => [item.id, item])).values()]);
         })
-        .catch(() => { if (!cancelled) setSearchError("搜尋帳戶失敗，請重新輸入關鍵字重試。"); })
+        .catch(() => { if (!cancelled) setSearchError("搜尋帳號失敗，請重新輸入關鍵字重試。"); })
         .finally(() => { if (!cancelled) setSearchBusy(false); });
     }, 250);
     return () => { cancelled = true; window.clearTimeout(timer); };
@@ -104,7 +104,7 @@ export function AccountMergeSection({ user, users, onChanged }: {
       setSourceIds([]);
       setConflicts([]);
       setChoices({});
-      toast.success("帳戶已合併，歷史資料已歸戶");
+      toast.success("帳號已合併，歷史資料已歸戶");
       await onChanged();
     } catch (cause) {
       // 預覽後新增的衝突也要回到選擇流程，不能只顯示一則錯誤。
@@ -134,19 +134,19 @@ export function AccountMergeSection({ user, users, onChanged }: {
   return (
     <section className="space-y-4 rounded-xl p-4 [&_p]:break-words" style={{ border: "1px solid var(--border)" }}>
       <div>
-        <h3 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>帳戶合併與歸戶</h3>
+        <h3 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>帳號合併與歸戶</h3>
         <p className="mt-1 text-sm leading-6" style={{ color: "var(--text-secondary)" }}>
-          搜尋姓名、學號或 Email 選擇帳戶。主要帳戶保留帳號資料，其他帳戶的登入身分與歷史紀錄會併入。
+          搜尋姓名、學號或電子郵件地址選擇帳號。主要帳號保留帳號資料，其他帳號的登入身分與歷史紀錄會併入。
         </p>
       </div>
       <div className="space-y-2">
-        <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>主要帳戶（合併後保留）</p>
+        <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>主要帳號（合併後保留）</p>
         <Combobox
           value={primaryId}
           options={options}
           onSearch={setSearch}
-          ariaLabel="主要帳戶（合併後保留）"
-          placeholder="搜尋姓名、學號或 Email"
+          ariaLabel="主要帳號（合併後保留）"
+          placeholder="搜尋姓名、學號或電子郵件地址"
           disabled={busy}
           inputStyle={{ minHeight: 44, fontSize: 16 }}
           onChange={(next) => {
@@ -157,31 +157,31 @@ export function AccountMergeSection({ user, users, onChanged }: {
         />
       </div>
       <div className="space-y-2 [&_input]:min-h-11 [&_input]:text-base">
-        <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>次要帳戶（可選多個）</p>
+        <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>次要帳號（可選多個）</p>
         <MultiCombobox
           selected={sourceOptions.filter((option) => sourceIds.includes(option.value))}
           options={sourceOptions.filter((option) => `${option.label} ${option.description ?? ""} ${option.keywords}`.toLowerCase().includes(search.trim().toLowerCase()))}
           onSearch={setSearch}
-          ariaLabel="次要帳戶（可選多個）"
-          placeholder="搜尋並加入要合併的帳戶"
+          ariaLabel="次要帳號（可選多個）"
+          placeholder="搜尋並加入要合併的帳號"
           disabled={busy}
-          emptyText="找不到其他帳戶，請換個關鍵字搜尋"
+          emptyText="找不到其他帳號，請換個關鍵字搜尋"
           onChange={(selected) => { setSourceIds(selected.map((option) => option.value)); setError(""); }}
         />
       </div>
-      {searchBusy && <p role="status" className="text-sm" style={{ color: "var(--text-secondary)" }}>搜尋帳戶中…</p>}
+      {searchBusy && <p role="status" className="text-sm" style={{ color: "var(--text-secondary)" }}>搜尋帳號中…</p>}
       {searchError && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{searchError}</p>}
       <p className="text-sm leading-6" style={{ color: "var(--text-secondary)" }}>
-        每次最多合併 20 個帳戶。
+        每次最多合併 20 個帳號。
       </p>
-      {sourceIds.length > 20 && <p role="alert" style={{ color: "var(--danger)" }}>請將次要帳戶減少至 20 個以內。</p>}
+      {sourceIds.length > 20 && <p role="alert" style={{ color: "var(--danger)" }}>請將次要帳號減少至 20 個以內。</p>}
       {error && phase === "closed" && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{error}</p>}
       <button type="button" className={buttonClass} style={warningStyle}
         disabled={busy || !primary || !sources.length || sourceIds.length > 20} onClick={preview}>
         {busy ? "檢查資料中…" : `檢查衝突並合併${sources.length ? `（${sources.length}）` : ""}`}
       </button>
       {phase !== "closed" && (
-        <Modal title={phase === "choices" ? "選擇要保留的資料" : "確認合併帳戶"} onClose={close} size="2xl"
+        <Modal title={phase === "choices" ? "選擇要保留的資料" : "確認合併帳號"} onClose={close} size="2xl"
           footer={<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" className={buttonClass} style={neutralStyle} disabled={busy} onClick={close}>取消</button>
             {phase === "confirm" && conflicts.length > 0 && (
@@ -189,7 +189,7 @@ export function AccountMergeSection({ user, users, onChanged }: {
             )}
             <button type="button" className={buttonClass} style={warningStyle}
               disabled={busy || !allChosen} onClick={phase === "choices" ? () => { setError(""); setPhase("confirm"); } : merge}>
-              {busy ? "合併中…" : phase === "choices" ? "確認選擇並繼續" : "確認合併帳戶"}
+              {busy ? "合併中…" : phase === "choices" ? "確認選擇並繼續" : "確認合併帳號"}
             </button>
           </div>}>
           <div className="space-y-4 text-sm leading-6" style={{ color: "var(--text-secondary)" }}>
@@ -208,7 +208,7 @@ export function AccountMergeSection({ user, users, onChanged }: {
                         onChange={() => setChoices((current) => ({ ...current, [conflict.key]: record.id }))}
                         className="mt-1 h-4 w-4 shrink-0 accent-[var(--primary)]" />
                       <span className="min-w-0 break-words">
-                        <span className="font-medium">{record.side === "target" ? "主要帳戶" : "次要帳戶"}：{record.owner_name}</span>
+                        <span className="font-medium">{record.side === "target" ? "主要帳號" : "次要帳號"}：{record.owner_name}</span>
                         <span className="mt-1 block">{record.label}</span>
                       </span>
                     </label>
@@ -216,9 +216,9 @@ export function AccountMergeSection({ user, users, onChanged }: {
                 </fieldset>
               ))}
             </> : <>
-              <p>將以下帳戶合併至 <strong style={{ color: "var(--text-primary)" }}>{primary?.display_name} · {primary?.email}</strong>：</p>
+              <p>將以下帳號合併至 <strong style={{ color: "var(--text-primary)" }}>{primary?.display_name} · {primary?.email}</strong>：</p>
               <ul className="list-disc space-y-1 pl-5">{sources.map((source) => <li key={source.id} className="break-words">{source.display_name} · {source.email}</li>)}</ul>
-              <p>主要帳戶的名稱、學號、Email 與偏好設定會保留。次要帳戶會停用，登入身分及歷史資料會歸戶；此操作無法復原。</p>
+              <p>主要帳號的名稱、學號、電子郵件地址與偏好設定會保留。次要帳號會停用，登入身分及歷史資料會歸戶；此操作無法復原。</p>
               {conflicts.length > 0 && <div className="space-y-2">
                 <p className="font-medium">你選擇保留的資料</p>
                 {conflicts.map((conflict) => {

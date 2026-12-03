@@ -68,7 +68,7 @@ export default function OfficerAdminTab({
           <Field label="公開簡介">
             <TextArea value={officerDraft.bio} onChange={(event) => onOfficerDraftChange({ bio: event.target.value })} />
           </Field>
-          <Field label="公開 Email" hint="僅公開已允許顯示 Email 的帳號。">
+          <Field label="公開電子郵件地址" hint="僅公開已允許顯示電子郵件地址的帳號。">
             <TextInput value={officerDraft.public_email} onChange={(event) => onOfficerDraftChange({ public_email: event.target.value })} />
           </Field>
           <div className="flex flex-wrap gap-4">

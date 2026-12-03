@@ -407,7 +407,7 @@ function PersonDirectoryPanel() {
                   }}
                   className="min-h-7 min-w-0 w-full bg-transparent text-sm outline-none text-fg-primary!"
                   aria-label="搜尋人員"
-                  placeholder="搜尋姓名、學號、Email"
+                  placeholder="搜尋姓名、學號、電子郵件地址"
                 />
               </div>
               <button
@@ -465,7 +465,7 @@ function PersonDirectoryPanel() {
                         {person.display_name}
                       </p>
                       <p className="mt-0.5 truncate text-xs text-fg-muted!">
-                        {person.student_id ?? "無學號"} · {person.email ?? "未填 Email"}
+                        {person.student_id ?? "無學號"} · {person.email ?? "未填電子郵件地址"}
                       </p>
                     </div>
                     <span className="shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs border! border-border! text-fg-secondary!">
@@ -771,7 +771,7 @@ function PersonDetailPanel({
             </SelectInput>
           </label>
           <label className="text-xs text-fg-muted!">
-            Email
+            電子郵件地址
             <TextInput className="mt-1" value={edit.email} onChange={(event) => setEdit({ ...edit, email: event.target.value })} />
           </label>
           <label className="text-xs text-fg-muted!">
@@ -1028,7 +1028,7 @@ function CreatePersonDialog({
           </SelectInput>
         </label>
         <label className="text-xs md:col-span-2 text-fg-muted!">
-          Email
+          電子郵件地址
           <TextInput className="mt-1" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
         </label>
         <label className="text-xs md:col-span-2 text-fg-muted!">
@@ -1059,7 +1059,7 @@ function ImportRosterDialog({
 }) {
   const [classId, setClassId] = useState("");
   const [academicYear, setAcademicYear] = useState("");
-  const [raw, setRaw] = useState("學號,姓名,Email\n");
+  const [raw, setRaw] = useState("學號,姓名,電子郵件地址\n");
 
   const submit = async () => {
     const rows = raw

@@ -150,7 +150,7 @@ export default function NewPetitionPage() {
       </div>
       <form onSubmit={submit} className="petition-submission-form card p-5 space-y-4">
         <div className="rounded-lg p-4 text-sm" style={{ background: "var(--bg-hover)", border: "1px solid var(--border)", color: "var(--text-muted)" }}>
-          系統會以目前登入帳號送件：{accountName || "未命名使用者"} · {accountEmail || "未提供 email"}。
+          系統會以目前登入帳號送件：{accountName || "未命名使用者"} · {accountEmail || "未提供電子郵件地址"}。
         </div>
         <label className="block">
           <span className="text-sm font-medium">陳情類型</span>

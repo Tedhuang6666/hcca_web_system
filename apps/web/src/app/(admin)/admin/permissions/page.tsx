@@ -1120,7 +1120,7 @@ function PositionPanel({
             onChange={setMemberUserId}
             searchUsers={searchAdminUsers}
             filterUser={(member: MemberSelectUser) => !activeMemberIds.has(member.id)}
-            placeholder="搜尋姓名、Email 或學號新增成員"
+            placeholder="搜尋姓名、電子郵件地址或學號新增成員"
             ariaLabel="選擇新增成員"
             disabled={!position.org_is_active}
           />
@@ -1231,11 +1231,11 @@ function UserPanel({
     if (emails.length === 0) return;
     try {
       await adminApi.linkUserEmails(user.id, emails);
-      toast.success("登入 Email 已連結");
+      toast.success("登入電子郵件地址已連結");
       setEmailAlias("");
       await onRefresh();
     } catch (e) {
-      displayError(e, "連結 Email 失敗");
+      displayError(e, "連結登入電子郵件地址失敗");
     }
   };
   const clearMfa = () => onConfirm({
@@ -1252,9 +1252,9 @@ function UserPanel({
             {user.display_name}
           </h2>
           <div className="mt-2 space-y-1 text-xs text-fg-muted!">
-            <p className="break-all">主要 Email：{user.email}</p>
+            <p className="break-all">主要電子郵件地址：{user.email}</p>
             <p className="break-all">
-              登入 Email：{user.linked_emails.length > 0 ? user.linked_emails.join("、") : user.email}
+              登入電子郵件地址：{user.linked_emails.length > 0 ? user.linked_emails.join("、") : user.email}
             </p>
             <p>學號：{user.student_id ?? "未設定"}</p>
           </div>
@@ -1289,10 +1289,10 @@ function UserPanel({
       <section className="rounded-xl p-4 space-y-3 border! border-border!">
         <div>
           <h3 className="text-sm font-semibold text-fg-primary!">
-            連結其他登入 Email
+            連結其他登入電子郵件地址
           </h3>
           <p className="text-xs mt-1 text-fg-muted!">
-            已連結的 Google 帳號皆可登入同一帳戶。
+            已連結的 Google 帳號皆可登入同一平台帳號。
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
@@ -1302,7 +1302,7 @@ function UserPanel({
             placeholder="name@gmail.com，可用逗號分隔多筆"
           />
           <SmallButton onClick={addEmailAlias} tone="primary" disabled={!emailAlias.trim()}>
-            連結 Email
+            連結電子郵件地址
           </SmallButton>
         </div>
       </section>
@@ -1506,7 +1506,7 @@ function OnboardingWizard({
         await adminApi.addUserPosition(userId, { position_id: positionId, start_date: start, end_date: end || null });
       } else if (mode === "new") {
         if (!name.trim() || (!studentId.trim() && !email.trim())) {
-          toast.error("請填寫姓名，並提供學號或 Email");
+          toast.error("請填寫姓名，並提供學號或電子郵件地址");
           return;
         }
         await adminApi.preRegister({
@@ -1583,18 +1583,18 @@ function OnboardingWizard({
               value={userId}
               onChange={setUserId}
               searchUsers={searchAdminUsers}
-              placeholder="搜尋姓名、Email 或學號"
+              placeholder="搜尋姓名、電子郵件地址或學號"
               ariaLabel="選擇既有使用者"
             />
           ) : mode === "new" ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="姓名" />
               <TextInput value={studentId} onChange={(e) => setStudentId(e.target.value)} placeholder="學號（擇一）" />
-              <TextInput value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email（擇一）" className="sm:col-span-2" />
+              <TextInput value={email} onChange={(e) => setEmail(e.target.value)} placeholder="電子郵件地址（擇一）" className="sm:col-span-2" />
               <TextInput
                 value={linkedEmails}
                 onChange={(e) => setLinkedEmails(e.target.value)}
-                placeholder="其他登入 Email（選填，可用逗號分隔）"
+                placeholder="其他登入電子郵件地址（選填，可用逗號分隔）"
                 className="sm:col-span-2"
               />
             </div>
@@ -1611,7 +1611,7 @@ function OnboardingWizard({
                 className="w-full text-sm px-3 py-2 rounded-lg outline-none font-mono bg-surface! border! border-border! text-fg-primary!"
               />
               <div className="flex justify-between text-xs text-fg-muted!">
-                <span>每列：學號或 Email[;其他 Email],姓名，也可貼上試算表兩欄</span>
+                <span>每列：學號或電子郵件地址[;其他電子郵件地址],姓名，也可貼上試算表兩欄</span>
                 <span>{batchUsers.length} / 200 筆</span>
               </div>
               {batchResult && batchResult.failed > 0 && (

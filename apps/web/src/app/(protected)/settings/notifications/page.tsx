@@ -260,7 +260,7 @@ export default function NotificationSettingsPage() {
       await notificationsApi.setDigestFrequency(next);
       toast.success(
         next === "off"
-          ? "已關閉 Email 摘要"
+          ? "已關閉電子郵件摘要"
           : next === "daily"
             ? "已啟用每日摘要（08:00 寄送）"
             : "已啟用每週摘要（週一 08:00 寄送）",
@@ -421,9 +421,9 @@ export default function NotificationSettingsPage() {
 
       <section className="card overflow-hidden">
         <div className="border-b border-border! px-4 py-4 sm:px-5">
-          <h2 className="text-sm font-semibold">Email 摘要</h2>
+          <h2 className="text-sm font-semibold">電子郵件摘要</h2>
           <p className="mt-1 text-xs text-fg-muted!">
-            未讀通知合併為一封 Email；即時推播照常。
+            未讀通知合併為一封電子郵件；即時推播照常。
           </p>
         </div>
         <div className="flex flex-wrap gap-2 px-4 py-4 sm:px-5">
@@ -517,7 +517,7 @@ export default function NotificationSettingsPage() {
                 ? "載入中"
                 : [
                     `站內 ${counts.inapp} 項`,
-                    `Email ${counts.email} 項`,
+                    `電子郵件 ${counts.email} 項`,
                     showLine && `LINE ${counts.line} 項`,
                     showDiscord && `Discord ${counts.discord} 項`,
                   ]
@@ -566,7 +566,7 @@ export default function NotificationSettingsPage() {
                 站內
               </div>
               <div className="w-12 text-center text-xs font-semibold text-fg-muted!">
-                Email
+                電子郵件
               </div>
               {showLine && (
                 <div className="w-12 text-center text-xs font-semibold text-fg-muted!">
@@ -613,12 +613,12 @@ export default function NotificationSettingsPage() {
                               />
                             </div>
                             <div className="flex min-h-11 min-w-0 items-center justify-between gap-2 sm:w-12 sm:flex-none sm:justify-center">
-                              <span className="text-xs text-fg-muted! sm:hidden">Email</span>
+                              <span className="text-xs text-fg-muted! sm:hidden">電子郵件</span>
                               <Toggle
                                 checked={prefs[item.key].email}
                                 disabled={saving}
                                 onChange={() => toggle(item.key, "email")}
-                                ariaLabel={`${item.label} Email 通知`}
+                                ariaLabel={`${item.label} 電子郵件通知`}
                               />
                             </div>
                             {showLine && (

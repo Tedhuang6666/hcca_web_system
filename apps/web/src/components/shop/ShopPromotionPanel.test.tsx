@@ -87,7 +87,7 @@ describe("優惠管理的預先指定學號", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "優惠內容" }), { target: { value: "gift" } });
     expect(screen.getByRole("spinbutton", { name: /每項贈送數量/ })).toHaveValue(1);
     fireEvent.change(screen.getByRole("spinbutton", { name: /每項贈送數量/ }), { target: { value: "2" } });
-    fireEvent.click(screen.getByText("批次輸入學號或 Email"));
+    fireEvent.click(screen.getByText("批次輸入學號或電子郵件地址"));
     fireEvent.change(screen.getByRole("textbox", { name: /可使用帳號/ }), { target: { value: "11520\n11521" } });
     fireEvent.click(screen.getByRole("button", { name: "建立優惠" }));
     expect(api.createPromotion).not.toHaveBeenCalled();
@@ -168,10 +168,10 @@ describe("優惠管理的預先指定學號", () => {
     render(<ShopPromotionPanel />);
 
     expect(await screen.findByText(/學號 410999/)).toBeVisible();
-    expect(screen.getByText(/學號可預先指定；Email 須已註冊/)).toBeVisible();
+    expect(screen.getByText(/學號可預先指定；電子郵件地址須已註冊/)).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: "編輯" }));
-    fireEvent.click(screen.getByText("批次輸入學號或 Email"));
+    fireEvent.click(screen.getByText("批次輸入學號或電子郵件地址"));
     expect(screen.getByRole("textbox", { name: /可使用帳號（選填）/ })).toHaveValue("410999");
 
     fireEvent.click(screen.getByRole("button", { name: "儲存變更" }));

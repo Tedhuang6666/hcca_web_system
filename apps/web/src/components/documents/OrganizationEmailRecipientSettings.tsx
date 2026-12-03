@@ -75,7 +75,7 @@ export function OrganizationEmailRecipientSettings({
     <section className="border-t pt-4 space-y-3" style={{ borderColor: "var(--border)" }}>
       <div>
         <h3 className="text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--text-muted)" }}>
-          機關 Email 通知
+          機關電子郵件通知
         </h3>
         <p className="mt-1 text-xs" style={{ color: "var(--text-secondary)" }}>
           核准或直接發文時，通知所選職位的現任人員。

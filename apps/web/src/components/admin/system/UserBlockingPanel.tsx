@@ -39,7 +39,7 @@ const RULE_TYPE_LABEL: Record<DefenseRuleType, string> = {
   cidr_block: "CIDR 封鎖",
   ip_allow: "IP/CIDR 白名單",
   user_block: "使用者封鎖",
-  email_block: "Email 封鎖",
+  email_block: "電子郵件地址封鎖",
   rate_limit_override: "端點限流",
   endpoint_lockdown: "端點鎖定",
   bot_challenge_placeholder: "Bot Challenge 預留",
@@ -277,8 +277,8 @@ export default function UserBlockingPanel() {
                   setBlockUserIdentifier(event.target.value);
                   setBlockUserPreview(null);
                 }}
-                placeholder="使用者 UUID 或任一 Email"
-                aria-label="要封鎖的使用者 UUID 或 Email"
+                placeholder="使用者 UUID 或任一電子郵件地址"
+                aria-label="要封鎖的使用者 UUID 或電子郵件地址"
                 className="input min-w-0 flex-1"
               />
               <button type="button" onClick={() => void previewUser()} disabled={!blockUserIdentifier.trim() || previewLoading} className="btn btn-ghost">
@@ -289,7 +289,7 @@ export default function UserBlockingPanel() {
               <dl className="grid gap-x-4 gap-y-1 rounded-md border! border-border! p-3 text-xs sm:grid-cols-[auto_1fr]">
                 <dt className="text-fg-muted!">帳號</dt>
                 <dd className="break-all text-fg-primary!">{blockUserPreview.display_name} · {blockUserPreview.email}</dd>
-                <dt className="text-fg-muted!">已使用 Email</dt>
+                <dt className="text-fg-muted!">已使用電子郵件地址</dt>
                 <dd className="break-all text-fg-secondary!">{blockUserPreview.emails.join("、") || "無"}</dd>
                 <dt className="text-fg-muted!">近 30 天登入 IP</dt>
                 <dd className="break-all text-fg-secondary!">{blockUserPreview.ips.join("、") || "無紀錄"}</dd>
@@ -301,7 +301,7 @@ export default function UserBlockingPanel() {
             <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-fg-secondary!">
               <label className="flex min-h-11 items-center gap-2">
                 <input type="checkbox" checked={blockUserEmails} onChange={(event) => setBlockUserEmails(event.target.checked)} />
-                一併封鎖使用過的 Email
+                一併封鎖使用過的電子郵件地址
               </label>
               <label className="flex min-h-11 items-center gap-2">
                 <input type="checkbox" checked={blockUserIps} onChange={(event) => setBlockUserIps(event.target.checked)} />
@@ -336,7 +336,7 @@ export default function UserBlockingPanel() {
               </select>
             </Field>
             <Field label="目標">
-              <input value={ruleTarget} onChange={(event) => setRuleTarget(event.target.value)} placeholder="IP / CIDR / UUID / Email / 路徑" className="input w-full font-mono" />
+              <input value={ruleTarget} onChange={(event) => setRuleTarget(event.target.value)} placeholder="IP / CIDR / UUID / 電子郵件地址 / 路徑" className="input w-full font-mono" />
             </Field>
             <Field label="原因">
               <input value={ruleReason} onChange={(event) => setRuleReason(event.target.value)} className="input w-full" />

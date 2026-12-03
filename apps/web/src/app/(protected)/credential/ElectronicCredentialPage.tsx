@@ -61,7 +61,7 @@ function AccessDenied({ onRetry }: { onRetry: () => void }) {
         </div>
         <h2 id="credential-denied-title">這個帳號目前無法顯示電子證件</h2>
         <p className="credential-denied__message">
-          學生帳號需使用符合目前屆別設定的校內 Email 與學號；若你是校內師長或已獲特別授權，
+          學生帳號需使用符合目前屆別設定的校內電子郵件地址與學號；若你是校內師長或已獲特別授權，
           請確認登入帳號或洽平台管理者。
         </p>
 
@@ -70,14 +70,14 @@ function AccessDenied({ onRetry }: { onRetry: () => void }) {
             <LogIn size={20} aria-hidden="true" />
             <div>
               <strong>使用學校帳號登入</strong>
-              <span>以校內 Email 登入；學生帳號還需符合目前屆別學號設定。</span>
+              <span>以校內電子郵件地址登入；學生帳號還需符合目前屆別學號設定。</span>
             </div>
           </div>
           <div>
             <Link2 size={20} aria-hidden="true" />
             <div>
               <strong>確認帳號與學號資格</strong>
-              <span>若校內 Email 正確但仍無法使用，請洽平台管理者確認屆別設定。</span>
+              <span>若校內電子郵件地址正確但仍無法使用，請洽平台管理者確認屆別設定。</span>
             </div>
           </div>
         </div>
@@ -96,7 +96,7 @@ function AccessDenied({ onRetry }: { onRetry: () => void }) {
       </section>
 
       <p className="credential-note">
-        若你已完成學校 Email 連結但仍無法使用，請先重新確認；仍有問題時再洽平台管理者。
+        若你已完成學校電子郵件地址連結但仍無法使用，請先重新確認；仍有問題時再洽平台管理者。
       </p>
     </div>
   );

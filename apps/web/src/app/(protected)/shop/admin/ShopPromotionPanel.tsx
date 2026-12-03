@@ -116,7 +116,7 @@ export default function ShopPromotionPanel() {
   const save = async () => {
     const targets = targetIdentifiers(form.target_identifiers);
     if (targets.length > 500 || targets.some((identifier) => !/^(?:[0-9]{1,20}|[^\s@]+@[^\s@]+)$/u.test(identifier) || identifier.length > 255)) {
-      toast.error("請確認可使用帳號名單：最多 500 人，姓名請先搜尋並選取，批次輸入僅接受學號或 Email。");
+      toast.error("請確認可使用帳號名單：最多 500 人，姓名請先搜尋並選取，批次輸入僅接受學號或 電子郵件地址。");
       return;
     }
     if (!form.name.trim()) {
@@ -366,8 +366,8 @@ export default function ShopPromotionPanel() {
               disabled={saving} max={500}
               onChange={(identifiers) => update("target_identifiers", identifiers.join("\n"))}
               help={form.discount_type === "category_free"
-                ? "限名單帳號使用；支援姓名搜尋、學號與 Email 批次輸入。"
-                : "留空表示不限帳號。學號可預先指定；Email 須已註冊。"} />
+                ? "限名單帳號使用；支援姓名搜尋、學號與 電子郵件地址批次輸入。"
+                : "留空表示不限帳號。學號可預先指定；電子郵件地址須已註冊。"} />
           </div>
           {form.discount_type !== "category_free" && <>
           <label className="block text-xs font-medium text-fg-secondary!" >

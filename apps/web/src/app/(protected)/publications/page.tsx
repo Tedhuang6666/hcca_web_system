@@ -12,7 +12,7 @@ import { SectionSkeleton } from "@/components/ui/Skeleton";
 
 const CHANNEL_LABELS: Record<string, string> = {
   announcement: "站內公告",
-  email: "Email",
+  email: "電子郵件",
   line: "LINE",
   discord: "Discord",
 };

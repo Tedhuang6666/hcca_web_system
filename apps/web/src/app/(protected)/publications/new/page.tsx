@@ -16,7 +16,7 @@ type PublicationDraft = {
 
 const CHANNELS = [
   ["announcement", "站內公告"],
-  ["email", "Email"],
+  ["email", "電子郵件"],
   ["line", "LINE"],
   ["discord", "Discord"],
   ["web_push", "Web Push"],

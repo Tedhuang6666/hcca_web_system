@@ -73,7 +73,7 @@ describe("RecipientPicker", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("textbox")).toHaveValue("outside@example.org");
-      expect(screen.getByRole("button", { name: "外部信箱" })).toHaveAttribute(
+      expect(screen.getByRole("button", { name: "外部電子郵件地址" })).toHaveAttribute(
         "aria-pressed",
         "true",
       );

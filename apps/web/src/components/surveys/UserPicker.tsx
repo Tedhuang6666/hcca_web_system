@@ -32,7 +32,7 @@ export default function UserPicker({
       onChange={handleChange}
       options={results}
       onSearch={search}
-      placeholder="輸入姓名或信箱搜尋使用者…（至少 2 字）"
+      placeholder="輸入姓名或電子郵件地址搜尋使用者…（至少 2 字）"
       emptyText="找不到使用者"
     />
   );

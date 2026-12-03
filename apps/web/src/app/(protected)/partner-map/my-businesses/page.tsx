@@ -157,7 +157,7 @@ export default function MyBusinessesPage() {
               <Field label="分類" value={form.category} onChange={(value) => setField("category", value)} />
               <Field label="聯絡人" value={form.contact_name} onChange={(value) => setField("contact_name", value)} />
               <Field label="聯絡電話" value={form.contact_phone} onChange={(value) => setField("contact_phone", value)} />
-              <Field label="聯絡 Email" type="email" value={form.contact_email} onChange={(value) => setField("contact_email", value)} />
+              <Field label="聯絡電子郵件地址" type="email" value={form.contact_email} onChange={(value) => setField("contact_email", value)} />
               <Field label="LINE ID" value={form.line_id} onChange={(value) => setField("line_id", value)} />
               <Field label="Instagram" value={form.instagram_handle} onChange={(value) => setField("instagram_handle", value)} />
               <Field label="官方網站" type="url" value={form.website_url} onChange={(value) => setField("website_url", value)} />

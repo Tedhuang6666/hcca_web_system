@@ -426,11 +426,11 @@ function AccountDetail({
     setWorking(true);
     try {
       await adminApi.linkUserEmails(user.id, emails);
-      toast.success("登入 Email 已連結");
+      toast.success("登入電子郵件地址已連結");
       setEmailAlias("");
       await onChanged();
     } catch (error) {
-      toast.error(apiErrorMessage(error, "連結 Email 失敗"));
+      toast.error(apiErrorMessage(error, "連結登入電子郵件地址失敗"));
     } finally {
       setWorking(false);
     }
@@ -480,15 +480,15 @@ function AccountDetail({
 
       <div className="min-w-0 space-y-3">
         <div className="space-y-4">
-          <Section defaultOpen title="基本資料與帳號設定" description="主要登入 Email 僅供識別，帳號歸戶請使用「連結登入身分」。">
+          <Section defaultOpen title="基本資料與帳號設定" description="主要登入電子郵件地址僅供識別，帳號合併請使用「連結登入身分」。">
             <div className={styles.twoColumns}>
               <label className="text-xs text-fg-muted!">顯示姓名<TextInput className="mt-1" value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
               <label className="text-xs text-fg-muted!">學號<TextInput className="mt-1" value={studentId} onChange={(event) => setStudentId(event.target.value)} placeholder="留白可清除" /></label>
               <label className="text-xs text-fg-muted!">介面主題<SelectInput className="mt-1" value={theme} onChange={(event) => setTheme(event.target.value as AdminUserDetail["ui_theme"])}><option value="auto">跟隨系統</option><option value="light">淺色</option><option value="dark">深色</option></SelectInput></label>
             </div>
             <div className="mt-3 grid gap-1 rounded-lg bg-elevated!">
-              <ToggleRow label="Email 已驗證" hint="調整外部帳號的信任狀態；請確認來源後再變更。" checked={isVerified} onChange={setIsVerified} />
-              <ToggleRow label="允許對外顯示 Email" hint="影響公開人員資料與承辦人資訊的 Email 顯示。" checked={showEmail} onChange={setShowEmail} />
+              <ToggleRow label="電子郵件地址已驗證" hint="調整外部帳號的信任狀態；請確認來源後再變更。" checked={isVerified} onChange={setIsVerified} />
+              <ToggleRow label="允許對外顯示電子郵件地址" hint="影響公開人員資料與承辦人資訊的電子郵件地址顯示。" checked={showEmail} onChange={setShowEmail} />
             </div>
           </Section>
 
@@ -608,14 +608,14 @@ function AccountDetail({
               {user.linked_emails.map((email, index) => <div key={email} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm bg-elevated! text-fg-secondary!"><Mail size={15}   className="text-fg-muted!"/><span className="min-w-0 flex-1 break-all">{email}</span>{index === 0 && <StatusBadge label="主要" tone="success" />}</div>)}
             </div>
             <div className={styles.emailForm}>
-              <TextInput value={emailAlias} onChange={(event) => setEmailAlias(event.target.value)} placeholder="name@gmail.com，可用逗號分隔多筆" />
-              <Button onClick={linkEmails} tone="primary" disabled={working || !emailAlias.trim()} className="shrink-0"><Link2 size={15} />連結 Email</Button>
+              <TextInput value={emailAlias} onChange={(event) => setEmailAlias(event.target.value)} placeholder="輸入電子郵件地址，可用逗號分隔多筆" />
+              <Button onClick={linkEmails} tone="primary" disabled={working || !emailAlias.trim()} className="shrink-0"><Link2 size={15} />連結電子郵件地址</Button>
             </div>
           </Section>
 
           <Section title="通知偏好">
             <div className={`${styles.twoColumns} mb-4`}>
-              <label className="text-xs text-fg-muted!">Email 摘要頻率<SelectInput className="mt-1" value={digest} onChange={(event) => setDigest(event.target.value as typeof digest)}><option value="off">關閉摘要</option><option value="daily">每日摘要</option><option value="weekly">每週摘要</option></SelectInput></label>
+              <label className="text-xs text-fg-muted!">電子郵件摘要頻率<SelectInput className="mt-1" value={digest} onChange={(event) => setDigest(event.target.value as typeof digest)}><option value="off">關閉摘要</option><option value="daily">每日摘要</option><option value="weekly">每週摘要</option></SelectInput></label>
               <div className="text-xs text-fg-muted!">已靜音模組<div className="mt-1 flex min-h-11 flex-wrap items-center gap-1.5 rounded-lg px-3 border! border-border!">{Object.entries(MODULE_LABELS).map(([key, label]) => <button type="button" key={key} onClick={() => setMutedModules((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key])} aria-pressed={mutedModules.includes(key)} aria-label={`${label}通知靜音`} className="min-h-11 rounded-lg px-2 py-1 text-xs" style={{ background: mutedModules.includes(key) ? "var(--warning-dim)" : "var(--bg-elevated)", color: mutedModules.includes(key) ? "var(--warning)" : "var(--text-muted)" }}>{label}</button>)}</div></div>
             </div>
             <div className="divide-y border-border!">
@@ -623,7 +623,7 @@ function AccountDetail({
                 <fieldset key={type} className="min-w-0 py-3 border-border!">
                   <legend className="float-left mb-2 w-full break-words text-sm font-medium text-fg-primary!">{NOTIFICATION_LABELS[type] ?? type}</legend>
                   <div className={styles.channels}>
-                    {([ ["inapp", "站內"], ["email", "Email"], ["line", "LINE"], ["discord", "Discord"] ] as const).map(([channel, label]) => (
+                    {([ ["inapp", "站內"], ["email", "電子郵件"], ["line", "LINE"], ["discord", "Discord"] ] as const).map(([channel, label]) => (
                       <label key={channel} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 text-xs text-fg-secondary!">
                         <input type="checkbox" checked={channels[channel]} onChange={(event) => updatePreference(type, channel, event.target.checked)} className="h-5 w-5 shrink-0 accent-[var(--primary)]" aria-label={`${NOTIFICATION_LABELS[type] ?? type} ${label}`} />
                         {label}

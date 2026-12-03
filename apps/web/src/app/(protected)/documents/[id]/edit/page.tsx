@@ -739,7 +739,7 @@ export default function EditDocumentPage() {
                     className={`min-h-11 rounded border! border-border! px-2 text-xs ${r.delivery_method === "email" ? "bg-accent-soft! text-accent-text!" : "bg-surface! text-fg-muted!"}`}
                     aria-pressed={r.delivery_method === "email"}
                   >
-                    {r.delivery_method === "email" ? "Email 通知中" : "通知 Email"}
+                    {r.delivery_method === "email" ? "電子郵件通知中" : "電子郵件通知"}
                   </button>
                 )}
                 <button type="button" onClick={() => setRecipients(prev => prev.filter(x => x.id !== r.id))}
@@ -761,7 +761,7 @@ export default function EditDocumentPage() {
               <input placeholder="單位/姓名" value={newRecipient.name}
                 onChange={e => setNewRecipient(p => ({ ...p, name: e.target.value }))}
                 className="min-h-11 min-w-0 w-full rounded border! border-border! bg-transparent px-2 py-1.5 text-xs outline-none" />
-              <input placeholder="Email（選填）" value={newRecipient.email}
+              <input placeholder="電子郵件地址（選填）" value={newRecipient.email}
                 onChange={e => setNewRecipient(p => ({ ...p, email: e.target.value }))}
                 className="min-h-11 min-w-0 w-full rounded border! border-border! bg-transparent px-2 py-1.5 text-xs outline-none" />
               <button onClick={addRecipient} className="min-h-11 rounded border! border-border-strong! bg-accent-soft! px-3 py-1.5 text-xs text-accent-text!"
@@ -867,7 +867,7 @@ export default function EditDocumentPage() {
                 setter: setHandlerUnit,
                 ph: isDecree ? "例如：主席" : "所屬單位",
               },
-              { label: "Email", value: handlerEmail, setter: setHandlerEmail, ph: "電子郵件" },
+              { label: "電子郵件地址", value: handlerEmail, setter: setHandlerEmail, ph: "電子郵件地址" },
               { label: "電話", value: handlerPhone, setter: setHandlerPhone, ph: "聯絡電話" },
             ].map(({ label, value, setter, ph }) => (
               <div key={label} className="flex items-center gap-2">

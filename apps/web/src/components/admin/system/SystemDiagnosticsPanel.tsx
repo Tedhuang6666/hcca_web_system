@@ -236,8 +236,8 @@ export default function SystemDiagnosticsPanel() {
                 color: data.email_queue_pending > 0 ? "var(--warning)" : "var(--text-secondary)",
               }}>
               <Inbox size={15} aria-hidden />
-              email 佇列待處理：<strong>{data.email_queue_pending}</strong>
-              {data.email_queue_pending > 0 && "（確認 email-worker 已啟動且健康）"}
+              電子郵件佇列待處理：<strong>{data.email_queue_pending}</strong>
+              {data.email_queue_pending > 0 && "（確認 email-worker 服務已啟動且健康）"}
             </div>
             <div className="flex flex-wrap gap-2">
               {Object.entries(data.email_outbox).length === 0 ? (

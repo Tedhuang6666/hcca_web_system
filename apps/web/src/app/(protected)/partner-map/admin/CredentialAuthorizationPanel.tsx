@@ -144,7 +144,7 @@ export default function CredentialAuthorizationPanel() {
     event.preventDefault();
     const emails = bulkMode ? parseEmails(form.email) : [form.email.trim()];
     if (emails.length === 0 || !form.identity_label.trim()) {
-      toast.error("請填寫登入 Email 與顯示身分");
+      toast.error("請填寫登入電子郵件地址與顯示身分");
       return;
     }
 
@@ -270,7 +270,7 @@ export default function CredentialAuthorizationPanel() {
                 學生證件資格
               </h2>
               <p className="mt-1 text-sm text-fg-muted!" >
-                學生須符合學號前三碼；校務信箱師長不需學號，也可使用校內電子證件。
+                學生須符合學號前三碼；使用校務電子郵件地址的師長不需學號，也可使用校內電子證件。
               </p>
             </div>
           </div>
@@ -307,7 +307,7 @@ export default function CredentialAuthorizationPanel() {
             className="mt-2 text-xs leading-5 text-fg-muted!"
 
           >
-            可用逗號分隔多個前三碼。學生信箱須是 g0 加完整學號，例如 g0410xxx；空白時只停用一般學生證件資格。
+            可用逗號分隔多個前三碼。學生電子郵件地址須是 g0 加完整學號，例如 g0410xxx；空白時只停用一般學生證件資格。
           </p>
           {!studentIdPrefixesValid && (
             <p className="mt-1 text-xs text-red-600" role="alert">
@@ -359,22 +359,22 @@ export default function CredentialAuthorizationPanel() {
           <form className="space-y-4" onSubmit={submit}>
             {bulkMode ? (
               <label className="grid gap-1">
-                <span className="text-xs font-medium text-fg-secondary!" >登入 Email（可多筆）</span>
+                <span className="text-xs font-medium text-fg-secondary!" >登入電子郵件地址（可多筆）</span>
                 <textarea
                   className="input min-h-40 resize-y"
                   required
                   rows={7}
-                  placeholder={"每行一個 Email，也可用逗號、分號或空白分隔\n例如：\nparent1@example.com\nparent2@example.com"}
+                  placeholder={"每行一個電子郵件地址，也可用逗號、分號或空白分隔\n例如：\nparent1@example.com\nparent2@example.com"}
                   value={form.email}
                   onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
                 />
                 <span className="text-xs text-fg-muted!" >
-                  最多 5000 個不同 Email；已存在授權的帳號會自動跳過，不影響其他新增。
+                  最多 5000 個不同電子郵件地址；已存在授權的帳號會自動跳過，不影響其他新增。
                 </span>
               </label>
             ) : (
               <label className="grid gap-1">
-                <span className="text-xs font-medium text-fg-secondary!" >登入 Email</span>
+                <span className="text-xs font-medium text-fg-secondary!" >登入電子郵件地址</span>
                 <div className="relative">
                   <Search
                     size={15}
@@ -386,7 +386,7 @@ export default function CredentialAuthorizationPanel() {
                     className="input pr-9 pl-9"
                     type="email"
                     required
-                    placeholder="搜尋姓名或輸入 Email"
+                    placeholder="搜尋姓名或輸入電子郵件地址"
                     value={form.email}
                     onFocus={(event) => {
                       event.currentTarget.select();
@@ -447,14 +447,14 @@ export default function CredentialAuthorizationPanel() {
                         ))
                       ) : (
                         <p className="px-3 py-3 text-xs leading-5 text-fg-muted!" >
-                          找不到符合的使用者；仍可直接輸入尚未建立平台帳號的 Email。
+                          找不到符合的使用者；仍可直接輸入尚未建立平台帳號的電子郵件地址。
                         </p>
                       )}
                     </div>
                   )}
                 </div>
                 <span className="text-xs text-fg-muted!" >
-                  可搜尋姓名或 Email 選取使用者；帳號尚未登入也可以先建立授權。
+                  可搜尋姓名或電子郵件地址選取使用者；帳號尚未登入也可以先建立授權。
                 </span>
               </label>
             )}

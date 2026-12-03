@@ -190,7 +190,7 @@ export default function ProfilePage() {
 
   async function requestEmailVerification() {
     if (!newEmail.trim()) {
-      toast.error("請輸入要連結的 Email");
+      toast.error("請輸入要連結的電子郵件地址");
       return;
     }
     setEmailBusy(true);
@@ -222,7 +222,7 @@ export default function ProfilePage() {
       setNewEmail("");
       setEmailCode("");
       setEmailVerificationPending(false);
-      toast.success("登入 Email 已連結");
+      toast.success("登入電子郵件地址已連結");
     } catch (e) {
       toast.error(apiErrorMessage(e, "驗證失敗"));
     } finally {
@@ -240,9 +240,9 @@ export default function ProfilePage() {
         setUser(updated);
         cacheSet(PROFILE_ME_KEY, updated);
       }
-      toast.success("主要登入 Email 已更新");
+      toast.success("主要登入電子郵件地址已更新");
     } catch (error) {
-      toast.error(apiErrorMessage(error, "更新主要 Email 失敗"));
+      toast.error(apiErrorMessage(error, "更新主要電子郵件地址失敗"));
     } finally {
       setEmailBusy(false);
     }
@@ -250,7 +250,7 @@ export default function ProfilePage() {
 
   async function unlinkEmail(email: string) {
     if (!(await confirm({
-      title: "解除登入 Email 連結？",
+      title: "解除登入電子郵件地址連結？",
       description: `${email} 將不能再用於登入此帳號。`,
       confirmLabel: "解除連結",
       danger: true,
@@ -259,9 +259,9 @@ export default function ProfilePage() {
     try {
       const result = await usersApi.unlinkEmail(email);
       setLinkedEmails(result.emails);
-      toast.success("Email 連結已解除");
+      toast.success("電子郵件地址連結已解除");
     } catch (error) {
-      toast.error(apiErrorMessage(error, "解除 Email 失敗"));
+      toast.error(apiErrorMessage(error, "解除電子郵件地址失敗"));
     } finally {
       setEmailBusy(false);
     }
@@ -423,7 +423,7 @@ export default function ProfilePage() {
             </p>
           </div>
           <div>
-            <p className="text-xs font-medium mb-1 text-fg-muted!">電子郵件</p>
+            <p className="text-xs font-medium mb-1 text-fg-muted!">電子郵件地址</p>
             <div className="space-y-1">
               {(linkedEmails.length > 0 ? linkedEmails : [user?.email ?? "—"]).map((email) => (
                 <div key={email} className="flex items-center gap-2">
@@ -468,7 +468,7 @@ export default function ProfilePage() {
                     setEmailVerificationPending(false);
                     setEmailCode("");
                   }}
-                  placeholder="新增私人或其他校務 Email"
+                  placeholder="新增私人或其他校務電子郵件地址"
                   className="input flex-1"
                 />
                 <button
@@ -498,7 +498,7 @@ export default function ProfilePage() {
                 </div>
               )}
               <p className="text-xs text-fg-muted!">
-                若此 Email 已屬於其他帳號，驗證後兩個帳號會合併。
+                若此電子郵件地址已屬於其他帳號，驗證後兩個帳號會合併。
               </p>
             </div>
           </div>
@@ -511,7 +511,7 @@ export default function ProfilePage() {
             <div className="space-y-2">
               {[
                 {
-                  label: "在公文上顯示電子郵件",
+                  label: "在公文上顯示電子郵件地址",
                   checked: user?.show_email ?? true,
                   onToggle: toggleShowEmail,
                 },

@@ -1148,7 +1148,7 @@ export default function PublicSiteAdminPage() {
       {tab === "contact" && (
         <section key="contact" className="tab-panel-transition space-y-4">
           <div className="card space-y-4 p-5">
-            <Field label="聯絡方式 Markdown" hint="可使用 Markdown 建立信箱、社群、表單連結與分段說明。">
+            <Field label="聯絡方式 Markdown" hint="可使用 Markdown 建立電子郵件地址、社群、表單連結與分段說明。">
               <MarkdownEditor rows={22} value={settings.contact_md ?? ""} onChange={(value) => setSettings({ ...settings, contact_md: value })} />
             </Field>
             <button type="button" onClick={saveContact} className="btn btn-primary self-start">

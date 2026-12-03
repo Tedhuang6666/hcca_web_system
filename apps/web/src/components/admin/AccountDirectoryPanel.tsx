@@ -200,7 +200,7 @@ export function AccountDirectoryPanel({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               className="min-h-11 min-w-0 w-full bg-transparent text-sm text-fg-primary! outline-none"
-              placeholder="搜尋姓名、學號、Email、班級或座號"
+              placeholder="搜尋姓名、學號、電子郵件地址、班級或座號"
               aria-label="搜尋平台帳號"
             />
           </div>

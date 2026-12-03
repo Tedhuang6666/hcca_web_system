@@ -63,7 +63,7 @@ const STATUS_STYLE: Record<
 };
 
 const STATUS_LABEL: Record<string, string> = {
-  approved: "已核准", rejected: "已退件", pending: "審核中", waiting: "等待中",
+  approved: "已核准", rejected: "已退回", pending: "審核中", waiting: "等待中",
 };
 
 function formatStepActor(step: ApprovalStepOut) {
@@ -124,7 +124,7 @@ function DelegatePicker({
       <input
         value={search}
         onChange={e => setSearch(e.target.value)}
-        placeholder="搜尋姓名或 Email…"
+        placeholder="搜尋姓名或電子郵件地址…"
         className="input min-h-11 w-full bg-transparent px-3 text-sm border border-border!"
 
       />
@@ -209,7 +209,7 @@ export function ApprovalPanel({
     setLoading(true);
     setActionError("");
     try { await onReject(rejectComment, rejectMode); setShowReject(false); }
-    catch (error) { setActionError(apiErrorMessage(error, "退件失敗，請稍後再試。")); }
+    catch (error) { setActionError(apiErrorMessage(error, "退回失敗，請稍後再試。")); }
     finally { setLoading(false); }
   };
 
@@ -281,7 +281,7 @@ export function ApprovalPanel({
                     className={`approval-formal-seal approval-formal-seal--${step.status}`}
                     aria-hidden="true"
                   >
-                    {step.status === "approved" ? "核准" : "退件"}
+                    {step.status === "approved" ? "核准" : "退回"}
                   </span>
                 )}
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -393,26 +393,26 @@ export function ApprovalPanel({
                 strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
                 <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
               </svg>
-              退件
+              退回
             </button>
           </div>
         </div>
       )}
 
-      {/* 退件操作 */}
+      {/* 退回操作 */}
       {canApprove && showReject && (
         <div className="space-y-3 pt-3 border-t border-border!" >
           <textarea
-            placeholder="退件原因（必填）"
+            placeholder="退回原因（必填）"
             value={rejectComment}
             onChange={(e) => setRejectComment(e.target.value)}
             rows={3}
             className="input resize-none border-danger-soft!"
 
-            aria-label="退件原因"
+            aria-label="退回原因"
             aria-required="true"
           />
-          <div className="flex flex-col gap-2 text-xs sm:flex-row" role="group" aria-label="退件目標">
+          <div className="flex flex-col gap-2 text-xs sm:flex-row" role="group" aria-label="退回目標">
             {(["to_creator", "to_previous"] as const).map((m) => {
               const active = rejectMode === m;
               return (
@@ -433,7 +433,7 @@ export function ApprovalPanel({
               disabled={loading || !rejectComment.trim()}
               className="btn min-h-11 w-full justify-center sm:flex-1 bg-danger! text-white! border-0!"
               >
-              {loading ? "處理中…" : "確認退件"}
+              {loading ? "處理中…" : "確認退回"}
             </button>
             <button
               onClick={() => { setActionError(""); setShowReject(false); }}

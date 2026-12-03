@@ -125,7 +125,7 @@ function UploadBox({
       />
         {disabled && (
           <p className="mt-3 text-xs text-danger!">
-            目前無法上傳，請確認投稿時間與校務信箱限制。
+            目前無法上傳，請確認投稿時間與校務電子郵件地址限制。
           </p>
         )}
       {files.length > 0 && (
@@ -458,7 +458,7 @@ export default function MerchandiseSubmissionsPageClient({
           <p
             className="rounded-lg border px-4 py-3 text-sm bg-danger-soft! border-danger-border! text-danger!"
           >
-            本次校商投稿僅限使用校務信箱登入的帳號。
+            本次校商投稿僅限使用校務電子郵件地址登入的平台帳號。
           </p>
         )}
       <nav

@@ -112,7 +112,7 @@ export default function BusinessAccountPanel({ businessId }: { businessId: strin
           <Search size={15} aria-hidden="true" style={{ color: "var(--text-muted)" }} />
           <input
             className="min-w-0 flex-1 bg-transparent text-sm outline-none"
-            placeholder="搜尋姓名或 Email 以新增帳號"
+            placeholder="搜尋姓名或電子郵件地址以新增帳號"
             value={search}
             onFocus={() => setOpen(true)}
             onChange={(event) => { setSearch(event.target.value); setOpen(true); }}

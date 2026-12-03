@@ -2064,7 +2064,7 @@ export default function SurveyDetailClient({
               className="accent-[var(--primary)]"
             />
             <span className="text-sm text-fg-secondary!">
-              將回答副本寄送到我的電子郵件信箱
+              將回答副本寄送到我的電子郵件地址
             </span>
           </label>}
 

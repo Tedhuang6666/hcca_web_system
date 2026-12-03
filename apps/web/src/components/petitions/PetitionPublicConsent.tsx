@@ -79,7 +79,7 @@ export default function PetitionPublicConsent({
       <div>
         <h2 className="font-semibold">公開陳情確認</h2>
         <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>
-          承辦希望公開這件已結案陳情。公開後不會顯示您的姓名、Email、學號或其他聯絡資料。
+          承辦希望公開這件已結案陳情。公開後不會顯示您的姓名、電子郵件地址、學號或其他聯絡資料。
         </p>
       </div>
       {editing ? (

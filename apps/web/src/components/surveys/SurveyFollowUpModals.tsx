@@ -72,7 +72,7 @@ function RecipientPreview({ recipients }: { recipients: FollowUpRecipient[] }) {
     <section aria-label="收件人預覽" className="space-y-2 rounded-lg border border-border! bg-surface! p-3">
       <p className="text-sm font-medium text-fg-primary!">
         {recipients.length} 位收件人
-        {unverified > 0 && <span className="ml-2 text-xs text-warning!">{unverified} 位用填答 email，未經帳號驗證</span>}
+        {unverified > 0 && <span className="ml-2 text-xs text-warning!">{unverified} 位使用填答時提供的電子郵件地址，未經帳號驗證</span>}
       </p>
       <ul className="space-y-1.5">
         {shown.map(recipient => (

@@ -36,7 +36,7 @@ it("切換商品分類免費券會清除送出的商品、門檻、次數與優�
   fireEvent.change(screen.getByRole("spinbutton", { name: /使用次數上限/ }), { target: { value: "1" } });
   fireEvent.change(screen.getByRole("combobox", { name: "優惠內容" }), { target: { value: "category_free" } });
   fireEvent.click(screen.getByRole("checkbox", { name: "校慶商品" }));
-  fireEvent.click(screen.getByText("批次輸入學號或 Email"));
+  fireEvent.click(screen.getByText("批次輸入學號或電子郵件地址"));
   fireEvent.change(screen.getByRole("textbox", { name: /可使用帳號（必填）/ }), { target: { value: "410001\n410002" } });
   expect(screen.queryByRole("checkbox", { name: "不限分類" })).not.toBeInTheDocument();
   expect(screen.queryByRole("group", { name: "適用商品（可複選）" })).not.toBeInTheDocument();

@@ -27,7 +27,7 @@ const decodeRecipientId = (id: string): { name: string; email: string } => {
  * 公文收件人快選器。
  *
  * 與 `targeting.tsx` 的職位/組織模式 picker 互補：本元件是「公文受文者快搜列」，
- * 允許三類輸入混合（使用者搜尋下拉、組織單位快選、自由輸入名稱+Email），每次按
+ * 允許三類輸入混合（使用者搜尋下拉、組織單位快選、自由輸入名稱與電子郵件地址），每次按
  * 新增即把一筆 recipient 推進外層 state。共用 `usersApi.listForSearch` 並重現
  * `useUserSearch` 的去抖節奏，未抽出共用 hook 是因為本元件還需要與本地 query
  * 共用同一 input、且要同時驅動組織模糊比對。
@@ -435,7 +435,7 @@ export function RecipientSearch({
         )}
       </div>
       <input
-        placeholder="Email（選填）"
+        placeholder="電子郵件地址（選填）"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         onKeyDown={(e) => {
@@ -443,7 +443,7 @@ export function RecipientSearch({
         }}
         type="email"
         className="input min-w-32 flex-1"
-        aria-label="收件人 Email"
+        aria-label="收件人電子郵件地址"
       />
       <button onClick={add} type="button" className="btn btn-ghost flex-shrink-0">
         <svg

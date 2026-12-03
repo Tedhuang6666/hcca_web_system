@@ -169,7 +169,7 @@ export default function ShopSheetImportPanel({ categories }: { categories: Produ
         <summary className="cursor-pointer min-h-11 py-3 text-sm font-medium">欄位名稱與商品對應</summary>
         <p className="text-sm leading-6 mb-4">欄位名稱自動對應；不同名或重複時須手動指定。</p>
         <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
-          {([ ["name_column", "姓名欄名"], ["email_column", "Email 欄名"], ["office_column", "辦公室欄名"], ["identity_column", "唯一識別欄名"] ] as const).map(([key, label]) => <label key={key} className="text-sm">{label}<input className="input mt-1 w-full min-h-11 text-base" required readOnly={key === "identity_column" && Boolean(editing)} value={config[key] ?? ""} onChange={(event) => setConfig((current) => ({ ...current, [key]: event.target.value }))} /></label>)}
+          {([ ["name_column", "姓名欄名"], ["email_column", "電子郵件地址欄名"], ["office_column", "辦公室欄名"], ["identity_column", "唯一識別欄名"] ] as const).map(([key, label]) => <label key={key} className="text-sm">{label}<input className="input mt-1 w-full min-h-11 text-base" required readOnly={key === "identity_column" && Boolean(editing)} value={config[key] ?? ""} onChange={(event) => setConfig((current) => ({ ...current, [key]: event.target.value }))} /></label>)}
           <label className="text-sm">補填辦公室欄名<input className="input mt-1 w-full min-h-11 text-base" value={config.other_office_column ?? ""} onChange={(event) => setConfig((current) => ({ ...current, other_office_column: event.target.value || null }))} /></label>
           <label className="text-sm">不作為商品的欄位（逗號分隔）<input className="input mt-1 w-full min-h-11 text-base" value={(config.ignored_columns ?? []).join(",")} onChange={(event) => setConfig((current) => ({ ...current, ignored_columns: event.target.value.split(/[,，]/).map((item) => item.trim()).filter(Boolean) }))} /></label>
         </fieldset>
@@ -183,7 +183,7 @@ export default function ShopSheetImportPanel({ categories }: { categories: Produ
         <ul className="mt-3 space-y-2">{Object.entries(config.product_columns ?? {}).map(([header, id]) => <li key={header} className="text-sm break-words">{header} → {products.find((product) => product.id === id)?.name ?? "已設定商品"}
           <button type="button" className="btn btn-ghost min-h-11 ml-2" disabled={busy} aria-label={`移除${header}的對應`} onClick={() => setConfig((current) => ({ ...current, product_columns: Object.fromEntries(Object.entries(current.product_columns ?? {}).filter(([key]) => key !== header)) }))}>移除</button></li>)}</ul>
       </details>
-      <p className="text-sm leading-6" style={{ color: "var(--text-secondary)" }}>同步會建立訂單並寄出通知信。請先確認自動收集 Email 已開啟，且系統具有試算表讀取權限。</p>
+      <p className="text-sm leading-6" style={{ color: "var(--text-secondary)" }}>同步會建立訂單並寄出通知信。請先確認已開啟電子郵件地址自動收集，且系統具有試算表讀取權限。</p>
       {formError && <p role="alert" className="text-sm leading-6" style={{ color: "var(--danger)" }}>{formError}</p>}
       {formMessage && <p role="status" className="text-sm leading-6">{formMessage}</p>}
       <button type="submit" className="btn btn-primary min-h-11" disabled={busy || !categoryId}>{busy ? "處理中…" : editing ? "儲存同步設定" : "新增同步來源"}</button>

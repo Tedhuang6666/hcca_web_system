@@ -19,7 +19,7 @@ export default function SurveyGradeSelector({
         限定年級（選填）
       </legend>
       <p className="text-xs leading-5" style={{ color: "var(--text-muted)" }}>
-        留空代表不限年級。選擇年級後，填答者須使用有本校校務信箱的帳號，且目前班級符合所選年級。
+        留空代表不限年級。選擇年級後，填答者須使用本校校務電子郵件地址登入的平台帳號，且目前班級符合所選年級。
       </p>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {GRADE_OPTIONS.map((grade) => {

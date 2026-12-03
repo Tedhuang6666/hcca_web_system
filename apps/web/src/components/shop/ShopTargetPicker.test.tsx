@@ -39,7 +39,7 @@ it("以姓名搜尋，依班級學號確認同名者，加入與移除只儲存�
 
 it("批次貼上後去除重複並核對姓名，查無資料時保留可預先指定的學號", async () => {
   render(<Picker />);
-  fireEvent.click(screen.getByText("批次輸入學號或 Email"));
+  fireEvent.click(screen.getByText("批次輸入學號或電子郵件地址"));
   fireEvent.change(screen.getByRole("textbox", { name: "允許名單（批次輸入）" }), { target: { value: "310001，310001\n399999" } });
   expect(await screen.findByText("測試同名")).toBeVisible();
   expect(screen.getByTestId("selected")).toHaveTextContent('["310001","399999"]');

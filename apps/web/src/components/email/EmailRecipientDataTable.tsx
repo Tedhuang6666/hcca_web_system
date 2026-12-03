@@ -66,7 +66,7 @@ export function EmailRecipientDataTable({
               {pasteTableOpen && (
                 <div className="space-y-2 rounded-lg border p-3" style={{ borderColor: "var(--border)" }}>
                   <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                    支援姓名、Email 與自訂欄位，資料會追加至現有表格。
+                    支援姓名、電子郵件地址與自訂欄位，資料會追加至現有表格。
                   </p>
                   <textarea
                     className="input min-h-28 font-mono text-xs"

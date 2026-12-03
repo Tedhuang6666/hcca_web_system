@@ -61,7 +61,7 @@ function BlockedContent() {
             </div>
             <h1 className="text-3xl font-semibold">你已被此網站封鎖</h1>
             <p className="mt-3 leading-7 text-[var(--text-secondary)]">
-              目前無法使用本平台。若你認為這是誤判，請聯絡平台管理員並提供帳號信箱與發生時間。
+              目前無法使用本平台。若你認為這是誤判，請聯絡平台管理員並提供帳號電子郵件地址與發生時間。
             </p>
 
             <div className="mt-6 rounded-lg border border-[var(--border)] bg-[var(--bg-hover)] p-4">

@@ -45,7 +45,7 @@ const DOC_STATUS: Record<DocumentStatus, BadgeDef> = {
     border: "var(--success-border)",
   },
   rejected: {
-    label: "已退件",
+    label: "已退回",
     color: "var(--danger)",
     bg: "var(--danger-dim)",
     border: "var(--danger-border)",

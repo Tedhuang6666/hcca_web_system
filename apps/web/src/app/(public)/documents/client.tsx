@@ -23,7 +23,7 @@ const TABS: { key: DocumentStatus | "all"; label: string }[] = [
   { key: "draft",    label: "草稿" },
   { key: "pending",  label: "待審核" },
   { key: "approved", label: "已核准" },
-  { key: "rejected", label: "已退件" },
+  { key: "rejected", label: "已退回" },
 ];
 
 const DOC_CATEGORIES: { key: string; label: string }[] = [
@@ -630,9 +630,9 @@ export default function DocumentListClient({
         result = await documentsApi.batchApprove(targetIds, comment);
       } else if (action === "reject") {
         const comment = await prompt({
-          title: "批量退件",
-          description: `將退回 ${targetIds.length} 份待審公文。退件原因會通知承辦人。`,
-          inputLabel: "退件原因",
+          title: "批量退回",
+          description: `將退回 ${targetIds.length} 份待審公文。退回原因會通知承辦人。`,
+          inputLabel: "退回原因",
           required: true,
           confirmLabel: "退回公文",
           danger: true,
@@ -760,7 +760,7 @@ export default function DocumentListClient({
           {[
             ...(canReview ? [{ label: "我的待辦", tab: "pending" as const, myOnly: true, sort: "due_asc" as const }] : []),
             ...(can("document:draft") ? [{ label: "我的草稿", tab: "draft" as const, myOnly: true }] : []),
-            ...(canReview ? [{ label: "退件處理", tab: "rejected" as const, myOnly: true }] : []),
+            ...(canReview ? [{ label: "退回處理", tab: "rejected" as const, myOnly: true }] : []),
             { label: "公開查詢", tab: "all" as const, visibility: "publicly_open" },
           ].map(item => (
             <button
@@ -995,7 +995,7 @@ export default function DocumentListClient({
                 <input
                   value={filters.handlerKeyword}
                   onChange={e => dispatchFilter({ type: "set", key: "handlerKeyword", value: e.target.value })}
-                  placeholder="姓名/單位/Email"
+                  placeholder="姓名／單位／電子郵件地址"
                   className="min-h-11 w-full min-w-0 rounded-lg px-3 text-sm outline-none bg-elevated! border! border-border! text-fg-primary!"
                 />
               </div>
@@ -1066,7 +1066,7 @@ export default function DocumentListClient({
                   className="btn btn-danger text-xs"
                   disabled={batchBusy || selectedPendingArray.length === 0}
                   onClick={() => runBatch("reject")}>
-                  {batchBusy ? "處理中…" : "批量退件"}
+                  {batchBusy ? "處理中…" : "批量退回"}
                 </button>
               )}
               {can("document:archive") && (

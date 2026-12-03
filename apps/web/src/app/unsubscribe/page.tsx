@@ -46,12 +46,12 @@ function UnsubscribeInner() {
 
         <div className="px-6 py-7">
           <h1 className="text-lg font-semibold" style={{ color: "var(--text-primary)" }}>
-            退訂 Email 通知
+            退訂電子郵件通知
           </h1>
 
           {!token ? (
             <p className="mt-3 text-sm" style={{ color: "var(--text-muted)" }}>
-              退訂連結無效或缺少參數，請從 Email 中重新點擊連結。
+              退訂連結無效或缺少參數，請從電子郵件中重新點擊連結。
             </p>
           ) : status === "done" ? (
             <p className="mt-3 text-sm" style={{ color: "var(--success)" }}>
@@ -64,7 +64,7 @@ function UnsubscribeInner() {
           ) : (
             <>
               <p className="mt-3 text-sm" style={{ color: "var(--text-muted)" }}>
-                確認後將關閉此類通知的 Email 寄送。您仍可在登入後的「通知設定」中隨時重新開啟，
+                確認後將關閉此類通知的電子郵件寄送。您仍可在登入後的「通知設定」中隨時重新開啟，
                 站內通知不受影響。
               </p>
               <button

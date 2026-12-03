@@ -26,7 +26,7 @@ type AllScope = "school" | "everyone";
 
 const MODES: { key: Mode; label: string }[] = [
   { key: "users", label: "個別使用者" },
-  { key: "emails", label: "外部信箱" },
+  { key: "emails", label: "外部電子郵件地址" },
   { key: "positions", label: "依職位" },
   { key: "orgs", label: "依組織" },
   { key: "all", label: "全體成員" },
@@ -163,7 +163,7 @@ export default function RecipientPicker({ value, onChange, disabled = false }: R
           options={userResults}
           onSearch={searchUsers}
           disabled={disabled}
-          placeholder="輸入姓名或 Email 搜尋（至少 2 字）"
+          placeholder="輸入姓名或電子郵件地址搜尋（至少 2 字）"
           emptyText="找不到使用者"
         />
       )}
@@ -175,7 +175,7 @@ export default function RecipientPicker({ value, onChange, disabled = false }: R
           onChange={(e) => setExternalEmailsText(e.target.value)}
           disabled={disabled}
           placeholder={
-            "輸入完整 Email，可用換行、逗號或分號分隔\nexample@gmail.com\npartner@example.org"
+            "輸入完整電子郵件地址，可用換行、逗號或分號分隔\nexample@gmail.com\npartner@example.org"
           }
         />
       )}
@@ -238,7 +238,7 @@ export default function RecipientPicker({ value, onChange, disabled = false }: R
             }}
           >
             {allScope === "school"
-              ? "⚠ 將寄送給全校（校內信箱）所有啟用中的使用者，請確認內容無誤後再送出。"
+              ? "⚠ 將寄送給全校（校內電子郵件地址）所有啟用中的使用者，請確認內容無誤後再送出。"
               : "⚠ 將寄送給平台上所有啟用中的使用者，包含校外與管理員帳號，請謹慎使用。"}
           </div>
         </div>

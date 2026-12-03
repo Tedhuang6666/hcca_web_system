@@ -317,7 +317,7 @@ export default function PetitionManagePage() {
       });
       setSelected(updated);
       setEditingSubmitter(false);
-      toast.success("陳情人資料已登記，後續通知會寄到此信箱");
+      toast.success("陳情人資料已登記，後續通知會寄到此電子郵件地址");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "登記陳情人失敗");
     } finally {
@@ -461,7 +461,7 @@ export default function PetitionManagePage() {
               代收外部陳情
             </h2>
             <p className="text-sm mt-1 text-fg-muted!" >
-              案件更新通知會寄至登記的聯絡信箱。
+              案件更新通知會寄至登記的聯絡電子郵件地址。
             </p>
           </div>
           <div className="grid md:grid-cols-2 gap-3">
@@ -476,7 +476,7 @@ export default function PetitionManagePage() {
               />
             </label>
             <label className="space-y-1.5">
-              <span className="text-sm font-medium">聯絡 Email</span>
+              <span className="text-sm font-medium">聯絡電子郵件地址</span>
               <input
                 className="input w-full"
                 type="email"
@@ -721,10 +721,10 @@ export default function PetitionManagePage() {
                     </p>
                     <p className="mt-1 text-fg-muted!" >
                       {selected.submitter_id
-                        ? `${selected.submitter?.display_name || "未提供姓名"} · ${selected.submitter?.email || "無平台信箱"}`
+                        ? `${selected.submitter?.display_name || "未提供姓名"} · ${selected.submitter?.email || "無平台電子郵件地址"}`
                         : selected.contact_name
-                          ? `${selected.contact_name} · ${selected.contact_email || "尚未登記 Email"}`
-                          : "尚未登記姓名與聯絡信箱"}
+                          ? `${selected.contact_name} · ${selected.contact_email || "尚未登記電子郵件地址"}`
+                          : "尚未登記姓名與聯絡電子郵件地址"}
                     </p>
                   </div>
                   {can("petition:admin") && !selected.submitter_id && (
@@ -742,14 +742,14 @@ export default function PetitionManagePage() {
                       <input className="input w-full" value={submitterName} onChange={(e) => setSubmitterName(e.target.value)} autoComplete="name" />
                     </label>
                     <label className="space-y-1.5">
-                      <span className="text-xs font-medium">Email</span>
+                      <span className="text-xs font-medium">電子郵件地址</span>
                       <input className="input w-full" type="email" value={submitterEmail} onChange={(e) => setSubmitterEmail(e.target.value)} autoComplete="email" />
                     </label>
                     <div className="sm:col-span-2 flex items-center gap-2">
                       <button className="btn btn-primary" disabled={busy || !submitterName.trim() || !submitterEmail.trim()} onClick={() => void saveSubmitter()}>
                         {busy ? "儲存中…" : "儲存陳情人"}
                       </button>
-                      <p className="text-xs text-fg-muted!" >後續案件通知會寄到此信箱。</p>
+                      <p className="text-xs text-fg-muted!" >後續案件通知會寄到此電子郵件地址。</p>
                     </div>
                   </div>
                 )}

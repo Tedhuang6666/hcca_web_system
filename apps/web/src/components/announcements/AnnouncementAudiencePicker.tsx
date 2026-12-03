@@ -97,7 +97,7 @@ export default function AnnouncementAudiencePicker({
           options={memberResults}
           onSearch={searchMembers}
           disabled={disabled}
-          placeholder="輸入姓名或 Email 搜尋（至少 2 字）"
+          placeholder="輸入姓名或電子郵件地址搜尋（至少 2 字）"
           emptyText="找不到使用者"
         />
       )}

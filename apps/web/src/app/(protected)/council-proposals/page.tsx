@@ -230,7 +230,7 @@ export default function CouncilProposalsPage() {
               <input className="input mt-1 w-full" value={form.proposer_name} onChange={(e) => setForm({ ...form, proposer_name: e.target.value })} required />
             </label>
             <label className="block">
-              <span className="text-sm font-medium">聯絡 email</span>
+              <span className="text-sm font-medium">聯絡電子郵件地址</span>
               <input className="input mt-1 w-full" type="email" value={form.contact_email} onChange={(e) => setForm({ ...form, contact_email: e.target.value })} required />
             </label>
           </div>

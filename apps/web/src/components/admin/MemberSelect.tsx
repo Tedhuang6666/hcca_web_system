@@ -113,7 +113,7 @@ export default function MemberSelect({
       : searchState === "error"
         ? "搜尋失敗，請稍後再試。"
         : queryText.length < 2
-          ? "輸入至少 2 個字搜尋姓名、Email 或學號。"
+          ? "輸入至少 2 個字搜尋姓名、電子郵件地址或學號。"
           : "找不到符合的成員。";
 
   return (

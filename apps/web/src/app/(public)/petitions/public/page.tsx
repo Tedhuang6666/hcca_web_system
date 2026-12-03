@@ -32,7 +32,7 @@ export default async function PublicPetitionsPage() {
             公開陳情
           </h1>
           <p className="text-sm mt-1" style={{ color: "var(--text-muted)" }}>
-            以下案件已經陳情人同意公開，內容不包含姓名、Email、學號或其他聯絡資料。
+            以下案件已經陳情人同意公開，內容不包含姓名、電子郵件地址、學號或其他聯絡資料。
           </p>
         </div>
         <Link href="/petitions/new" className="btn btn-primary min-h-11 w-full gap-2 px-4 sm:w-auto">
