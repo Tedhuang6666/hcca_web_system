@@ -230,7 +230,7 @@ export default function NavigationSettingsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="mx-auto min-w-0 max-w-3xl space-y-5">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold">介面導覽設定</h1>
@@ -242,19 +242,16 @@ export default function NavigationSettingsPage() {
       </header>
 
       <section className="card overflow-hidden">
-        <div
-          className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
-          style={{ borderBottom: "1px solid var(--border)" }}
-        >
+        <div className="flex flex-col gap-3 border-b border-[var(--border)] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div>
             <h2 className="text-sm font-semibold">導覽項目</h2>
-            <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
               {surface === "mobile"
                 ? `固定 ${MOBILE_NAV_MIN_ITEMS} 個入口`
                 : `目前顯示 ${visibleCount} 個可用項目`}
             </p>
           </div>
-          <div className="inline-flex rounded-md p-1" style={{ border: "1px solid var(--border)" }}>
+          <div className="inline-flex shrink-0 rounded-md border border-[var(--border)] p-1">
             <TabButton active={surface === "desktop"} onClick={() => setSurface("desktop")}>
               左側欄
             </TabButton>
@@ -272,14 +269,14 @@ export default function NavigationSettingsPage() {
               onChange={(slotIds) => setMobileSlots(slotIds)}
             />
 
-            <p className="mt-4 text-xs" style={{ color: "var(--text-muted)" }}>
+            <p className="mt-4 text-xs text-[var(--text-muted)]">
               其他入口可從「更多」開啟。
             </p>
           </div>
         ) : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={availableItems.map((item) => item.id)} strategy={verticalListSortingStrategy}>
-              <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+              <div className="divide-y divide-[var(--border)]">
                 {availableItems.map((item) => (
                   <SortableNavRow
                     key={item.id}
@@ -310,12 +307,13 @@ function TabButton({
   return (
     <button
       type="button"
-      className="rounded px-3 py-1.5 text-sm transition-colors"
+      aria-pressed={active}
+      className={`min-h-11 rounded px-3 text-sm transition-colors ${
+        active
+          ? "bg-[var(--primary-dim)] text-[var(--primary-text)]"
+          : "bg-transparent text-[var(--text-muted)]"
+      }`}
       onClick={onClick}
-      style={{
-        background: active ? "var(--primary-dim)" : "transparent",
-        color: active ? "var(--primary-text)" : "var(--text-muted)",
-      }}
     >
       {children}
     </button>
@@ -343,7 +341,7 @@ function SortableNavRow({
     <div
       ref={sortable.setNodeRef}
       style={style}
-      className="flex items-center gap-3 px-4 py-3"
+      className="flex min-w-0 items-center gap-3 px-4 py-3"
     >
       <button
         type="button"
@@ -356,14 +354,13 @@ function SortableNavRow({
         <GripVertical size={16} aria-hidden={true} />
       </button>
       <span
-        className="flex h-9 w-9 items-center justify-center rounded-md"
-        style={{ background: "var(--bg-muted)", color: "var(--text-muted)" }}
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[var(--bg-muted)] text-[var(--text-muted)]"
       >
         <NavIcon iconKey={item.iconKey} size={17} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{item.label}</p>
-        <p className="truncate text-xs" style={{ color: "var(--text-muted)" }}>
+        <p className="break-words text-sm font-medium">{item.label}</p>
+        <p className="break-all text-xs text-[var(--text-muted)]">
           {item.href}
         </p>
       </div>
