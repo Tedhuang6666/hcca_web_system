@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { ImagePlus, Loader2, Trash2 } from "lucide-react";
+import { ImageOff, ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { toast } from "sonner";
@@ -75,6 +75,14 @@ type SurveyImageFieldProps = {
 
 /** 題目圖片的上傳、預覽與替換操作維持在同一處。 */
 export default function SurveyImageField({ label, value, onChange, hint }: SurveyImageFieldProps) {
+  const [imageState, setImageState] = useState<{
+    src: string;
+    status: "loaded" | "error";
+  } | null>(null);
+  const src = uploadUrl(value);
+  const status = imageState?.src === src ? imageState.status : "loading";
+  const imageUnavailable = status !== "loaded";
+
   return (
     <section className="space-y-2" aria-label={label}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -90,15 +98,36 @@ export default function SurveyImageField({ label, value, onChange, hint }: Surve
           <div
             className="relative aspect-video max-w-xl overflow-hidden rounded-xl"
             style={{ background: "var(--bg-surface)", border: "1px solid var(--border)" }}
+            aria-busy={status === "loading"}
           >
             <Image
-              src={uploadUrl(value)}
-              alt={`${label}預覽`}
+              src={src}
+              alt={imageUnavailable ? "" : `${label}預覽`}
               fill
               unoptimized
               sizes="(max-width: 640px) 100vw, 576px"
-              className="object-contain"
+              onLoad={() => setImageState({ src, status: "loaded" })}
+              onError={() => setImageState({ src, status: "error" })}
+              className={`object-contain ${imageUnavailable ? "invisible" : ""}`}
             />
+            {status === "loading" && (
+              <span
+                role="status"
+                className="absolute inset-0 flex items-center justify-center gap-2 bg-[var(--bg-surface)] text-sm text-[var(--text-secondary)]"
+              >
+                <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                圖片載入中
+              </span>
+            )}
+            {status === "error" && (
+              <span
+                role="alert"
+                className="absolute inset-0 flex items-center justify-center gap-2 bg-[var(--bg-surface)] px-3 text-sm text-[var(--danger)]"
+              >
+                <ImageOff size={16} aria-hidden="true" />
+                圖片載入失敗
+              </span>
+            )}
           </div>
           <button
             type="button"

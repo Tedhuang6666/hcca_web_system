@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageOff, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
@@ -32,6 +32,7 @@ export default function SurveyImageViewer({
   selectedOptionIndexes = [],
 }: SurveyImageViewerProps) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [imageStates, setImageStates] = useState<Partial<Record<string, "loaded" | "error">>>({});
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const touchStartX = useRef<number | null>(null);
@@ -39,6 +40,12 @@ export default function SurveyImageViewer({
     ? gallery
     : images.map((image) => ({ image, optionLabel, optionIndex: 0 }));
   const activeItem = activeIndex === null ? null : allImages[activeIndex];
+  const activeImageKey = activeItem ? `full:${activeItem.image}` : null;
+  const activeImageStatus = activeImageKey ? imageStates[activeImageKey] ?? "loading" : "loading";
+
+  const setImageStatus = (key: string, status: "loaded" | "error") => {
+    setImageStates((current) => ({ ...current, [key]: status }));
+  };
 
   const goToPrevious = () => setActiveIndex((current) => {
     if (current === null) return current;
@@ -74,33 +81,52 @@ export default function SurveyImageViewer({
   return (
     <>
       <div className={compact ? "flex items-center gap-1" : images.length === 1 ? "mt-3 max-w-md" : "mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3"}>
-        {images.map((image, index) => (
-          <button
-            key={image}
-            type="button"
-            onClick={() => {
-              const galleryIndex = allImages.findIndex((item) => item.image === image && item.optionLabel === optionLabel);
-              setActiveIndex(galleryIndex >= 0 ? galleryIndex : index);
-            }}
-            className={`group relative overflow-hidden text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 ${
-              compact ? "h-12 w-12 shrink-0 rounded-lg" : "min-h-28 w-full rounded-xl"
-            }`}
-            style={{ background: "var(--bg-surface)", border: "1px solid var(--border)" }}
-            aria-label={`查看「${optionLabel}」的完整圖片 ${index + 1}`}
-          >
-            <Image
-              src={uploadUrl(image)}
-              alt={`「${optionLabel}」圖稿 ${index + 1}`}
-              fill
-              unoptimized
-              draggable={false}
-              onContextMenu={preventImageSave}
-              onDragStart={preventImageSave}
-              sizes={compact ? "48px" : "(max-width: 640px) 46vw, (max-width: 1024px) 30vw, 224px"}
-              className="select-none object-contain p-1.5"
-            />
-          </button>
-        ))}
+        {images.map((image, index) => {
+          const imageKey = `thumb:${image}`;
+          const imageStatus = imageStates[imageKey] ?? "loading";
+          return (
+            <button
+              key={image}
+              type="button"
+              onClick={() => {
+                const galleryIndex = allImages.findIndex((item) => item.image === image && item.optionLabel === optionLabel);
+                setActiveIndex(galleryIndex >= 0 ? galleryIndex : index);
+              }}
+              className={`group relative overflow-hidden text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2 ${
+                compact ? "h-12 w-12 shrink-0 rounded-lg" : "min-h-28 w-full rounded-xl"
+              }`}
+              style={{ background: "var(--bg-surface)", border: "1px solid var(--border)" }}
+              aria-label={`查看「${optionLabel}」的完整圖片 ${index + 1}`}
+              aria-busy={imageStatus === "loading"}
+            >
+              <Image
+                src={uploadUrl(image)}
+                alt={imageStatus === "loaded" ? `「${optionLabel}」圖稿 ${index + 1}` : ""}
+                fill
+                unoptimized
+                draggable={false}
+                onContextMenu={preventImageSave}
+                onDragStart={preventImageSave}
+                onLoad={() => setImageStatus(imageKey, "loaded")}
+                onError={() => setImageStatus(imageKey, "error")}
+                sizes={compact ? "48px" : "(max-width: 640px) 46vw, (max-width: 1024px) 30vw, 224px"}
+                className={`select-none object-contain p-1.5 ${imageStatus === "loaded" ? "" : "invisible"}`}
+              />
+              {imageStatus === "loading" && (
+                <span role="status" className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[var(--bg-surface)] text-[var(--text-secondary)]">
+                  <Loader2 size={18} className="animate-spin" aria-hidden="true" />
+                  <span className="sr-only">圖片載入中</span>
+                </span>
+              )}
+              {imageStatus === "error" && (
+                <span role="status" className="pointer-events-none absolute inset-0 flex items-center justify-center gap-1 bg-[var(--bg-surface)] px-1 text-center text-xs text-[var(--text-secondary)]">
+                  <ImageOff size={16} className="shrink-0 text-[var(--danger)]" aria-hidden="true" />
+                  <span>載入失敗</span>
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {activeItem && activeIndex !== null && typeof document !== "undefined" && createPortal((
@@ -123,6 +149,7 @@ export default function SurveyImageViewer({
         >
           <div
             className="relative flex h-full w-full items-center justify-center"
+            aria-busy={activeImageStatus === "loading"}
             onClick={(event) => event.stopPropagation()}
             onTouchStart={(event) => { touchStartX.current = event.changedTouches[0]?.clientX ?? null; }}
             onTouchEnd={(event) => {
@@ -135,7 +162,7 @@ export default function SurveyImageViewer({
           >
             <Image
               src={uploadUrl(activeItem.image)}
-              alt={`「${activeItem.optionLabel}」完整圖片 ${activeIndex + 1}`}
+              alt={activeImageStatus === "loaded" ? `「${activeItem.optionLabel}」完整圖片 ${activeIndex + 1}` : ""}
               width={2400}
               height={2400}
               unoptimized
@@ -143,8 +170,22 @@ export default function SurveyImageViewer({
               draggable={false}
               onContextMenu={preventImageSave}
               onDragStart={preventImageSave}
-              className="max-h-[calc(100dvh-7rem)] max-w-full select-none object-contain"
+              onLoad={() => activeImageKey && setImageStatus(activeImageKey, "loaded")}
+              onError={() => activeImageKey && setImageStatus(activeImageKey, "error")}
+              className={`max-h-[calc(100dvh-7rem)] max-w-full select-none object-contain ${activeImageStatus === "loaded" ? "" : "invisible"}`}
             />
+            {activeImageStatus === "loading" && (
+              <span role="status" className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 text-sm text-white">
+                <Loader2 size={20} className="animate-spin" aria-hidden="true" />
+                完整圖片載入中
+              </span>
+            )}
+            {activeImageStatus === "error" && (
+              <span role="status" className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 text-sm text-white">
+                <ImageOff size={20} className="text-red-300" aria-hidden="true" />
+                完整圖片載入失敗
+              </span>
+            )}
             {activeIndex > 0 && (
               <button
                 type="button"
