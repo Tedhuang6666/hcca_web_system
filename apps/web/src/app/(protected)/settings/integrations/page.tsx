@@ -146,8 +146,8 @@ export default function IntegrationsPage() {
   }
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-4 md:grid-cols-2">
-      <header className="md:col-span-2">
+    <div className="mx-auto grid w-full min-w-0 max-w-5xl gap-4 md:grid-cols-2">
+      <header className="min-w-0 md:col-span-2">
         <h2 className="text-lg font-semibold text-fg-primary!" >
           外部整合
         </h2>
@@ -157,14 +157,13 @@ export default function IntegrationsPage() {
       </header>
 
       <div
-        className="rounded-xl p-5 space-y-4 bg-surface! border! border-border! md:col-span-2"
+        className="min-w-0 rounded-xl p-5 space-y-4 bg-surface! border! border-border! md:col-span-2"
 
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             <div
-              className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-              style={{ background: "#e8f0fe", border: "1px solid #c5d8ff" }}
+              className="w-10 h-10 rounded-lg flex flex-shrink-0 items-center justify-center border border-[#c5d8ff] bg-[#e8f0fe]"
               aria-hidden="true"
             >
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -173,11 +172,11 @@ export default function IntegrationsPage() {
                 <path fill="#fff" d="M7 7.5h10v2H7z" />
               </svg>
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="font-medium text-fg-primary!" >
                 Google Tasks
               </p>
-              <p className="text-xs mt-0.5 text-fg-muted!" >
+              <p className="break-words text-xs mt-0.5 text-fg-muted!" >
                 工作項目雙向同步至 Google Tasks 清單「HCCA 工作」
               </p>
             </div>
@@ -187,8 +186,7 @@ export default function IntegrationsPage() {
             <Loader2 size={18} className="animate-spin flex-shrink-0 text-fg-muted!"  />
           ) : status?.is_connected ? (
             <span
-              className="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full flex-shrink-0 text-success!"
-              style={{ background: "var(--success-dim)", border: "1px solid var(--success-border, var(--border))" }}
+              className="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full flex-shrink-0 text-success! bg-[var(--success-dim)] border border-[var(--success-border,var(--border))]"
             >
               <CheckCircle size={12} aria-hidden={true} />
               已連結
@@ -205,8 +203,7 @@ export default function IntegrationsPage() {
 
         {!loading && status?.is_connected && (
           <div
-            className="rounded-lg px-4 py-3 space-y-1 text-sm border! border-border!"
-            style={{ background: "var(--bg-muted)" }}
+            className="rounded-lg px-4 py-3 space-y-1 text-sm border! border-border! bg-[var(--bg-muted)]"
           >
             <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
               <span  className="text-fg-muted!">授權帳號</span>
@@ -222,7 +219,7 @@ export default function IntegrationsPage() {
             </div>
             {status.last_error && (
               <div className="flex items-start gap-2 mt-1">
-                <span className="text-xs mt-0.5 text-danger!" >
+                <span className="break-words text-xs mt-0.5 text-danger!" >
                   {status.last_error}
                 </span>
               </div>
@@ -248,7 +245,7 @@ export default function IntegrationsPage() {
                 type="button"
                 onClick={handleSync}
                 disabled={syncing}
-                className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60 bg-accent-soft! text-accent-text! border! border-info-border!"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60 bg-accent-soft! text-accent-text! border! border-info-border!"
 
               >
                 {syncing ? (
@@ -263,7 +260,7 @@ export default function IntegrationsPage() {
                 type="button"
                 onClick={handleDisconnect}
                 disabled={disconnecting}
-                className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60 bg-danger-soft! text-danger! border! border-danger-border!"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60 bg-danger-soft! text-danger! border! border-danger-border!"
 
               >
                 {disconnecting ? (
@@ -278,8 +275,7 @@ export default function IntegrationsPage() {
                 href="https://tasks.google.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-fg-muted! border! border-border! no-underline!"
-                style={{ background: "transparent" }}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-fg-muted! border! border-border! no-underline! bg-transparent"
               >
                 <ExternalLink size={13} aria-hidden={true} />
                 開啟 Google Tasks
@@ -295,21 +291,20 @@ export default function IntegrationsPage() {
       </div>
 
       <div
-        className="rounded-xl p-5 space-y-4 bg-surface! border! border-border!"
+        className="min-w-0 rounded-xl p-5 space-y-4 bg-surface! border! border-border!"
 
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             <div
-              className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0"
-              style={{ background: "#5865f2", color: "#fff" }}
+              className="w-10 h-10 rounded-lg flex flex-shrink-0 items-center justify-center bg-[#5865f2] text-white"
               aria-hidden="true"
             >
               <MessageCircle size={20} />
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="font-medium text-fg-primary!" >Discord</p>
-              <p className="text-xs mt-0.5 text-fg-muted!" >
+              <p className="break-words text-xs mt-0.5 text-fg-muted!" >
                 綁定帳號以同步組織身分組與 Discord 通知。
               </p>
             </div>
@@ -317,7 +312,7 @@ export default function IntegrationsPage() {
           {loading ? (
             <Loader2 size={18} className="animate-spin flex-shrink-0 text-fg-muted!"  />
           ) : discord?.linked ? (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full flex-shrink-0 text-success!" style={{ background: "var(--success-dim)", border: "1px solid var(--success-border, var(--border))" }}>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full flex-shrink-0 text-success! bg-[var(--success-dim)] border border-[var(--success-border,var(--border))]">
               <CheckCircle size={12} aria-hidden={true} />
               已連結
             </span>
@@ -326,18 +321,18 @@ export default function IntegrationsPage() {
           )}
         </div>
         {!loading && discord?.linked && (
-          <p className="text-sm text-fg-muted!" >
+          <p className="break-words text-sm text-fg-muted!" >
             已連結：{discord.global_name || discord.username || "Discord 帳號"}
           </p>
         )}
         <div className="flex flex-wrap gap-2">
           {!loading && !discord?.linked ? (
-            <button type="button" onClick={connectDiscord} className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium" style={{ background: "#5865f2", color: "#fff" }}>
+            <button type="button" onClick={connectDiscord} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium bg-[#5865f2] text-white">
               <Link2 size={15} aria-hidden={true} />
               連結 Discord
             </button>
           ) : !loading ? (
-            <button type="button" onClick={disconnectDiscord} disabled={discordBusy} className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60 bg-danger-soft! text-danger! border! border-danger-border!" >
+            <button type="button" onClick={disconnectDiscord} disabled={discordBusy} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60 bg-danger-soft! text-danger! border! border-danger-border!" >
               {discordBusy ? <Loader2 size={14} className="animate-spin" /> : <Link2Off size={14} aria-hidden={true} />}
               解除連結
             </button>
@@ -346,17 +341,17 @@ export default function IntegrationsPage() {
       </div>
 
       <div
-        className="rounded-xl p-5 space-y-4 bg-surface! border! border-border!"
+        className="min-w-0 rounded-xl p-5 space-y-4 bg-surface! border! border-border!"
 
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: "#06c755", color: "#fff" }} aria-hidden="true">
+            <div className="w-10 h-10 rounded-lg flex flex-shrink-0 items-center justify-center bg-[#06c755] text-[#003d1a]" aria-hidden="true">
               <MessageCircle size={20} />
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="font-medium text-fg-primary!" >LINE</p>
-              <p className="text-xs mt-0.5 text-fg-muted!" >
+              <p className="break-words text-xs mt-0.5 text-fg-muted!" >
                 綁定 LINE Bot，接收即時通知與快速登入連結。
               </p>
             </div>
@@ -364,7 +359,7 @@ export default function IntegrationsPage() {
           {loading ? (
             <Loader2 size={18} className="animate-spin flex-shrink-0 text-fg-muted!"  />
           ) : line?.linked ? (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full flex-shrink-0 text-success!" style={{ background: "var(--success-dim)", border: "1px solid var(--success-border, var(--border))" }}>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-1 rounded-full flex-shrink-0 text-success! bg-[var(--success-dim)] border border-[var(--success-border,var(--border))]">
               <CheckCircle size={12} aria-hidden={true} />
               已連結
             </span>
@@ -373,12 +368,12 @@ export default function IntegrationsPage() {
           )}
         </div>
         {!loading && line?.linked && (
-          <p className="text-sm text-fg-muted!" >
+          <p className="break-words text-sm text-fg-muted!" >
             已連結：{line.line_display_name || "LINE 帳號"}
           </p>
         )}
         {!loading && lineCode && !line?.linked && (
-          <div className="rounded-lg px-4 py-3 text-sm border! border-border! text-fg-primary!" style={{ background: "var(--bg-muted)" }}>
+          <div className="rounded-lg px-4 py-3 text-sm border! border-border! text-fg-primary! bg-[var(--bg-muted)] break-words">
             <p>{lineCode.instructions}</p>
             <p className="mt-1 text-xs text-fg-muted!" >
               有效至 {new Date(lineCode.expires_at).toLocaleString("zh-TW")}
@@ -387,12 +382,12 @@ export default function IntegrationsPage() {
         )}
         <div className="flex flex-wrap gap-2">
           {!loading && !line?.linked ? (
-            <button type="button" onClick={createLineCode} disabled={lineBusy} className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60" style={{ background: "#06c755", color: "#fff" }}>
+            <button type="button" onClick={createLineCode} disabled={lineBusy} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60 bg-[#06c755] text-[#003d1a]">
               {lineBusy ? <Loader2 size={14} className="animate-spin" /> : <Link2 size={15} aria-hidden={true} />}
               產生綁定碼
             </button>
           ) : !loading ? (
-            <button type="button" onClick={disconnectLine} disabled={lineBusy} className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60 bg-danger-soft! text-danger! border! border-danger-border!" >
+            <button type="button" onClick={disconnectLine} disabled={lineBusy} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-60 bg-danger-soft! text-danger! border! border-danger-border!" >
               {lineBusy ? <Loader2 size={14} className="animate-spin" /> : <Link2Off size={14} aria-hidden={true} />}
               解除連結
             </button>
