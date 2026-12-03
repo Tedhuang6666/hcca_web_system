@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import BudgetExpenseRegister from "./BudgetExpenseRegister";
@@ -111,7 +112,18 @@ export default function BudgetWorkspace({ ledgerId, periods, orgs, canManage, ca
   return <section className="finance-budget" aria-label="預算管理" aria-busy={loading || importing}>
     <div className="finance-budget__toolbar">
       {budgets.length > 0 && <label>目前預算<select className="input" disabled={loading || importing} value={detail?.id || ""} onChange={(event) => { setShowRecords(false); setImportResult(null); void load(event.target.value).catch(() => undefined); }}>{budgets.map((budget) => <option key={budget.id} value={budget.id}>{budget.name}</option>)}</select></label>}
-      {detail && <div className="finance-simple__publication"><span>{detail.is_public ? "已公開" : "未公開"}</span>{detail.is_public && <a className="btn btn-secondary" href={`/public/budgets/${detail.id}`} target="_blank" rel="noreferrer">查看公開頁</a>}{canPublish && <button className="btn btn-secondary" disabled={publishing || importing || loading} onClick={() => void togglePublication()}>{detail.is_public ? "停止公開" : "公開資料"}</button>}</div>}
+      {detail && (
+        <div className="finance-simple__publication">
+          <span>{detail.is_public ? "已公開" : "未公開"}</span>
+          {detail.is_public && (
+            <a className="btn btn-secondary" href={`/public/budgets/${detail.id}`} target="_blank" rel="noreferrer">
+              查看公開頁 <ExternalLink size={14} aria-hidden="true" />
+              <span className="sr-only">（另開分頁）</span>
+            </a>
+          )}
+          {canPublish && <button className="btn btn-secondary" disabled={publishing || importing || loading} onClick={() => void togglePublication()}>{detail.is_public ? "停止公開" : "公開資料"}</button>}
+        </div>
+      )}
     </div>
     {canManage && periods.some((period) => !period.is_closed) && <details className="budget-workbook__import" open={uploadOpen || (!loading && !detail)} onToggle={(event) => setUploadOpen(event.currentTarget.open)}><summary>匯入已核准預算</summary><form ref={uploadFormRef} className="finance-simple__upload finance-budget__upload-form" onSubmit={(event) => void upload(event)}>
       <header className="finance-budget__upload-intro"><h2>更新公開預算</h2><p>這份預算已完成核准；匯入後會立即更新並公開，已登記的收支與收據會保留。</p></header>

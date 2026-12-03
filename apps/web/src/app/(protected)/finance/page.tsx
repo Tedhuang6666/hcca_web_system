@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
 import { financeApi, orgsApi } from "@/lib/api";
@@ -89,7 +90,10 @@ export default function FinancePage() {
         <h1>預算與收支</h1>
         <p>查看預算與收支紀錄，或前往公開預算頁。</p>
       </div>
-      <a className="btn btn-secondary" href="/public/budgets" target="_blank" rel="noreferrer">查看公開預算</a>
+      <a className="btn btn-secondary" href="/public/budgets" target="_blank" rel="noreferrer">
+        查看公開預算 <ExternalLink size={14} aria-hidden="true" />
+        <span className="sr-only">（另開分頁）</span>
+      </a>
     </header>
     {error && <div className="finance-simple__error" role="alert"><p>{error}</p><button className="btn btn-secondary" onClick={() => { void loadLedgers(); void loadOrgs(); }}>重新載入</button></div>}
     {loading ? <p role="status">正在載入預算…</p> : !ledgers.length ? (
