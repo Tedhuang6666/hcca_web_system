@@ -9,3 +9,38 @@ regexTarget = "line"
 regexes = [
   '''^\s*"apps/api/src/api/dependencies/auth\.py": "[0-9a-f]{64}",?$''',
 ]
+
+[[rules]]
+id = "sensitive-environment-file-path"
+description = "Environment files must not be committed"
+path = '''(^|/)\.env(\.[^/]*)?$'''
+tags = ["sensitive-path"]
+
+    [[rules.allowlists]]
+    description = "Existing public-history entries pending authorized cleanup"
+    commits = [
+      "87d647e65a5cf8495dda11c281bcb367dfac9b21",
+      "f43f62d17771865c9cf5e80d5a1509160f1ae6e2",
+    ]
+
+    [[rules.allowlists]]
+    description = "Tracked environment documentation templates and schema"
+    paths = [
+      '''(^|/)\.env\.example$''',
+      '''(^|/)\.env\.local\.example$''',
+      '''(^|/)\.env\.production\.example$''',
+      '''(^|/)\.env\.schema\.json$''',
+    ]
+
+[[rules]]
+id = "database-dump-file-path"
+description = "Database dumps must not be committed"
+path = '''(?i)(^|/)[^/]+\.dump$'''
+tags = ["sensitive-path"]
+
+    [[rules.allowlists]]
+    description = "Existing public-history dump entries pending authorized cleanup"
+    commits = [
+      "4646966f88f1a3646e464565f78168e654b266c3",
+      "9e0ec3e389779413e146635ec64e6e20a6bdb44b",
+    ]
