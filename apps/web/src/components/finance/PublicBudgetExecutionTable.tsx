@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import Image from "next/image";
-import { ChevronDown, ExternalLink, Paperclip, ReceiptText } from "lucide-react";
+import { ChevronDown, ExternalLink, ImageOff, LoaderCircle, Paperclip, ReceiptText } from "lucide-react";
 
 import Modal from "@/components/ui/Modal";
 import { apiUrl } from "@/lib/config";
@@ -38,6 +38,43 @@ function publicEvidenceUrl(url: string) {
   if (url.startsWith("/finance/")) return apiUrl(url);
   if (url.startsWith("/api/")) return url;
   return null;
+}
+
+function PublicBudgetEvidenceImage({ src, filename }: { src: string; filename: string }) {
+  const [imageState, setImageState] = useState<{
+    src: string;
+    status: "loaded" | "error";
+  } | null>(null);
+  const status = imageState?.src === src ? imageState.status : "loading";
+
+  return (
+    <div className="public-budget-execution-modal__image-preview" aria-busy={status === "loading"}>
+      <Image
+        src={src}
+        alt={`${filename} 預覽`}
+        fill
+        sizes="(max-width: 680px) 100vw, 720px"
+        unoptimized
+        onLoad={() => setImageState({ src, status: "loaded" })}
+        onError={() => setImageState({ src, status: "error" })}
+        className={status === "loaded" ? "" : "invisible"}
+      />
+      {status !== "loaded" && (
+        <p
+          role={status === "loading" ? "status" : "alert"}
+          aria-live={status === "loading" ? "polite" : undefined}
+          className="absolute inset-0 flex items-center justify-center gap-2 px-4 text-center text-sm text-[var(--text-muted)]"
+        >
+          {status === "loading"
+            ? <LoaderCircle size={18} className="shrink-0 animate-spin" aria-hidden="true" />
+            : <ImageOff size={18} className="shrink-0" aria-hidden="true" />}
+          {status === "loading"
+            ? "正在載入憑證圖片…"
+            : "無法預覽這張憑證，請用下方「在新分頁檢視」開啟。"}
+        </p>
+      )}
+    </div>
+  );
 }
 
 export default function PublicBudgetExecutionTable({
@@ -226,15 +263,10 @@ export default function PublicBudgetExecutionTable({
                                 <figcaption>{evidence.filename}</figcaption>
                                 {previewUrl ? (
                                   isImage ? (
-                                    <div className="public-budget-execution-modal__image-preview">
-                                      <Image
-                                        src={previewUrl}
-                                        alt={`${evidence.filename} 預覽`}
-                                        fill
-                                        sizes="(max-width: 680px) 100vw, 720px"
-                                        unoptimized
-                                      />
-                                    </div>
+                                    <PublicBudgetEvidenceImage
+                                      src={previewUrl}
+                                      filename={evidence.filename}
+                                    />
                                   ) : isPdf ? (
                                     <PdfEvidenceViewer
                                       url={previewUrl}
