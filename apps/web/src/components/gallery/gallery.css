@@ -41,7 +41,7 @@
 .archive-opening-scene { --opening-scene-height: clamp(430px, 48vw, 740px); position: relative; isolation: isolate; height: var(--opening-scene-height); margin-block: 1rem; }
 .archive-opening-photo { position: absolute; left: 50%; top: 44%; width: min(66%, 900px, calc((var(--opening-scene-height) - 80px) * var(--opening-ratio))); transform: translate(-50%, -50%); z-index: 2; }
 .archive-opening-photo.is-key-visual { top: 50%; width: min(54%, 520px, calc((var(--opening-scene-height) - 80px) * var(--opening-ratio))); }
-.archive-photo-media { display: block; overflow: hidden; background: #ded9cf; }
+.archive-photo-media { display: block; position: relative; overflow: hidden; background: #ded9cf; }
 .gallery-experience .archive-photo-media img { display: block; width: 100%; height: auto; }
 .archive-orbit-photo { position: absolute; width: 28%; z-index: 1; }
 .archive-orbit-photo.orbit-0 { left: -3%; top: 7%; transform: rotate(-9deg); }

@@ -10,3 +10,15 @@
   font-size: 0.875rem;
   line-height: 1.6;
 }
+
+.activity-image-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: rgb(15 23 42 / 22%);
+  color: white;
+}

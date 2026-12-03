@@ -49,7 +49,7 @@
   clip-path: inset(0 calc(var(--photo-inset-right) * (1 - var(--photo-bleed, 1))) 0 calc(var(--photo-inset-left) * (1 - var(--photo-bleed, 1))));
   transform-origin: 60% 50%;
 }
-.campus-hero-photo { display: block; aspect-ratio: 1 / 1.06; overflow: hidden; background: var(--public-soft); }
+.campus-hero-photo { display: block; position: relative; aspect-ratio: 1 / 1.06; overflow: hidden; background: var(--public-soft); }
 .campus-hero-photo > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 62% 45%; }
 /* 圖說只佔照片下緣：短漸層承托白字，其餘畫面保持攝影原貌。 */
 .campus-hero-activity-caption {
