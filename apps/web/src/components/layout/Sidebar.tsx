@@ -99,12 +99,7 @@ function NavLink({ item, pathname, down }: { item: NavItem; pathname: string; do
       <span className="flex-1 truncate">{item.label}</span>
       {down && (
         <span
-          className="ml-1 flex-shrink-0 rounded px-1.5 py-0.5 text-xs font-medium"
-          style={{
-            background: "var(--warning-dim)",
-            color: "var(--warning)",
-            border: "1px solid var(--warning-border)",
-          }}
+          className="ml-1 flex-shrink-0 rounded border border-warning-border! bg-warning-soft! px-1.5 py-0.5 text-xs font-medium text-warning!"
           title="此模組維護中">
           維護中
         </span>
@@ -121,15 +116,14 @@ function SidebarNavSkeleton() {
       <span className="sr-only">正在載入導覽</span>
       {groups.map((itemCount, groupIndex) => (
         <div key={groupIndex} className="space-y-1.5" aria-hidden="true">
-          <div className="mx-3 h-3 w-16 rounded" style={{ background: "var(--sidebar-hover)" }} />
+          <div className="mx-3 h-3 w-16 rounded bg-[var(--sidebar-hover)]" />
           {Array.from({ length: itemCount }, (_, itemIndex) => (
             <div key={itemIndex} className="flex h-8 items-center gap-2.5 px-3">
-              <div className="h-4 w-4 flex-shrink-0 rounded" style={{ background: "var(--sidebar-hover)" }} />
+              <div className="h-4 w-4 flex-shrink-0 rounded bg-[var(--sidebar-hover)]" />
               <div
-                className="h-3 rounded"
+                className="h-3 rounded bg-[var(--sidebar-hover)]"
                 style={{
                   width: `${56 + ((groupIndex + itemIndex) % 4) * 12}px`,
-                  background: "var(--sidebar-hover)",
                 }}
               />
             </div>
@@ -358,18 +352,12 @@ export default function Sidebar() {
 
   return (
     <aside
-      className="h-full flex flex-col overflow-hidden"
-      style={{
-        background: "var(--sidebar-bg)",
-        borderRight: "1px solid var(--sidebar-border)",
-        width: "var(--sidebar-w, 240px)",
-      }}
+      className="h-full flex w-[var(--sidebar-w,240px)] flex-col overflow-hidden border-r border-[var(--sidebar-border)] bg-[var(--sidebar-bg)]"
       aria-label="主選單">
 
       {/* Logo */}
       <div
-        className="sidebar-masthead flex items-center gap-3 px-5 flex-shrink-0"
-        style={{ height: "56px" }}>
+        className="sidebar-masthead flex h-14 flex-shrink-0 items-center gap-3 px-5">
         <Link
           href={isLoggedIn ? "/dashboard" : "/"}
           className="flex items-center gap-3 min-w-0"
@@ -377,13 +365,11 @@ export default function Sidebar() {
           <BrandEmblem size={40} priority />
           <div className="min-w-0">
             <p
-              className="text-sm leading-tight truncate"
-              style={{ color: "var(--sidebar-text-hover)", fontWeight: 600, letterSpacing: 0 }}>
+              className="truncate text-sm font-semibold leading-tight text-[var(--sidebar-text-hover)] tracking-normal">
               {BRANDING.orgShortName}
             </p>
             <p
-              className="text-xs leading-tight mt-0.5 tracking-widest font-medium"
-              style={{ color: "var(--primary-text)" }}>
+              className="mt-0.5 text-xs font-medium leading-tight tracking-widest text-accent-text!">
               {BRANDING.acronym}
             </p>
           </div>
@@ -438,11 +424,7 @@ export default function Sidebar() {
                         <ChevronDown
                           size={12}
                           aria-hidden={true}
-                          style={{
-                            color: "var(--sidebar-section-label)",
-                            transform: isCollapsed ? "rotate(-90deg)" : "rotate(0deg)",
-                            transition: "transform 150ms",
-                          }}
+                          className={`text-[var(--sidebar-section-label)] transition-transform duration-150 ${isCollapsed ? "-rotate-90" : "rotate-0"}`}
                         />
                       </button>
                     ) : (
@@ -476,15 +458,11 @@ export default function Sidebar() {
 
       {/* User footer */}
       <div
-        className="px-2 py-3 flex-shrink-0"
-        style={{ borderTop: "1px solid var(--sidebar-border)" }}>
+        className="flex-shrink-0 border-t border-[var(--sidebar-border)] px-2 py-3">
         {isLoggedIn ? (
           <Link
             href="/settings/account"
-            className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg cursor-pointer"
-            style={{ background: "transparent", textDecoration: "none", transition: "background var(--transition)" }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = "var(--sidebar-hover)")}
-            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
+            className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2.5 no-underline transition-colors hover:bg-[var(--sidebar-hover)]">
             {userAvatar ? (
               <Image
                 src={userAvatar}
@@ -492,38 +470,26 @@ export default function Sidebar() {
                 width={28}
                 height={28}
                 unoptimized
-                className="w-7 h-7 rounded-full object-cover flex-shrink-0"
-                style={{ border: "1.5px solid var(--primary)", opacity: 0.92 }}
+                className="h-7 w-7 flex-shrink-0 rounded-full border-[1.5px] border-[var(--primary)] object-cover opacity-[0.92]"
               />
             ) : (
               <div
-                className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0"
-                style={{
-                  background: "linear-gradient(135deg, rgba(201,168,76,0.18) 0%, rgba(201,168,76,0.08) 100%)",
-                  color: "var(--primary-text)",
-                  border: "1.5px solid rgba(201,168,76,0.35)",
-                }}
+                className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border-[1.5px] border-[color-mix(in_srgb,var(--primary)_35%,transparent)] bg-[linear-gradient(135deg,color-mix(in_srgb,var(--primary)_18%,transparent)_0%,color-mix(in_srgb,var(--primary)_8%,transparent)_100%)] text-xs font-semibold text-[var(--primary-text)]"
                 aria-hidden="true">
                 {initials}
               </div>
             )}
             <div className="flex-1 min-w-0">
-              <p className="text-[13px] font-medium truncate leading-tight"
-                style={{ color: "var(--sidebar-text-hover)" }}>
+              <p className="truncate text-[13px] font-medium leading-tight text-[var(--sidebar-text-hover)]">
                 {userName}
               </p>
-              <p className="text-xs truncate mt-0.5" style={{ color: "var(--sidebar-text)" }}>
+              <p className="mt-0.5 truncate text-xs text-[var(--sidebar-text)]">
                 {userEmail || "個人設定"}
               </p>
             </div>
             {isAdmin && (
               <span
-                className="text-xs px-1.5 py-0.5 rounded font-medium flex-shrink-0"
-                style={{
-                  background: "var(--warning-dim)",
-                  color: "var(--warning)",
-                  border: "1px solid var(--warning-border)",
-                }}>
+                className="flex-shrink-0 rounded border border-warning-border! bg-warning-soft! px-1.5 py-0.5 text-xs font-medium text-warning!">
                 管理員
               </span>
             )}
@@ -531,15 +497,7 @@ export default function Sidebar() {
         ) : (
           <Link
             href="/login"
-            className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg w-full transition-colors"
-            style={{
-              background: "var(--primary-dim)",
-              color: "var(--primary-text)",
-              border: "1px solid var(--border-strong)",
-              textDecoration: "none",
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.85")}
-            onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}>
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-border-strong! bg-accent-soft! px-3 py-2.5 text-accent-text! no-underline transition-opacity hover:opacity-85">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
