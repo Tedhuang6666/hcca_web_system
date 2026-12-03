@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import Combobox from "@/components/ui/Combobox";
 import MultiCombobox from "@/components/ui/MultiCombobox";
@@ -179,8 +180,11 @@ export function AccountMergeSection({ user, users, onChanged }: {
       {sourceIds.length > 20 && <p role="alert" className="text-[var(--danger)]">請將次要帳號減少至 20 個以內。</p>}
       {error && phase === "closed" && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
       <button type="button" className={`${warningButtonClass} w-full sm:w-auto`}
-        disabled={busy || !primary || !sources.length || sourceIds.length > 20} onClick={preview}>
-        {busy ? "檢查資料中…" : `檢查衝突並合併${sources.length ? `（${sources.length}）` : ""}`}
+        disabled={busy || !primary || !sources.length || sourceIds.length > 20} aria-busy={busy} onClick={preview}>
+        {busy && <Loader2 size={16} className="mr-2 inline animate-spin" aria-hidden="true" />}
+        {busy
+          ? phase === "closed" ? "檢查資料中…" : "合併中…"
+          : `檢查衝突並合併${sources.length ? `（${sources.length}）` : ""}`}
       </button>
       {phase !== "closed" && (
         <Modal title={phase === "choices" ? "選擇要保留的資料" : "確認合併帳號"} onClose={close} size="2xl"
@@ -190,7 +194,9 @@ export function AccountMergeSection({ user, users, onChanged }: {
               <button type="button" className={neutralButtonClass} disabled={busy} onClick={() => setPhase("choices")}>返回修改選擇</button>
             )}
             <button type="button" className={warningButtonClass}
-              disabled={busy || !allChosen} onClick={phase === "choices" ? () => { setError(""); setPhase("confirm"); } : merge}>
+              disabled={busy || !allChosen} aria-busy={busy}
+              onClick={phase === "choices" ? () => { setError(""); setPhase("confirm"); } : merge}>
+              {busy && <Loader2 size={16} className="mr-2 inline animate-spin" aria-hidden="true" />}
               {busy ? "合併中…" : phase === "choices" ? "確認選擇並繼續" : "確認合併帳號"}
             </button>
           </div>}>
