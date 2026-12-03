@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Package } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Loader2, Package } from "lucide-react";
 
 import ProductSizeChart from "@/components/shop/ProductSizeChart";
 import OptionPrice from "@/components/shop/OptionPrice";
@@ -83,6 +83,7 @@ export function ProductModal({
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [selectedMediaIndex, setSelectedMediaIndex] = useState<number | null>(null);
   const [failedMediaUrl, setFailedMediaUrl] = useState<string | null>(null);
+  const [loadedMediaUrl, setLoadedMediaUrl] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
   const [editingVariant, setEditingVariant] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -293,6 +294,9 @@ export function ProductModal({
   const displayMedia = selectedMedia ?? media.find((item) => item.image_url === variantImage) ?? media[0] ?? null;
   const displayLabel = displayMedia?.label ?? "商品照片";
   const displayMediaIndex = media.findIndex((item) => item.image_url === displayMedia?.image_url);
+  const imageLoading = Boolean(displayMedia
+    && failedMediaUrl !== displayMedia.image_url
+    && loadedMediaUrl !== displayMedia.image_url);
 
   const startMediaSwipe = (event: React.PointerEvent<HTMLImageElement>) => {
     if (media.length < 2 || (event.pointerType === "mouse" && event.button !== 0)) return;
@@ -414,7 +418,7 @@ export function ProductModal({
         className={`shop-product-dialog min-w-0 animate-scale-in${orderClosed ? " shop-product-dialog--closed" : ""}`}
         data-order-closed={orderClosed || undefined}>
         <div className="shop-product-dialog-media">
-          <div className="shop-product-dialog-stage">
+          <div className="shop-product-dialog-stage" aria-busy={imageLoading}>
             {product && displayMedia ? (
               failedMediaUrl === displayMedia.image_url ? (
                 <div className="shop-product-dialog-placeholder" role="status">
@@ -432,6 +436,7 @@ export function ProductModal({
                   sizes="(max-width: 767px) 100vw, 50vw"
                   loading="eager"
                   draggable={false}
+                  onLoad={() => setLoadedMediaUrl(displayMedia.image_url)}
                   onError={() => setFailedMediaUrl(displayMedia.image_url)}
                   onPointerDown={startMediaSwipe}
                   onPointerUp={finishMediaSwipe}
@@ -443,6 +448,15 @@ export function ProductModal({
                 <Package size={48} strokeWidth={1.2} aria-hidden="true" />
                 {product && <p>此商品尚未提供圖片</p>}
               </div>
+            )}
+            {imageLoading && (
+              <span
+                role="status"
+                className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 bg-black/15 text-sm text-white"
+              >
+                <Loader2 size={18} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                圖片載入中
+              </span>
             )}
             {product && media.length > 1 && <>
               <button type="button" className="shop-product-gallery-nav shop-product-gallery-nav--previous"
