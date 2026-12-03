@@ -51,19 +51,17 @@ function SortableOption({
   return (
     <div
       ref={setNodeRef}
-      className="inline-flex items-center gap-1.5 rounded-lg pl-2 pr-1 py-1 text-xs"
+      className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-lg border border-border! bg-page! py-1 pl-2 pr-1 text-xs"
       style={{
-        background: "var(--bg)",
-        border: "1px solid var(--border)",
         transform: CSS.Transform.toString(transform),
         transition,
         opacity: isDragging ? 0.6 : undefined,
       }}
     >
       {option.image_url && <Thumb url={option.image_url} size={20} />}
-      <span style={{ color: "var(--text-primary)" }}>{option.value}</span>
+      <span className="min-w-0 break-words text-fg-primary!">{option.value}</span>
       {option.price_delta !== 0 && (
-        <span style={{ color: "var(--primary-text)" }}>
+        <span className="whitespace-nowrap text-accent-text!">
           {option.price_delta > 0 ? `+${option.price_delta}` : option.price_delta}
         </span>
       )}
@@ -73,8 +71,7 @@ function SortableOption({
         {...attributes}
         {...listeners}
         disabled={disabled}
-        className="inline-flex min-h-11 min-w-11 touch-none cursor-grab items-center justify-center rounded-md active:cursor-grabbing focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait"
-        style={{ color: "var(--text-muted)", outlineColor: "var(--primary)" }}
+        className="inline-flex min-h-11 min-w-11 touch-none cursor-grab items-center justify-center rounded-md text-fg-muted! outline-accent! active:cursor-grabbing focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait"
         aria-label={`拖曳調整${option.value}順序`}
         title="拖曳調整順序"
       >
@@ -84,8 +81,7 @@ function SortableOption({
         type="button"
         disabled={disabled}
         onClick={() => onEdit(option)}
-        className="inline-flex min-h-11 min-w-11 items-center justify-center"
-        style={{ color: "var(--text-muted)" }}
+        className="inline-flex min-h-11 min-w-11 items-center justify-center text-fg-muted!"
         aria-label={`編輯${option.value}`}
       >
         <Pencil size={14} aria-hidden />
@@ -94,8 +90,7 @@ function SortableOption({
         type="button"
         disabled={disabled}
         onClick={() => onDelete(option)}
-        className="inline-flex min-h-11 min-w-11 items-center justify-center"
-        style={{ color: "var(--text-muted)" }}
+        className="inline-flex min-h-11 min-w-11 items-center justify-center text-fg-muted!"
         aria-label={`刪除${option.value}`}
       >
         <Trash2 size={14} aria-hidden />
@@ -160,8 +155,7 @@ export function VariantOptionList({
             type="button"
             disabled={disabled}
             onClick={onAdd}
-            className="min-h-11 rounded-lg px-2 text-xs disabled:opacity-45"
-            style={{ color: "var(--primary-text)", border: "1px dashed var(--border-strong)" }}
+            className="min-h-11 rounded-lg border border-dashed border-border-strong! px-3 text-xs text-accent-text! disabled:opacity-45"
           >
             + 選項
           </button>
@@ -209,7 +203,7 @@ export function OptionModal({
           <input type="number" step={1} value={priceDelta} onChange={(e) => setPriceDelta(e.target.value)} className="input w-full" inputMode="numeric"
             aria-invalid={!!priceError || undefined} aria-describedby={priceError ? "shop-option-price-error" : undefined} />
         </Field>
-        {priceError && <p id="shop-option-price-error" role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{priceError}</p>}
+        {priceError && <p id="shop-option-price-error" role="alert" className="text-sm text-danger!">{priceError}</p>}
         <Field label="選項圖片（選填）">
           <ImageField value={imageUrl} onChange={setImageUrl} onUploadingChange={setUploading} disabled={busy || uploading} />
         </Field>
@@ -220,8 +214,8 @@ export function OptionModal({
             {photos.map((photo) => <option key={photo.image_url} value={photo.image_url}>{photo.label}</option>)}
           </select>
         </Field>}
-        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>購買者點選此選項時，會自動切換到這張圖片。</p>
-        <div className="flex gap-3 pt-1">
+        <p className="text-xs text-fg-secondary!">購買者點選此選項時，會自動切換到這張圖片。</p>
+        <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:gap-3">
           <button disabled={busy || uploading} onClick={async () => {
             if (!value.trim()) { toast.error("請輸入選項值"); return; }
             const current = Number(priceDelta);
@@ -248,11 +242,10 @@ export function OptionModal({
             } catch (e) {
               toast.error(apiErrorMessage(e, "儲存失敗"));
             } finally { setBusy(false); }
-          }} className="btn flex-1"
-            style={{ background: "var(--primary)", color: "var(--primary-fg)", border: "none" }}>
+          }} className="btn w-full border-0! bg-accent! text-accent-foreground! sm:flex-1">
             {uploading ? "圖片上傳中…" : busy ? "儲存中…" : "儲存"}
           </button>
-          <button disabled={busy || uploading} onClick={onClose} className="btn btn-ghost px-5">取消</button>
+          <button disabled={busy || uploading} onClick={onClose} className="btn btn-ghost w-full px-5 sm:w-auto">取消</button>
         </div>
       </div>
     </Modal>
@@ -348,12 +341,12 @@ export function VariantGroupModal({
             </Field>
           </>
         )}
-        <div className="flex gap-3 pt-1">
-          <button disabled={busy} onClick={submit} className="btn flex-1"
-            style={{ background: "var(--primary)", color: "var(--primary-fg)", border: "none" }}>
+        <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:gap-3">
+          <button disabled={busy} onClick={submit}
+            className="btn w-full border-0! bg-accent! text-accent-foreground! sm:flex-1">
             {busy ? "儲存中…" : "儲存"}
           </button>
-          <button onClick={onClose} className="btn btn-ghost px-5">取消</button>
+          <button onClick={onClose} className="btn btn-ghost w-full px-5 sm:w-auto">取消</button>
         </div>
       </div>
     </Modal>
@@ -433,11 +426,11 @@ export function SmartOptionsModal({
             </select>
           </Field>
           <div className="flex flex-col justify-end gap-2">
-            <label className="flex items-center gap-2 text-xs" style={{ color: "var(--text-secondary)" }}>
+            <label className="flex min-h-11 items-center gap-2 text-xs text-fg-secondary!">
               <input type="checkbox" checked={includePrice} onChange={(e) => setIncludePrice(e.target.checked)} />
               複製加價
             </label>
-            <label className="flex items-center gap-2 text-xs" style={{ color: "var(--text-secondary)" }}>
+            <label className="flex min-h-11 items-center gap-2 text-xs text-fg-secondary!">
               <input type="checkbox" checked={includeImage} onChange={(e) => setIncludeImage(e.target.checked)} />
               複製圖片
             </label>
@@ -447,34 +440,32 @@ export function SmartOptionsModal({
           <textarea value={optionsText} onChange={(e) => setOptionsText(e.target.value)}
             className="input w-full min-h-28" placeholder={"XS, S, M, L, XL:50\n2XL:80"} />
         </Field>
-        <label className="flex items-center gap-2 text-xs" style={{ color: "var(--text-secondary)" }}>
+        <label className="flex min-h-11 items-center gap-2 text-xs text-fg-secondary!">
           <input type="checkbox" checked={skipExisting} onChange={(e) => setSkipExisting(e.target.checked)} />
           自動略過目標群組中已存在的同名選項
         </label>
-        <div className="rounded-lg p-3" style={{ background: "var(--bg-elevated)", border: "1px solid var(--border)" }}>
-          <p className="text-xs font-medium mb-2" style={{ color: "var(--text-secondary)" }}>
+        <div className="rounded-lg border border-border! bg-elevated! p-3">
+          <p className="mb-2 text-xs font-medium text-fg-secondary!">
             預計新增 {finalDrafts.length} 個選項
           </p>
           <div className="flex flex-wrap gap-2">
             {finalDrafts.slice(0, 24).map((option) => (
-              <span key={`${option.value}-${option.price_delta}`} className="text-xs px-2 py-1 rounded-lg"
-                style={{ background: "var(--bg)", border: "1px solid var(--border)", color: "var(--text-primary)" }}>
+              <span key={`${option.value}-${option.price_delta}`} className="max-w-full break-words rounded-lg border border-border! bg-page! px-2 py-1 text-xs text-fg-primary!">
                 {option.value}{option.price_delta ? ` ${option.price_delta > 0 ? "+" : ""}${option.price_delta}` : ""}
               </span>
             ))}
             {finalDrafts.length > 24 && (
-              <span className="text-xs px-2 py-1" style={{ color: "var(--text-muted)" }}>
+              <span className="px-2 py-1 text-xs text-fg-muted!">
                 另 {finalDrafts.length - 24} 個
               </span>
             )}
           </div>
         </div>
-        <div className="flex gap-3 pt-1">
-          <button disabled={busy} onClick={submit} className="btn flex-1"
-            style={{ background: "var(--primary)", color: "var(--primary-fg)", border: "none" }}>
+        <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:gap-3">
+          <button disabled={busy} onClick={submit} className="btn w-full border-0! bg-accent! text-accent-foreground! sm:flex-1">
             {busy ? "新增中…" : "新增選項"}
           </button>
-          <button onClick={onClose} className="btn btn-ghost px-5">取消</button>
+          <button onClick={onClose} className="btn btn-ghost w-full px-5 sm:w-auto">取消</button>
         </div>
       </div>
     </Modal>
