@@ -85,8 +85,11 @@ export default function FinancePage() {
 
   return <div className="finance-simple">
     <header className="finance-simple__heading">
-      <h1>預算與收支</h1>
-      <a className="btn btn-secondary" href="/public/budgets" target="_blank" rel="noreferrer">公開資料</a>
+      <div className="finance-simple__heading-copy">
+        <h1>預算與收支</h1>
+        <p>查看預算與收支紀錄，或前往公開預算頁。</p>
+      </div>
+      <a className="btn btn-secondary" href="/public/budgets" target="_blank" rel="noreferrer">查看公開預算</a>
     </header>
     {error && <div className="finance-simple__error" role="alert"><p>{error}</p><button className="btn btn-secondary" onClick={() => { void loadLedgers(); void loadOrgs(); }}>重新載入</button></div>}
     {loading ? <p role="status">正在載入預算…</p> : !ledgers.length ? (
@@ -100,8 +103,9 @@ export default function FinancePage() {
         {ledgers.length > 1 && <label>帳本<select className="input" value={ledgerId} onChange={(event) => { setError(""); setLedgerId(event.target.value); }}>{ledgers.map((ledger) => <option key={ledger.id} value={ledger.id}>{ledger.name}</option>)}</select></label>}
         {canManage && <button className="btn btn-secondary" aria-expanded={setupOpen} onClick={() => setSetupOpen((open) => !open)}>{setupOpen ? "收起期間設定" : "新增會計期間"}</button>}
       </div>
-      {setupOpen && canManage && <form className="finance-simple__setup" onSubmit={(event) => void createPeriod(event)}>
+      {setupOpen && canManage && <form className="finance-simple__setup finance-simple__setup--period" onSubmit={(event) => void createPeriod(event)}>
         <h2>新增會計期間</h2>
+        <p>期間名稱與起訖日期會套用到這個帳本的預算與收支紀錄。</p>
         <label>期間名稱<input className="input" required maxLength={120} placeholder="例如：115 年度上學期" value={period.name} onChange={(event) => setPeriod({ ...period, name: event.target.value })} /></label>
         <label>開始日期<input className="input" type="date" required value={period.starts_on} onChange={(event) => setPeriod({ ...period, starts_on: event.target.value })} /></label>
         <label>結束日期<input className="input" type="date" required min={period.starts_on} value={period.ends_on} onChange={(event) => setPeriod({ ...period, ends_on: event.target.value })} /></label>
