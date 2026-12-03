@@ -520,6 +520,9 @@ services:
     restart: unless-stopped
     profiles: ["monitoring"]
     logging: *default-logging
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     command: -config.file=/etc/promtail/promtail-config.yml
     volumes:
       - ./observability/promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro

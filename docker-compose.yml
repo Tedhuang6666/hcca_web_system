@@ -579,6 +579,9 @@ services:
     container_name: campus_promtail
     restart: unless-stopped
     profiles: ["observability"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     command: -config.file=/etc/promtail/promtail-config.yml
     volumes:
       - ./observability/promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
