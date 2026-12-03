@@ -10,11 +10,11 @@ import { usePersistedState } from "@/hooks/usePersistedState";
 import { ListPageSkeleton } from "@/components/ui/Skeleton";
 import SmartEmptyState from "@/components/ui/SmartEmptyState";
 
-const STATUS_CFG: Record<SurveyStatus, { label: string; color: string; bg: string }> = {
-  draft:    { label: "草稿",    color: "var(--text-muted)", bg: "var(--bg-elevated)" },
-  open:     { label: "開放中",  color: "var(--success)",    bg: "var(--success-dim)" },
-  closed:   { label: "已截止",  color: "var(--warning)",    bg: "var(--warning-dim)" },
-  archived: { label: "封存",    color: "var(--text-muted)", bg: "var(--bg-elevated)" },
+const STATUS_CFG: Record<SurveyStatus, { label: string; className: string }> = {
+  draft:    { label: "草稿",    className: "border-[var(--border)]! bg-[var(--bg-elevated)] text-[var(--text-muted)]" },
+  open:     { label: "開放中",  className: "border-[var(--success)]! bg-[var(--success-dim)] text-[var(--success)]" },
+  closed:   { label: "已截止",  className: "border-[var(--warning)]! bg-[var(--warning-dim)] text-[var(--warning)]" },
+  archived: { label: "封存",    className: "border-[var(--border)]! bg-[var(--bg-elevated)] text-[var(--text-muted)]" },
 };
 
 const SURVEY_SORT = [
@@ -79,10 +79,10 @@ export default function SurveysClient({
       {/* 頁首 */}
       <div className="workspace-header flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold" style={{ color: "var(--text-primary)" }}>問卷</h1>
+          <h1 className="text-xl font-semibold text-[var(--text-primary)]">問卷</h1>
         </div>
         {canManage && (
-          <Link href="/surveys/new" className="btn btn-primary self-start sm:self-auto">
+          <Link href="/surveys/new" className="btn btn-primary min-h-11! w-full justify-center sm:w-auto">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
               <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
@@ -95,9 +95,9 @@ export default function SurveysClient({
       {/* 搜尋 + 排序 + 分頁 */}
       <div className="flex min-w-0 flex-col gap-3 md:flex-row md:items-end">
         <div className="relative w-full min-w-0 flex-1">
-          <svg className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+          <svg className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--text-muted)]"
             width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="2" strokeLinecap="round" style={{ color: "var(--text-muted)" }} aria-hidden="true">
+            strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
           <input
@@ -105,29 +105,30 @@ export default function SurveysClient({
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="搜尋問卷標題…"
-            className="input w-full"
-            style={{ paddingLeft: "2.25rem" }}
+            className="input min-h-11! w-full pl-9!"
             aria-label="搜尋問卷" />
         </div>
         <div className="w-full shrink-0 md:w-36">
           <select
             value={sortKey}
             onChange={e => setSortKey(e.target.value)}
-            className="input w-full"
+            className="input min-h-11! w-full cursor-pointer"
             aria-label="排序方式"
-            style={{ cursor: "pointer" }}>
+          >
             {SURVEY_SORT.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
           </select>
         </div>
-        <div className="flex w-full gap-1 rounded-xl p-1 md:w-auto md:shrink-0" style={{ background: "var(--bg-elevated)" }}>
+        <div className="flex w-full gap-1 rounded-xl bg-[var(--bg-elevated)] p-1 md:w-auto md:shrink-0">
           {(["open", "all"] as const).map(t => (
             <button
               key={t}
               onClick={() => setTab(t)}
-              className="flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 py-1.5 text-sm font-medium transition-[color,background-color,border-color,opacity,box-shadow,transform] md:flex-none"
-              style={tab === t
-                ? { background: "var(--bg-surface)", color: "var(--text-primary)", boxShadow: "var(--shadow-sm)" }
-                : { color: "var(--text-muted)" }}>
+              className={`flex min-h-11! flex-1 items-center justify-center rounded-lg px-3 py-1.5 text-sm font-medium transition-[color,background-color,border-color,opacity,box-shadow,transform] md:flex-none ${
+                tab === t
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-sm)]"
+                  : "text-[var(--text-muted)]"
+              }`}
+            >
               {t === "open" ? "開放中" : "全部"}
             </button>
           ))}
@@ -136,11 +137,11 @@ export default function SurveysClient({
 
       {/* 問卷列表 */}
       {serviceError ? (
-        <section className="card space-y-3 p-6 text-center" role="alert" aria-live="assertive">
-          <h2 className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>
+        <section className="card space-y-3 p-4 text-center sm:p-6" role="alert" aria-live="assertive">
+          <h2 className="text-base font-semibold text-[var(--text-primary)]">
             {serviceError === "closed" ? "問卷服務目前關閉或維護中" : "暫時無法載入問卷"}
           </h2>
-          <p className="text-sm" style={{ color: "var(--text-muted)" }}>
+          <p className="break-words text-sm text-[var(--text-muted)]">
             {serviceError === "closed"
               ? "系統暫時不能提供問卷資料，請稍後再試。"
               : "連線恢復後請重新載入。"}
@@ -148,7 +149,7 @@ export default function SurveysClient({
           <div>
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-secondary min-h-11! w-full sm:w-auto"
               onClick={() => {
                 setServiceError(null);
                 setReloadVersion((version) => version + 1);
@@ -181,34 +182,32 @@ export default function SurveysClient({
               <Link
                 key={survey.id}
                 href={`/surveys/${encodeURIComponent(survey.title)}`}
-                className="survey-list-card card card-hover flex items-center gap-4 px-5 py-4"
-                style={{ textDecoration: "none" }}>
+                className="survey-list-card card card-hover flex min-w-0 flex-col items-stretch gap-3 px-4 py-4 no-underline sm:flex-row sm:items-center sm:gap-4 sm:px-5"
+              >
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-sm font-semibold truncate" style={{ color: "var(--text-primary)" }}>
+                    <h3 className="break-words text-sm font-semibold text-[var(--text-primary)]">
                       {survey.title}
                     </h3>
                     {survey.is_anonymous && (
-                      <span className="text-xs px-1.5 py-0.5 rounded"
-                        style={{ background: "var(--bg-hover)", color: "var(--text-secondary)" }}>
+                      <span className="rounded bg-[var(--bg-hover)] px-1.5 py-0.5 text-xs text-[var(--text-secondary)]">
                         匿名
                       </span>
                     )}
                   </div>
-                  <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+                  <p className="mt-0.5 break-words text-xs text-[var(--text-muted)]">
                     {survey.response_count} 份回應
                     {survey.closes_at && ` · 截止 ${new Date(survey.closes_at).toLocaleDateString("zh-TW", { timeZone: "Asia/Taipei" })}`}
                   </p>
                 </div>
 
                 <span
-                  className="badge flex-shrink-0"
-                  style={{ color: cfg.color, background: cfg.bg, borderColor: cfg.color }}>
+                  className={`badge flex-shrink-0 self-start border sm:self-auto ${cfg.className}`}>
                   {cfg.label}
                 </span>
 
-                <span className="survey-list-card-route" aria-hidden="true">
+                <span className="survey-list-card-route self-start sm:self-auto" aria-hidden="true">
                   {isOpen ? "填答" : "查看"}
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                     strokeWidth="2" strokeLinecap="round">
