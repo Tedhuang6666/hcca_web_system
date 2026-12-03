@@ -22,8 +22,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
       <header className="flex flex-col gap-3">
         <nav
           aria-label="設定分類"
-          className="flex gap-1 overflow-x-auto rounded-lg p-1"
-          style={{ background: "var(--bg-muted)", scrollbarWidth: "none" }}
+          className="flex gap-1 overflow-x-auto rounded-lg bg-[var(--bg-muted)] p-1 [scrollbar-width:none]"
         >
           {TABS.map((tab) => {
             const Icon = tab.icon;
@@ -33,12 +32,11 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                 key={tab.href}
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
-                className="inline-flex min-h-10 flex-shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors"
-                style={{
-                  background: active ? "var(--bg-elevated)" : "transparent",
-                  color: active ? "var(--text-primary)" : "var(--text-muted)",
-                  boxShadow: active ? "var(--shadow-sm)" : "none",
-                }}
+                className={`inline-flex min-h-11 flex-shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors ${
+                  active
+                    ? "bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-sm)]"
+                    : "bg-transparent text-[var(--text-muted)]"
+                }`}
               >
                 <Icon size={15} aria-hidden={true} />
                 {tab.label}
