@@ -95,30 +95,23 @@ export default function MFALoginPage() {
 
   return (
     <div
-      className="flex min-h-dvh items-center justify-center p-4 sm:p-6"
-      style={{ background: "var(--bg-base)" }}
+      className="flex min-h-dvh items-center justify-center bg-[var(--bg-base)] p-4 sm:p-6"
     >
       <main
-        className="w-full max-w-md rounded-lg p-6 sm:p-8"
-        style={{ background: "var(--bg-surface)", border: "1px solid var(--border)" }}
+        className="w-full max-w-md rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-4 sm:p-8"
       >
         <div className="mb-8">
-          <h1 className="text-xl font-bold" style={{ color: "var(--text-primary)" }}>
+          <h1 className="text-xl font-bold text-[var(--text-primary)]">
             完成安全驗證
           </h1>
-          <p className="mt-2 text-sm leading-6" style={{ color: "var(--text-muted)" }}>
+          <p className="mt-2 text-sm leading-6 text-[var(--text-muted)]">
             輸入驗證器 App 的 6 位數代碼。
           </p>
         </div>
 
         {passkeyAvailable && (
           <button
-            className="btn btn-secondary w-full"
-            style={{
-              background: "transparent",
-              color: "var(--primary-text)",
-              borderColor: "color-mix(in srgb, var(--primary) 48%, var(--border-strong))",
-            }}
+            className="btn btn-secondary min-h-11 w-full justify-center border-[color-mix(in_srgb,var(--primary)_48%,var(--border-strong))] bg-transparent! text-[var(--primary-text)]"
             disabled={passkeySubmitting || submitting || !challenge}
             onClick={() => void submitWithPasskey()}>
             <KeyRound size={16} aria-hidden="true" />
@@ -127,19 +120,19 @@ export default function MFALoginPage() {
         )}
 
         {passkeyAvailable && (
-          <div className="my-5 flex items-center gap-3 text-xs" style={{ color: "var(--text-muted)" }}>
-            <span className="h-px flex-1" style={{ background: "var(--border)" }} />
+          <div className="my-5 flex items-center gap-3 text-center text-xs text-[var(--text-muted)]">
+            <span className="h-px min-w-0 flex-1 bg-[var(--border)]" />
             或輸入驗證器 App／備用碼
-            <span className="h-px flex-1" style={{ background: "var(--border)" }} />
+            <span className="h-px min-w-0 flex-1 bg-[var(--border)]" />
           </div>
         )}
 
         <div>
           <div className="mb-3 flex items-center justify-between gap-3">
-            <span className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+            <span className="text-xs font-medium text-[var(--text-secondary)]">
               {codeMode === "totp" ? "驗證器 App 代碼" : "備用碼"}
             </span>
-            <span className="font-mono text-xs" style={{ color: "var(--text-muted)" }}>
+            <span className="font-mono text-xs text-[var(--text-muted)]">
               {code.length}/{codeLength}
             </span>
           </div>
@@ -164,18 +157,18 @@ export default function MFALoginPage() {
               if (challenge && codeComplete) void submit();
             }}
           />
-          <p id="mfa-code-hint" className="mt-3 text-center text-xs" style={{ color: "var(--text-muted)" }}>
+          <p id="mfa-code-hint" className="mt-3 break-words text-center text-xs text-[var(--text-muted)]">
             {codeMode === "totp"
               ? "代碼每 30 秒更新一次，填滿後會自動驗證。"
               : "備用碼為設定 2FA 時產生的 16 位英數字串。"}
           </p>
           {verificationError && (
-            <p id="mfa-code-error" className="mt-3 text-center text-sm" style={{ color: "var(--danger)" }} role="alert" aria-live="assertive">
+            <p id="mfa-code-error" className="mt-3 break-words text-center text-sm text-[var(--danger)]" role="alert" aria-live="assertive">
               {verificationError}
             </p>
           )}
           {verified && (
-            <p className="mt-3 flex items-center justify-center gap-1.5 text-sm" style={{ color: "var(--success)" }} role="status">
+            <p className="mt-3 flex flex-wrap items-center justify-center gap-1.5 text-sm text-[var(--success)]" role="status">
               <CheckCircle2 size={16} aria-hidden="true" />
               驗證成功，正在完成登入…
             </p>
@@ -183,7 +176,7 @@ export default function MFALoginPage() {
         </div>
 
         <button
-          className="btn btn-primary mt-5 w-full"
+          className="btn btn-primary mt-5 min-h-11 w-full justify-center"
           disabled={submitting || passkeySubmitting || !challenge || !codeComplete}
           onClick={() => void submit()}>
           {submitting ? "驗證中" : "完成登入"}
@@ -191,16 +184,17 @@ export default function MFALoginPage() {
 
         <button
           type="button"
-          className="mx-auto mt-4 block text-xs font-medium underline underline-offset-4"
-          style={{ color: "var(--primary-text)" }}
+          className="mx-auto mt-4 flex min-h-11 max-w-full items-center justify-center break-words text-center text-xs font-medium text-[var(--primary-text)] underline underline-offset-4"
           disabled={submitting || passkeySubmitting}
           onClick={switchCodeMode}
         >
           {codeMode === "totp" ? "改用備用碼" : "改用驗證器 App"}
         </button>
 
-        <Link href="/login" className="mt-4 block text-center text-xs"
-          style={{ color: "var(--text-muted)", textDecoration: "none" }}>
+        <Link
+          href="/login"
+          className="mt-4 flex min-h-11 items-center justify-center text-center text-xs text-[var(--text-muted)] no-underline"
+        >
           重新登入
         </Link>
       </main>
