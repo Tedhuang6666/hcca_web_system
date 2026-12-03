@@ -51,8 +51,7 @@ export function emptyField(index: number): SubmissionCustomField {
 export function FieldCaption({ children }: { children: ReactNode }) {
   return (
     <span
-      className="mb-1.5 block text-xs font-medium"
-      style={{ color: "var(--text-muted)" }}
+      className="mb-1.5 block text-xs font-medium text-[var(--text-muted)]"
     >
       {children}
     </span>
@@ -138,15 +137,14 @@ export function ItemEditor({
 
   return (
     <section
-      className="rounded-xl border p-5 sm:p-6"
-      style={{ background: "var(--bg-surface)", borderColor: "var(--border)" }}
+      className="min-w-0 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-4 sm:p-6"
     >
-      <div className="flex items-start justify-between gap-4">
-        <div>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
           <h2 className="text-base font-semibold">
             {draft.id ? "編輯投稿品項" : "新增投稿品項"}
           </h2>
-          <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
             設定學生會看到的規格、範本與填寫內容。
           </p>
         </div>
@@ -154,23 +152,23 @@ export function ItemEditor({
           <button
             type="button"
             onClick={() => onChange(emptyItem())}
-            className="btn btn-ghost min-h-10"
+            className="btn btn-ghost min-h-11 w-full shrink-0 sm:w-auto"
           >
             新增品項
           </button>
         )}
       </div>
-      <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <label>
+      <div className="mt-5 grid min-w-0 gap-4 sm:grid-cols-2">
+        <label className="min-w-0">
           <FieldCaption>品項名稱 *</FieldCaption>
           <input
             value={draft.name}
             onChange={(event) => update("name", event.target.value)}
-            className="input w-full"
+            className="input min-h-11! w-full min-w-0"
             placeholder="例如：運動衫"
           />
         </label>
-        <label>
+        <label className="min-w-0">
           <FieldCaption>顯示排序</FieldCaption>
           <NumberInput
             type="number"
@@ -178,41 +176,38 @@ export function ItemEditor({
             onChange={(event) =>
               update("sort_order", Number(event.target.value))
             }
-            className="input w-full"
+            className="input min-h-11! w-full min-w-0"
           />
         </label>
-        <label className="sm:col-span-2">
+        <label className="min-w-0 sm:col-span-2">
           <FieldCaption>投稿說明（Markdown）</FieldCaption>
           <textarea
             value={draft.description ?? ""}
             onChange={(event) => update("description", event.target.value)}
-            className="input min-h-20 w-full py-2"
+            className="input min-h-20 w-full min-w-0 py-2"
             placeholder="學生選擇品項後會先看到這段說明，支援 Markdown"
           />
         </label>
-        <label className="sm:col-span-2">
+        <label className="min-w-0 sm:col-span-2">
           <FieldCaption>詳細規格（Markdown）</FieldCaption>
           <textarea
             value={draft.specification ?? ""}
             onChange={(event) => update("specification", event.target.value)}
-            className="input min-h-36 w-full py-2"
+            className="input min-h-36 w-full min-w-0 py-2"
             placeholder="尺寸、出血、解析度、設計限制等；支援 Markdown"
           />
         </label>
       </div>
 
-      <div
-        className="mt-6 border-t pt-5"
-        style={{ borderColor: "var(--border)" }}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
+      <div className="mt-6 border-t border-[var(--border)] pt-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
             <h3 className="font-semibold">設計範本圖片</h3>
-            <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
               可一次上傳多張；會放大顯示在學生投稿頁並可下載原圖。
             </p>
           </div>
-          <div className="w-full max-w-sm">
+          <div className="w-full min-w-0 sm:max-w-sm">
             <AnimatedFileUpload
               multiple
               accept="image/jpeg,image/png,image/webp"
@@ -235,14 +230,12 @@ export function ItemEditor({
           {draft.template_images.map((template, index) => (
             <div
               key={`${template.url}-${index}`}
-              className="flex gap-3 rounded-lg border p-2"
-              style={{ borderColor: "var(--border)" }}
+              className="flex min-w-0 flex-col gap-3 rounded-lg border border-[var(--border)] p-3 sm:flex-row sm:p-2"
             >
               <AuthenticatedPreviewImage
                 src={template.url}
                 alt={`${template.label} 預覽`}
-                className="h-20 w-20 rounded object-contain"
-                style={{ background: "var(--bg-elevated)" }}
+                className="h-32 w-full shrink-0 rounded bg-[var(--bg-elevated)] object-contain sm:h-20 sm:w-20"
               />
               <div className="min-w-0 flex-1">
                 <FieldCaption>範本名稱</FieldCaption>
@@ -258,7 +251,7 @@ export function ItemEditor({
                       ),
                     )
                   }
-                  className="input h-9 w-full text-xs"
+                  className="input min-h-11! w-full min-w-0 text-xs"
                 />
                 <button
                   type="button"
@@ -268,8 +261,7 @@ export function ItemEditor({
                       draft.template_images.filter((_, i) => i !== index),
                     )
                   }
-                  className="mt-2 text-xs"
-                  style={{ color: "var(--danger)" }}
+                  className="mt-2 min-h-11 text-xs text-[var(--danger)]"
                 >
                   移除圖片
                 </button>
@@ -279,21 +271,18 @@ export function ItemEditor({
         </div>
       </div>
 
-      <div
-        className="mt-6 border-t pt-5"
-        style={{ borderColor: "var(--border)" }}
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div>
+      <div className="mt-6 border-t border-[var(--border)] pt-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
             <h3 className="font-semibold">品項欄位覆寫</h3>
-            <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
               留空則沿用全域欄位；這裡新增的欄位只套用此品項。
             </p>
           </div>
           <button
             type="button"
             onClick={addField}
-            className="btn btn-ghost min-h-10"
+            className="btn btn-ghost min-h-11 w-full shrink-0 sm:w-auto"
           >
             <Plus size={15} />
             新增欄位
@@ -303,22 +292,21 @@ export function ItemEditor({
           {draft.custom_fields.map((field, index) => (
             <article
               key={field.key}
-              className="rounded-lg border p-4"
-              style={{ borderColor: "var(--border)" }}
+              className="min-w-0 rounded-lg border border-[var(--border)] p-3 sm:p-4"
             >
-              <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_11rem_9rem_auto]">
-                <label>
+              <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_11rem_9rem_auto]">
+                <label className="min-w-0">
                   <FieldCaption>欄位名稱（學生會看到）</FieldCaption>
                   <input
                     value={field.label}
                     onChange={(event) =>
                       setField(index, { ...field, label: event.target.value })
                     }
-                    className="input h-10 w-full"
+                    className="input min-h-11! w-full min-w-0"
                     placeholder="例如：姓名"
                   />
                 </label>
-                <label>
+                <label className="min-w-0">
                   <FieldCaption>輸入方式</FieldCaption>
                   <select
                     value={field.field_type}
@@ -329,13 +317,13 @@ export function ItemEditor({
                           .value as SubmissionCustomField["field_type"],
                       })
                     }
-                    className="input h-10 w-full"
+                    className="input min-h-11! w-full min-w-0"
                   >
                     <option value="text">單行文字</option>
                     <option value="textarea">多行文字</option>
                   </select>
                 </label>
-                <label>
+                <label className="min-w-0">
                   <FieldCaption>最多字數</FieldCaption>
                   <NumberInput
                     type="number"
@@ -348,11 +336,11 @@ export function ItemEditor({
                         max_length: Number(event.target.value) || 200,
                       })
                     }
-                    className="input h-10 w-full"
+                    className="input min-h-11! w-full min-w-0"
                   />
                 </label>
-                <div className="flex items-end gap-2">
-                  <label className="flex h-10 items-center gap-2 text-sm">
+                <div className="flex flex-wrap items-end gap-2">
+                  <label className="flex min-h-11 items-center gap-2 text-sm">
                     <input
                       type="checkbox"
                       checked={field.required}
@@ -374,14 +362,14 @@ export function ItemEditor({
                         draft.custom_fields.filter((_, i) => i !== index),
                       )
                     }
-                    className="topbar-icon-btn h-10 w-10"
+                    className="topbar-icon-btn h-11 w-11"
                   >
                     <X size={15} />
                   </button>
                 </div>
               </div>
-              <div className="mt-3 grid gap-3 md:grid-cols-2">
-                <label>
+              <div className="mt-3 grid min-w-0 gap-3 md:grid-cols-2">
+                <label className="min-w-0">
                   <FieldCaption>輸入框提示</FieldCaption>
                   <input
                     value={field.placeholder ?? ""}
@@ -391,11 +379,11 @@ export function ItemEditor({
                         placeholder: event.target.value || null,
                       })
                     }
-                    className="input h-10 w-full"
+                    className="input min-h-11! w-full min-w-0"
                     placeholder="例如：請輸入完整姓名"
                   />
                 </label>
-                <label>
+                <label className="min-w-0">
                   <FieldCaption>填寫說明</FieldCaption>
                   <input
                     value={field.help_text ?? ""}
@@ -405,7 +393,7 @@ export function ItemEditor({
                         help_text: event.target.value || null,
                       })
                     }
-                    className="input h-10 w-full"
+                    className="input min-h-11! w-full min-w-0"
                     placeholder="例如：供確認聯絡資料使用"
                   />
                 </label>
@@ -415,16 +403,13 @@ export function ItemEditor({
         </div>
       </div>
 
-      <div
-        className="mt-6 border-t pt-5"
-        style={{ borderColor: "var(--border)" }}
-      >
+      <div className="mt-6 border-t border-[var(--border)] pt-5">
         <h3 className="font-semibold">個別開放覆寫</h3>
-        <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+        <p className="mt-1 text-xs text-[var(--text-muted)]">
           未設定時沿用全站排程；品項停用會直接停止投稿。
         </p>
-        <div className="mt-3 grid gap-4 sm:grid-cols-2">
-          <label className="flex min-h-10 items-center gap-2 text-sm">
+        <div className="mt-3 grid min-w-0 gap-4 sm:grid-cols-2">
+          <label className="flex min-h-11 items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={draft.is_open_override === true}
@@ -434,7 +419,7 @@ export function ItemEditor({
             />
             立即開放此品項
           </label>
-          <label className="flex min-h-10 items-center gap-2 text-sm">
+          <label className="flex min-h-11 items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={draft.is_active ?? true}
@@ -442,7 +427,7 @@ export function ItemEditor({
             />
             品項啟用
           </label>
-          <label>
+          <label className="min-w-0">
             <FieldCaption>個別開始時間</FieldCaption>
             <input
               type="datetime-local"
@@ -450,10 +435,10 @@ export function ItemEditor({
               onChange={(event) =>
                 update("opens_at_override", event.target.value || null)
               }
-              className="input w-full"
+              className="input min-h-11! w-full min-w-0"
             />
           </label>
-          <label>
+          <label className="min-w-0">
             <FieldCaption>個別截止時間</FieldCaption>
             <input
               type="datetime-local"
@@ -461,10 +446,10 @@ export function ItemEditor({
               onChange={(event) =>
                 update("closes_at_override", event.target.value || null)
               }
-              className="input w-full"
+              className="input min-h-11! w-full min-w-0"
             />
           </label>
-          <label>
+          <label className="min-w-0">
             <FieldCaption>個別檔案上限（MB）</FieldCaption>
             <input
               type="number"
@@ -477,19 +462,16 @@ export function ItemEditor({
                   event.target.value ? Number(event.target.value) : null,
                 )
               }
-              className="input w-full"
+              className="input min-h-11! w-full min-w-0"
               placeholder="沿用全站"
             />
           </label>
         </div>
       </div>
-      <div
-        className="mt-6 border-t pt-5"
-        style={{ borderColor: "var(--border)" }}
-      >
+      <div className="mt-6 border-t border-[var(--border)] pt-5">
         <h3 className="font-semibold">投稿通知</h3>
         <div className="mt-3 space-y-3">
-          <label className="flex min-h-10 items-center gap-2 text-sm">
+          <label className="flex min-h-11 items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={draft.notification_enabled !== false}
@@ -506,7 +488,7 @@ export function ItemEditor({
           {(draft.notification_enabled !== null || draft.notification_recipient_ids !== null) && (
             <button
               type="button"
-              className="btn btn-ghost min-h-9 text-xs"
+              className="btn btn-ghost min-h-11 text-xs"
               onClick={() => {
                 onChange({
                   ...draft,
@@ -520,17 +502,12 @@ export function ItemEditor({
           )}
         </div>
       </div>
-      <div className="mt-6 flex justify-end">
+      <div className="mt-6 flex flex-col gap-3 border-t border-[var(--border)] pt-5 sm:flex-row sm:justify-end">
         <button
           type="button"
           disabled={saving}
           onClick={() => void save()}
-          className="btn min-h-11"
-          style={{
-            background: "var(--primary)",
-            color: "var(--primary-fg)",
-            border: "none",
-          }}
+          className="btn min-h-11 w-full border-0 bg-[var(--primary)] text-[var(--primary-fg)] sm:w-auto"
         >
           {saving ? (
             <LoaderCircle className="animate-spin" size={16} />
