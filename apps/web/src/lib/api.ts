@@ -54,6 +54,7 @@ export * from "./api/privacy";
 export * from "./api/term-rollover";
 export * from "./api/user-lifecycle";
 export * from "./api/reports";
+export * from "./api/security-reports";
 export * from "./api/feature-flags";
 export * from "./api/api-keys";
 export * from "./api/webhooks";

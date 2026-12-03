@@ -125,6 +125,7 @@ class NotificationPreferencesOut(BaseModel):
     announcement: ChannelPref
     work_item_assigned: ChannelPref
     work_item_due: ChannelPref
+    security_report: ChannelPref
     system: ChannelPref
 
 
@@ -148,6 +149,7 @@ class NotificationPreferencesIn(BaseModel):
     announcement: ChannelPref | None = None
     work_item_assigned: ChannelPref | None = None
     work_item_due: ChannelPref | None = None
+    security_report: ChannelPref | None = None
     system: ChannelPref | None = None
 
 

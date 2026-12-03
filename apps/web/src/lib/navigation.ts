@@ -124,6 +124,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "termRollover", href: "/admin/term-rollover", iconKey: "people", label: "換屆交接", perm: "admin:all" },
   { id: "navigationProfiles", href: "/admin/navigation-profiles", iconKey: "settings", label: "視角管理", perm: "admin:all" },
   { id: "galleryAdmin", href: "/admin/gallery", iconKey: "info", label: "活動影像", perm: "site:manage" },
+  { id: "securityReports", href: "/admin/security-reports", iconKey: "shield", label: "網站回報", perm: "site:manage" },
   { id: "performanceAnalytics", href: "/analytics", iconKey: "analytics", label: "績效統計", perm: "analytics:view" },
   { id: "reports", href: "/admin/reports", iconKey: "analytics", label: "常用報表", perm: "admin:all" },
   { id: "dataLifecycle", href: "/admin/data-lifecycle", iconKey: "policy", label: "資料保存與清理", perm: "admin:all" },
