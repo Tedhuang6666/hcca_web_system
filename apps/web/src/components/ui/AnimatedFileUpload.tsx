@@ -4,6 +4,8 @@ import {
   CheckCircle2,
   ClipboardPaste,
   File as FileIcon,
+  ImageOff,
+  LoaderCircle,
   RotateCcw,
   UploadCloud,
   X,
@@ -88,6 +90,7 @@ function UploadFileRow({
 }) {
   const rowRef = useRef<HTMLLIElement>(null);
   const [dropStyle, setDropStyle] = useState<CSSProperties>({});
+  const [previewStatus, setPreviewStatus] = useState<"loading" | "loaded" | "error">("loading");
 
   useLayoutEffect(() => {
     if (!item.dropPoint || !rowRef.current) return;
@@ -109,7 +112,7 @@ function UploadFileRow({
   return (
     <li ref={rowRef} className={`${styles.uploadRow} animated-upload__row is-${item.status}`} style={dropStyle}>
       <div className="animated-upload__thumb" aria-hidden="true">
-        {item.preview ? (
+        {item.preview && previewStatus !== "error" ? (
           <>
             <Image src={item.preview} alt="" fill sizes="2.7rem" unoptimized className="animated-upload__image animated-upload__image--ghost" />
             <Image
@@ -120,12 +123,23 @@ function UploadFileRow({
               unoptimized
               className="animated-upload__image animated-upload__image--live"
               style={{ "--upload-progress": item.progress } as CSSProperties}
+              onLoad={() => setPreviewStatus("loaded")}
+              onError={() => setPreviewStatus("error")}
             />
+            {previewStatus === "loading" && (
+              <span className="animated-upload__preview-loader">
+                <LoaderCircle size={15} className="animate-spin" />
+              </span>
+            )}
           </>
+        ) : item.preview ? (
+          <ImageOff size={18} className="animated-upload__preview-error" />
         ) : (
           <FileIcon size={18} strokeWidth={1.8} />
         )}
-        {item.status === "success" && <CheckCircle2 className="animated-upload__thumb-check" size={16} />}
+        {item.status === "success" && previewStatus !== "error" && (
+          <CheckCircle2 className="animated-upload__thumb-check" size={16} />
+        )}
       </div>
 
       <div className="animated-upload__details">
@@ -135,7 +149,19 @@ function UploadFileRow({
           <span aria-hidden="true">·</span>
           <span>{statusLabel}</span>
           {item.status === "error" && <span className="animated-upload__error">{item.error}</span>}
+          {item.preview && previewStatus === "loading" && (
+            <span className="sr-only" role="status">圖片預覽載入中</span>
+          )}
         </div>
+        {item.preview && previewStatus === "error" && (
+          <span
+            className="animated-upload__preview-error-text"
+            role="status"
+            title="預覽無法顯示，檔案仍可上傳"
+          >
+            預覽無法顯示，檔案仍可上傳
+          </span>
+        )}
         {(item.status === "uploading" || item.status === "success") && (
           <div className="animated-upload__progress" role="progressbar" aria-valuenow={Math.round(item.progress * 100)} aria-valuemin={0} aria-valuemax={100}>
             <span style={{ transform: `scaleX(${item.progress})` }} />
