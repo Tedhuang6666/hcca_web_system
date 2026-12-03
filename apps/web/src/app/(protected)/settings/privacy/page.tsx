@@ -111,11 +111,11 @@ export default function PrivacySettingsPage() {
         <div>
           <h1 className="text-xl font-semibold">隱私與資料請求</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/legal/privacy" className="btn btn-ghost">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Link href="/legal/privacy" className="btn btn-ghost w-full justify-center sm:w-auto">
             隱私政策
           </Link>
-          <button type="button" className="btn btn-ghost" onClick={load} disabled={loading}>
+          <button type="button" className="btn btn-ghost w-full justify-center sm:w-auto" onClick={load} disabled={loading}>
             <RefreshCcw size={14} aria-hidden />
             重新整理
           </button>
@@ -124,10 +124,10 @@ export default function PrivacySettingsPage() {
 
       <section className="card p-5">
         <div className="flex items-start gap-3">
-          <ShieldCheck size={20} aria-hidden style={{ color: "var(--primary-text)" }} />
+          <ShieldCheck size={20} aria-hidden className="text-accent-text!" />
           <div>
             <h2 className="text-sm font-semibold">你可以行使的資料權利</h2>
-            <p className="mt-1 text-sm" style={{ color: "var(--text-secondary)" }}>
+            <p className="mt-1 break-words text-sm text-fg-secondary!">
               平台會驗證身分、留下稽核紀錄，並依資料保留政策處理。公文、法規、會議與稽核紀錄等具公共利益或法定保存價值的資料，通常不會直接刪除，但可進行假名化或限制處理。
             </p>
           </div>
@@ -138,7 +138,7 @@ export default function PrivacySettingsPage() {
         <div className="card p-5 space-y-4">
           <h2 className="text-sm font-semibold">提出請求</h2>
           <label className="block space-y-1.5">
-            <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+            <span className="text-xs font-medium text-fg-muted!">
               請求類型
             </span>
             <select
@@ -151,12 +151,12 @@ export default function PrivacySettingsPage() {
                 </option>
               ))}
             </select>
-            <span className="block text-xs" style={{ color: "var(--text-muted)" }}>
+            <span className="block break-words text-xs text-fg-muted!">
               {REQUEST_TYPES.find((item) => item.value === requestType)?.hint}
             </span>
           </label>
           <label className="block space-y-1.5">
-            <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+            <span className="text-xs font-medium text-fg-muted!">
               主旨
             </span>
             <input
@@ -167,7 +167,7 @@ export default function PrivacySettingsPage() {
             />
           </label>
           <label className="block space-y-1.5">
-            <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
+            <span className="text-xs font-medium text-fg-muted!">
               說明
             </span>
             <textarea
@@ -181,16 +181,16 @@ export default function PrivacySettingsPage() {
             type="button"
             onClick={submit}
             disabled={submitting}
-            className="btn btn-primary">
+            className="btn btn-primary w-full justify-center sm:w-auto">
             <Download size={14} aria-hidden />
             送出請求
           </button>
         </div>
 
         <div className="card overflow-hidden">
-          <header className="px-5 py-4" style={{ borderBottom: "1px solid var(--border)" }}>
+          <header className="border-b border-border! px-5 py-4">
             <h2 className="text-sm font-semibold">政策同意紀錄</h2>
-            <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+            <p className="mt-1 text-xs text-fg-muted!">
               顯示你已同意過的政策版本與時間。
             </p>
           </header>
@@ -200,7 +200,7 @@ export default function PrivacySettingsPage() {
                 <LoadingState title="載入政策同意紀錄" compact plain />
               </div>
             ) : (
-              <p className="p-5 text-sm" style={{ color: "var(--text-muted)" }}>
+              <p className="p-5 text-sm text-fg-muted!">
                 目前沒有同意紀錄。
               </p>
             )
@@ -209,15 +209,14 @@ export default function PrivacySettingsPage() {
               {consents.map((item) => (
                 <li
                   key={item.id}
-                  className="px-5 py-3 text-sm"
-                  style={{ borderBottom: "1px solid var(--border)" }}>
+                  className="border-b border-border! px-5 py-3 text-sm">
                   <div className="flex items-center gap-2">
-                    <FileCheck2 size={14} aria-hidden style={{ color: "var(--success)" }} />
-                    <span className="text-sm font-medium">
+                    <FileCheck2 size={14} aria-hidden className="text-success!" />
+                    <span className="break-words text-sm font-medium">
                       {item.policy_title ?? item.policy_document_id}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+                  <p className="mt-1 break-words text-xs text-fg-muted!">
                     {item.policy_kind && item.policy_version
                       ? `${item.policy_kind} v${item.policy_version} · `
                       : ""}
@@ -231,7 +230,7 @@ export default function PrivacySettingsPage() {
       </section>
 
       <section className="card overflow-hidden">
-        <header className="px-5 py-4" style={{ borderBottom: "1px solid var(--border)" }}>
+        <header className="border-b border-border! px-5 py-4">
           <h2 className="text-sm font-semibold">我的請求紀錄</h2>
         </header>
         {items.length === 0 ? (
@@ -240,7 +239,7 @@ export default function PrivacySettingsPage() {
               <LoadingState title="載入資料請求紀錄" compact plain />
             </div>
           ) : (
-            <p className="p-5 text-sm" style={{ color: "var(--text-muted)" }}>
+            <p className="p-5 text-sm text-fg-muted!">
               尚未送出任何資料請求。
             </p>
           )
@@ -249,38 +248,27 @@ export default function PrivacySettingsPage() {
             {items.map((item) => (
               <li
                 key={item.id}
-                className="px-5 py-4"
-                style={{ borderBottom: "1px solid var(--border)" }}>
+                className="border-b border-border! px-5 py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-semibold">{item.subject}</p>
-                    <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-semibold">{item.subject}</p>
+                    <p className="mt-1 break-words text-xs text-fg-muted!">
                       {REQUEST_TYPES.find((r) => r.value === item.request_type)?.label}
                       {" · "}
                       {fmtDate(item.created_at)}
                     </p>
                   </div>
                   <span
-                    className="rounded-full px-2.5 py-1 text-xs font-medium"
-                    style={{
-                      background: "var(--primary-dim)",
-                      color: "var(--primary-text)",
-                      border: "1px solid var(--warning-border)",
-                    }}>
+                    className="rounded-full border border-warning-border! bg-accent-soft! px-2.5 py-1 text-xs font-medium text-accent-text!">
                     {STATUS_LABEL[item.status] ?? item.status}
                   </span>
                 </div>
-                <p className="mt-2 whitespace-pre-line text-sm" style={{ color: "var(--text-secondary)" }}>
+                <p className="mt-2 whitespace-pre-line break-words text-sm text-fg-secondary!">
                   {item.description}
                 </p>
                 {item.response_message && (
                   <div
-                    className="mt-3 rounded-lg border p-3 text-sm"
-                    style={{
-                      background: "var(--bg-hover)",
-                      borderColor: "var(--border)",
-                      color: "var(--text-secondary)",
-                    }}>
+                    className="mt-3 break-words rounded-lg border border-border! bg-[var(--bg-hover)] p-3 text-sm text-fg-secondary!">
                     {item.response_message}
                   </div>
                 )}
