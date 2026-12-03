@@ -506,6 +506,10 @@
   background: var(--public-soft);
 }
 
+.article-markdown-image-state {
+  color: var(--public-muted);
+}
+
 .article-markdown-image-caption {
   display: block;
   margin-top: 0.65rem;

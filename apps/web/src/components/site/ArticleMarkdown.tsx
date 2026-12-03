@@ -10,6 +10,7 @@ import { extractArticleHeadings } from "@/lib/article-utils";
 import remarkBreaks from "@/lib/remarkBreaks";
 import ArticleChart from "./ArticleChart";
 import ArticleGallery, { type ArticleGalleryPhoto } from "./ArticleGallery";
+import ArticleInlineImage from "./ArticleInlineImage";
 import PetitionMonthlyChart from "./PetitionMonthlyChart";
 
 function resolveImageSrc(src: string | undefined): string {
@@ -27,17 +28,12 @@ function ArticleImage({ src, alt }: { src?: string | Blob; alt?: string }) {
   const resolvedSrc = resolveImageSrc(typeof src === "string" ? src : undefined);
   if (!resolvedSrc) return null;
   return (
-    <figure className="article-markdown-image">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={resolvedSrc}
-        alt={meta.label}
-        loading="lazy"
-        width={meta.width}
-        style={{ width: meta.width ? `${meta.width}px` : undefined }}
-      />
-      {meta.label && <figcaption className="article-markdown-image-caption">{meta.label}</figcaption>}
-    </figure>
+    <ArticleInlineImage
+      src={resolvedSrc}
+      alt={meta.label}
+      width={meta.width}
+      caption={meta.label}
+    />
   );
 }
 
