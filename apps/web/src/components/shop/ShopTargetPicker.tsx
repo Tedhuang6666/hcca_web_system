@@ -97,10 +97,10 @@ export default function ShopTargetPicker({ label, value, onChange, productId = n
 
   return <fieldset disabled={disabled} className="min-w-0 space-y-3" aria-describedby={`${id}-help`}>
     <legend className="text-sm font-medium">{label}</legend>
-    <p id={`${id}-help`} className="text-sm" style={{ color: "var(--text-secondary)" }}>{help}</p>
+    <p id={`${id}-help`} className="text-sm text-[var(--text-secondary)]">{help}</p>
     <label htmlFor={`${id}-search`} className="block text-sm">搜尋姓名、學號或電子郵件地址</label>
     <div className="relative">
-      <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5" style={{ color: "var(--text-secondary)" }} />
+      <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 text-[var(--text-secondary)]" />
       <input id={`${id}-search`} type="search" className="input min-h-11 w-full pl-10 text-base"
         aria-label={`${label}：搜尋姓名、學號或電子郵件地址`} autoComplete="off" value={query}
         placeholder="例如：王小明或 310001" onChange={(event) => setQuery(event.target.value)}
@@ -108,19 +108,19 @@ export default function ShopTargetPicker({ label, value, onChange, productId = n
     </div>
     {keyword && <div aria-live="polite">
       {!results ? <p role="status" className="text-sm">正在搜尋人員…</p>
-        : results.error ? <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{results.error}
-          <button type="button" className="ml-2 min-h-11 underline" onClick={() => setAttempt((current) => current + 1)}>重新搜尋</button></p>
+        : results.error ? <p role="alert" className="break-words text-sm text-[var(--danger)]">{results.error}
+          <button type="button" className="ml-2 inline-flex min-h-11 items-center underline" onClick={() => setAttempt((current) => current + 1)}>重新搜尋</button></p>
           : results.rows.length === 0 ? <p className="text-sm">找不到相符人員。可換個姓名或學號；尚未建檔的學號可用下方批次輸入預先指定。</p>
-            : <><ul aria-label={`${label}搜尋結果`} className="max-h-64 divide-y overflow-y-auto rounded-lg border" style={{ borderColor: "var(--border)" }}>
+            : <><ul aria-label={`${label}搜尋結果`} className="max-h-64 divide-y divide-[var(--border)] overflow-y-auto rounded-lg border border-[var(--border)]">
               {results.rows.map((person) => {
                 const selected = value.includes(person.identifier) || Boolean(person.email && value.includes(person.email.toLowerCase()));
                 return <li key={person.identifier}>
-                  <button type="button" className="flex min-h-14 w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-[var(--bg-hover)] focus-visible:outline-2 focus-visible:outline-[var(--primary)] disabled:opacity-60"
+                  <button type="button" className="flex min-h-14 w-full flex-col items-stretch justify-between gap-1 px-3 py-2 text-left hover:bg-[var(--bg-hover)] focus-visible:outline-2 focus-visible:outline-[var(--primary)] disabled:opacity-60 sm:flex-row sm:items-center sm:gap-3"
                     disabled={selected || value.length >= max} aria-label={`加入 ${person.display_name ?? person.identifier}（${identityDetails(person)}）`}
                     onClick={() => onChange([...value, person.identifier])}>
                     <span className="min-w-0 break-words"><span className="block text-base font-medium">{person.display_name ?? "尚無姓名資料"}</span>
-                      <span className="block text-sm" style={{ color: "var(--text-secondary)" }}>{identityDetails(person)}</span></span>
-                    <span className="shrink-0 text-sm">{selected ? "已加入" : "加入"}</span>
+                      <span className="block text-sm text-[var(--text-secondary)]">{identityDetails(person)}</span></span>
+                    <span className="self-end text-sm sm:shrink-0 sm:self-auto">{selected ? "已加入" : "加入"}</span>
                   </button>
                 </li>;
               })}
@@ -128,12 +128,12 @@ export default function ShopTargetPicker({ label, value, onChange, productId = n
     </div>}
     <div className="space-y-2">
       <p className="text-sm font-medium" role="status">已選 {value.length} 人{unknown > 0 ? ` · ${unknown} 筆查無人員資料，請確認學號` : ""}</p>
-      {onNotesChange && <p className="text-sm" style={{ color: "var(--text-secondary)" }}>備註僅商品管理者可見，修改後請儲存商品。{!productId && "建立商品後可查看訂購狀態。"}</p>}
-      {value.length === 0 ? <p className="text-sm" style={{ color: "var(--text-secondary)" }}>尚未加入人員。</p>
+      {onNotesChange && <p className="text-sm text-[var(--text-secondary)]">備註僅商品管理者可見，修改後請儲存商品。{!productId && "建立商品後可查看訂購狀態。"}</p>}
+      {value.length === 0 ? <p className="rounded-lg bg-[var(--bg-elevated)] p-3 text-sm text-[var(--text-secondary)]">尚未加入人員。</p>
         : <>
           {!checked && value.length <= max && <p className="text-sm" role="status">正在核對姓名與班級…</p>}
-          {checked?.error && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{checked.error}
-            <button type="button" className="ml-2 min-h-11 underline" onClick={() => setAttempt((current) => current + 1)}>重新核對</button></p>}
+          {checked?.error && <p role="alert" className="break-words text-sm text-[var(--danger)]">{checked.error}
+            <button type="button" className="ml-2 inline-flex min-h-11 items-center underline" onClick={() => setAttempt((current) => current + 1)}>重新核對</button></p>}
           {productId && <div className="space-y-1">
             <label htmlFor={`${id}-order-filter`} className="block text-sm">訂購狀態</label>
             <select id={`${id}-order-filter`} className="input min-h-11 w-full text-base" value={orderFilter}
@@ -142,9 +142,9 @@ export default function ShopTargetPicker({ label, value, onChange, productId = n
               <option value="ordered">已訂購（{value.filter((item) => people.get(item)?.has_ordered === true).length} 人）</option>
               <option value="unordered">未訂購（{value.filter((item) => people.get(item)?.has_ordered === false).length} 人）</option>
             </select>
-            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>依此商品的有效訂單判斷，包含代訂；取消、退款與測試訂單不計。</p>
+            <p className="text-sm text-[var(--text-secondary)]">依此商品的有效訂單判斷，包含代訂；取消、退款與測試訂單不計。</p>
           </div>}
-          {onNotesChange && <details className="space-y-2">
+          {onNotesChange && <details className="space-y-2 rounded-lg border border-[var(--border)] p-3 sm:p-4">
             <summary className="min-h-11 cursor-pointer py-3 text-sm underline underline-offset-4">批次編輯備註</summary>
             <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" checked={filtered.length > 0 && selectedTargets.length === filtered.length} disabled={filtered.length === 0}
@@ -158,17 +158,17 @@ export default function ShopTargetPicker({ label, value, onChange, productId = n
             <label htmlFor={`${id}-batch-note`} className="block text-sm">批次備註（每人最多 500 字）</label>
             <textarea id={`${id}-batch-note`} rows={2} maxLength={500} className="input w-full text-base" value={batchNote}
               onChange={(event) => { setBatchNote(event.target.value); setNoteMessage(""); }} />
-            <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn btn-secondary min-h-11" disabled={!selectedTargets.length || !batchNote.trim()} onClick={() => applyNotes()}>套用至勾選人員</button>
-              <button type="button" className="btn btn-secondary min-h-11" disabled={!selectedTargets.length} onClick={() => applyNotes(true)}>清除勾選人員備註</button>
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              <button type="button" className="btn btn-secondary min-h-11 w-full sm:w-auto" disabled={!selectedTargets.length || !batchNote.trim()} onClick={() => applyNotes()}>套用至勾選人員</button>
+              <button type="button" className="btn btn-secondary min-h-11 w-full sm:w-auto" disabled={!selectedTargets.length} onClick={() => applyNotes(true)}>清除勾選人員備註</button>
             </div>
             {noteMessage && <p role="status" className="text-sm">{noteMessage}</p>}
           </details>}
           {filtered.length === 0 && checked && !checked.error && <p className="py-3 text-sm">此狀態沒有符合的人員，請切換訂購狀態。</p>}
-          <ul aria-label={`${label}已選名單`} className="max-h-80 divide-y overflow-y-auto" style={{ borderColor: "var(--border)" }}>
+          <ul aria-label={`${label}已選名單`} className="max-h-80 divide-y divide-[var(--border)] overflow-y-auto border-y border-[var(--border)]">
             {filtered.slice(0, visibleCount).map((identifier) => {
               const person = people.get(identifier);
-              return <li key={identifier} className="flex items-center justify-between gap-3 py-2">
+              return <li key={identifier} className="flex min-w-0 flex-wrap items-start gap-2 py-3 sm:items-center sm:gap-3">
                 {onNotesChange && <label className="flex min-h-11 min-w-11 shrink-0 items-center justify-center">
                   <input type="checkbox" aria-label={`勾選 ${person?.display_name ?? identifier}（${identifier}）`} checked={selectedTargets.includes(identifier)}
                     onChange={(event) => { setSelected(event.target.checked ? [...selectedTargets, identifier] : selectedTargets.filter((item) => item !== identifier)); setNoteMessage(""); }} />
@@ -179,8 +179,8 @@ export default function ShopTargetPicker({ label, value, onChange, productId = n
                       {person?.has_ordered === true ? "已訂購" : person?.has_ordered === false ? "未訂購" : "狀態待核對"}
                     </span>}
                   </div>
-                  {person && <p style={{ color: "var(--text-secondary)" }}>{identityDetails(person) || identifier}</p>}
-                  {person && <p style={{ color: person.matched ? "var(--text-secondary)" : "var(--warning)" }}>
+                  {person && <p className="text-[var(--text-secondary)]">{identityDetails(person) || identifier}</p>}
+                  {person && <p className={person.matched ? "text-[var(--text-secondary)]" : "text-[var(--warning)]"}>
                     {!person.matched ? "查無人員資料，請確認輸入；學號仍可預先指定。"
                       : person.account_active === null ? "尚未註冊帳號" : person.account_active ? "已建立帳號" : "帳號已停用"}
                   </p>}
@@ -197,7 +197,7 @@ export default function ShopTargetPicker({ label, value, onChange, productId = n
           {filtered.length > visibleCount && <button type="button" className="btn btn-secondary min-h-11" onClick={() => setVisibleCount((current) => current + 50)}>再顯示 50 人（剩餘 {filtered.length - visibleCount} 人）</button>}
         </>}
     </div>
-    <details>
+    <details className="space-y-2 rounded-lg border border-[var(--border)] p-3 sm:p-4">
       <summary className="min-h-11 cursor-pointer py-3 text-sm underline underline-offset-4">批次輸入學號或電子郵件地址</summary>
       <label htmlFor={`${id}-bulk`} className="mb-2 block text-sm">{label}（批次輸入）</label>
       <textarea id={`${id}-bulk`} rows={3} className="input w-full text-base" value={bulk.text}
@@ -207,9 +207,9 @@ export default function ShopTargetPicker({ label, value, onChange, productId = n
           setBulk({ key: next.join("\n"), text: event.target.value });
           onChange(next);
         }} />
-      <p id={`${id}-bulk-help`} className="mt-2 text-sm" style={{ color: "var(--text-secondary)" }}>最多 {max.toLocaleString()} 人；姓名請用上方搜尋選取。</p>
+      <p id={`${id}-bulk-help`} className="mt-2 text-sm text-[var(--text-secondary)]">最多 {max.toLocaleString()} 人；姓名請用上方搜尋選取。</p>
     </details>
-    {(invalid.length > 0 || value.length > max) && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>
+    {(invalid.length > 0 || value.length > max) && <p role="alert" className="break-words text-sm text-[var(--danger)]">
       {value.length > max ? `名單超過 ${max.toLocaleString()} 人，請刪減後再儲存。` : `「${invalid.slice(0, 3).join("、")}」不是學號或電子郵件地址，姓名請用上方搜尋後選取。`}
     </p>}
   </fieldset>;
