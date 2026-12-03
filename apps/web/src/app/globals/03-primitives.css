@@ -500,6 +500,7 @@ select.input-field {
 }
 .announcement-markdown img {
   display: block;
+  max-width: 100%;
   margin: 1.25rem auto;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);

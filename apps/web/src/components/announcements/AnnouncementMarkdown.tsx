@@ -57,11 +57,6 @@ export default function AnnouncementMarkdown({
                 alt={meta.alt}
                 width={meta.width}
                 height={meta.height}
-                style={{
-                  maxWidth: "100%",
-                  width: meta.width ? `${meta.width}px` : undefined,
-                  height: meta.height ? `${meta.height}px` : "auto",
-                }}
               />
             );
           },
