@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, ImageOff, LoaderCircle } from "lucide-react";
 import { apiUrl } from "@/lib/config";
 
 export type PartnerPromoImage = {
@@ -22,6 +22,10 @@ export default function PartnerPromoCarousel({
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [imageStatus, setImageStatus] = useState<{
+    src: string;
+    status: "loaded" | "error";
+  } | null>(null);
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
@@ -52,6 +56,9 @@ export default function PartnerPromoCarousel({
   if (!images.length) return null;
   const safeActiveIndex = activeIndex % images.length;
   const activeImage = images[safeActiveIndex];
+  const activeImageSrc = apiUrl(activeImage.image_url);
+  const activeImageStatus = imageStatus?.src === activeImageSrc ? imageStatus.status : "loading";
+  const imageUnavailable = activeImageStatus !== "loaded";
 
   const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
     touchStartX.current = event.changedTouches[0]?.clientX ?? null;
@@ -73,8 +80,7 @@ export default function PartnerPromoCarousel({
   return (
     <section aria-label={`${businessName} 宣傳圖`}>
       <div
-        className="relative overflow-hidden rounded-lg border"
-        style={{ borderColor: "var(--border)", background: "var(--bg-elevated)", touchAction: "pan-y" }}
+        className="relative touch-pan-y overflow-hidden rounded-lg border border-border! bg-elevated!"
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
         onFocus={() => setIsPaused(true)}
@@ -83,23 +89,40 @@ export default function PartnerPromoCarousel({
         onTouchEnd={handleTouchEnd}
       >
         <a
-          href={apiUrl(activeImage.image_url)}
+          href={activeImageSrc}
           target="_blank"
           rel="noreferrer"
           aria-label={`開啟${businessName}宣傳圖 ${safeActiveIndex + 1}（另開分頁）`}
           className="relative block"
+          aria-busy={activeImageStatus === "loading"}
         >
           <Image
             key={activeImage.id}
-            src={apiUrl(activeImage.image_url)}
-            alt={`${businessName} 宣傳圖 ${safeActiveIndex + 1}`}
+            src={activeImageSrc}
+            alt={imageUnavailable ? "" : `${businessName} 宣傳圖 ${safeActiveIndex + 1}`}
             width={640}
             height={420}
             unoptimized
             loading="lazy"
             sizes="(min-width: 640px) 384px, calc(100vw - 2rem)"
-            className="h-52 w-full object-contain sm:h-64"
+            onLoad={() => setImageStatus({ src: activeImageSrc, status: "loaded" })}
+            onError={() => setImageStatus({ src: activeImageSrc, status: "error" })}
+            className={`h-52 w-full object-contain sm:h-64 ${imageUnavailable ? "invisible" : ""}`}
           />
+          {imageUnavailable && (
+            <span
+              role="status"
+              aria-live="polite"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-elevated! px-3 py-2 text-center text-xs text-fg-muted!"
+            >
+              {activeImageStatus === "loading" ? (
+                <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />
+              ) : (
+                <ImageOff size={20} className="text-danger!" aria-hidden="true" />
+              )}
+              {activeImageStatus === "loading" ? "宣傳圖載入中" : "宣傳圖載入失敗"}
+            </span>
+          )}
           <ExternalLink
             aria-hidden="true"
             size={15}
@@ -110,7 +133,7 @@ export default function PartnerPromoCarousel({
           <>
             <button
               type="button"
-              className="absolute left-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border bg-black/55 text-white transition-colors hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="absolute left-2 top-1/2 flex h-11 min-h-[44px] w-11 min-w-[44px] -translate-y-1/2 items-center justify-center rounded-full border bg-black/55 text-white transition-colors hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2"
               onClick={() => move(-1)}
               aria-label="上一張宣傳圖"
             >
@@ -118,7 +141,7 @@ export default function PartnerPromoCarousel({
             </button>
             <button
               type="button"
-              className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border bg-black/55 text-white transition-colors hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="absolute right-2 top-1/2 flex h-11 min-h-[44px] w-11 min-w-[44px] -translate-y-1/2 items-center justify-center rounded-full border bg-black/55 text-white transition-colors hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-offset-2"
               onClick={() => move(1)}
               aria-label="下一張宣傳圖"
             >
@@ -137,11 +160,10 @@ export default function PartnerPromoCarousel({
               aria-selected={index === safeActiveIndex}
               aria-label={`第 ${index + 1} 張宣傳圖`}
               onClick={() => setActiveIndex(index)}
-              className="flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="flex h-11 min-h-[44px] w-11 min-w-[44px] items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <span
-                className="h-2 w-2 rounded-full transition-colors"
-                style={{ background: index === safeActiveIndex ? "var(--primary)" : "var(--border-strong)" }}
+                className={`h-2 w-2 rounded-full transition-colors ${index === safeActiveIndex ? "bg-accent" : "bg-border-strong"}`}
               />
             </button>
           ))}
