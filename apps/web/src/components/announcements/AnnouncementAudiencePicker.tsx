@@ -64,17 +64,13 @@ export default function AnnouncementAudiencePicker({
   const activeMode = MODES.find((m) => m.key === type);
 
   return (
-    <section className="card p-4 space-y-3">
-      <div>
-        <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>
-          公告對象
-        </p>
-      </div>
+    <section className="card space-y-4 p-4">
+      <h2 className="text-sm font-semibold text-[var(--text-primary)]">公告對象</h2>
 
       <ModeTabs modes={MODES} value={type} onChange={setType} disabled={disabled} />
 
       {activeMode && (
-        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+        <p className="break-words text-xs text-[var(--text-muted)]">
           {activeMode.desc}
         </p>
       )}

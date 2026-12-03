@@ -30,19 +30,18 @@ export function ModeTabs<T extends string>({
   disabled?: boolean;
 }) {
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-2">
       {modes.map((m) => (
         <button
           key={m.key}
           type="button"
           disabled={disabled}
           onClick={() => onChange(m.key)}
-          className="rounded-lg px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50"
-          style={
+          className={`min-h-11 rounded-lg px-3 py-2 text-xs font-medium transition-colors disabled:opacity-50 ${
             value === m.key
-              ? { background: "var(--primary)", color: "#1a1a2e" }
-              : { background: "var(--bg-elevated)", color: "var(--text-muted)" }
-          }
+              ? "bg-[var(--primary)] text-[#1a1a2e]"
+              : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"
+          }`}
         >
           {m.label}
         </button>
