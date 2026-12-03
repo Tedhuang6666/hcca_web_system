@@ -13,6 +13,7 @@ import type { PartnerBusinessDetail, PartnerBusinessDirectoryItem } from "@/lib/
 import { uploadUrl } from "@/lib/config";
 import { copyText } from "@/lib/clipboard";
 import CopyButton from "@/components/ui/CopyButton";
+import { useDialogFocus } from "@/components/ui/useDialogFocus";
 import type { PartnerTagOut } from "@/lib/types";
 import type { RecommendedVendorOutWithHours, UnifiedMapItem } from "@/lib/partner-map-types";
 import { formatBusinessHours } from "@/lib/business-hours";
@@ -112,32 +113,25 @@ function DetailPanel({
   onClose: () => void;
 }) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  const dialogRef = useRef<HTMLElement>(null);
   const isOpen = Boolean(business) || loading;
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeButtonRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      onCloseRef.current();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      if (previousFocus?.isConnected) previousFocus.focus();
-    };
-  }, [isOpen]);
+  useDialogFocus({
+    active: isOpen,
+    dialogRef,
+    portalRef: dialogRef,
+    initialFocusRef: closeButtonRef,
+    onClose,
+  });
 
   if (!business && !loading) return null;
   const panel = (
     <aside
+      ref={dialogRef}
       className="partner-map-detail-panel fixed inset-x-3 bottom-3 max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-lg border p-4 shadow-xl lg:top-20 lg:right-5 lg:bottom-5 lg:left-auto lg:w-96 bg-page! border-border!"
       role="dialog"
+      aria-modal="true"
       aria-labelledby="partner-business-detail-title"
+      tabIndex={-1}
       >
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -335,32 +329,25 @@ function RecommendedDetailPanel({
   onClose: () => void;
 }) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  const dialogRef = useRef<HTMLElement>(null);
   const isOpen = Boolean(vendor);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeButtonRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      onCloseRef.current();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      if (previousFocus?.isConnected) previousFocus.focus();
-    };
-  }, [isOpen]);
+  useDialogFocus({
+    active: isOpen,
+    dialogRef,
+    portalRef: dialogRef,
+    initialFocusRef: closeButtonRef,
+    onClose,
+  });
 
   if (!vendor) return null;
   const panel = (
     <aside
+      ref={dialogRef}
       className="partner-map-detail-panel fixed inset-x-3 bottom-3 max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-lg border p-4 shadow-xl lg:top-20 lg:right-5 lg:bottom-5 lg:left-auto lg:w-96 bg-page! border-border!"
       role="dialog"
+      aria-modal="true"
       aria-labelledby="recommended-vendor-detail-title"
+      tabIndex={-1}
       >
       <div className="flex items-start justify-between gap-3">
         <div>

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronLeft, Gauge, LoaderCircle, RefreshCw } from "lucide-react";
 import AnimatedDownloadButton from "@/components/ui/AnimatedDownloadButton";
+import { LoadingState as SharedLoadingState } from "@/components/ui/LoadingState";
 import SystemRecentErrorsPanel from "@/components/admin/system/SystemRecentErrorsPanel";
 import { authFetch, post, request } from "@/lib/api/core";
 import type { RecentErrorItem } from "@/lib/api";
@@ -506,7 +507,15 @@ function DataList<T>({ title, empty, items, render }: { title: string; empty: st
 }
 
 function LoadingState() {
-  return <div className="space-y-4" aria-label="載入中"><div className="h-24 animate-pulse rounded-md bg-surface!"  /><div className="h-48 animate-pulse rounded-md bg-surface!"  /></div>;
+  return (
+    <div className="space-y-4">
+      <SharedLoadingState title="系統觀測資料載入中" compact />
+      <div className="space-y-4" aria-hidden="true">
+        <div className="h-24 animate-pulse rounded-md bg-surface!" />
+        <div className="h-48 animate-pulse rounded-md bg-surface!" />
+      </div>
+    </div>
+  );
 }
 
 function EmptyState({ title, detail }: { title: string; detail?: string }) {

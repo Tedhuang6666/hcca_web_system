@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { usePermissions } from "@/hooks/usePermissions";
+import { LoadingState } from "@/components/ui/LoadingState";
 
 export type SystemOperationsTabId =
   | "defense"
@@ -81,10 +82,12 @@ const TABS: SystemOperationsTab[] = [
 
 function WorkspaceLoading() {
   return (
-    <div className="space-y-4" role="status" aria-label="正在載入系統營運資料">
-      <span className="sr-only">正在載入系統營運資料</span>
-      <div className="h-28 animate-pulse rounded-md bg-[var(--bg-surface)]" />
-      <div className="h-64 animate-pulse rounded-md bg-[var(--bg-surface)]" />
+    <div className="space-y-4">
+      <LoadingState title="正在載入系統營運資料" compact />
+      <div className="space-y-4" aria-hidden="true">
+        <div className="h-28 animate-pulse rounded-md bg-[var(--bg-surface)]" />
+        <div className="h-64 animate-pulse rounded-md bg-[var(--bg-surface)]" />
+      </div>
     </div>
   );
 }
