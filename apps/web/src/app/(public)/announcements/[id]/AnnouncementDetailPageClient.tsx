@@ -65,7 +65,7 @@ export default function AnnouncementDetailPageClient({
     );
   }
   if (!item) {
-    return <div className="py-20 text-center" style={{ color: "var(--text-muted)" }}>找不到公告</div>;
+    return <div className="py-20 text-center text-fg-muted!">找不到公告</div>;
   }
 
   return (
@@ -87,41 +87,41 @@ export default function AnnouncementDetailPageClient({
       <header className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           {item.is_urgent && (
-            <span className="badge" style={{ color: "var(--warning)", background: "var(--warning-dim)", borderColor: "var(--warning-border)" }}>
+            <span className="badge border-warning-border! bg-warning-soft! text-warning!">
               重要公告
             </span>
           )}
           {!item.is_published && (
-            <span className="badge" style={{ color: "var(--text-muted)", background: "var(--bg-elevated)", borderColor: "var(--border)" }}>
+            <span className="badge border-border! bg-elevated! text-fg-muted!">
               草稿
             </span>
           )}
           {item.audience_type !== "all" && (
-            <span className="badge" style={{ color: "var(--primary-text)", background: "var(--primary-dim)", borderColor: "var(--border-strong)" }}>
+            <span className="badge max-w-full break-words border-border-strong! bg-accent-soft! text-accent-text!">
               對象：{AUDIENCE_LABEL[item.audience_type] ?? item.audience_type}
             </span>
           )}
-          <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+          <span className="break-words text-xs text-fg-muted!">
             公告時間：{item.published_at
               ? new Date(item.published_at).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }).replace(/\s+/gu, " ")
               : new Date(item.created_at).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }).replace(/\s+/gu, " ")}
           </span>
         </div>
-        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+        <p className="break-words text-xs text-fg-muted!">
           公告機關：{item.org_name || "全站公告"}
           {item.expires_at && <> · 公告截止：{new Date(item.expires_at).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" }).replace(/\s+/gu, " ")}</>}
         </p>
         {item.audience_type === "orgs" && item.audience_orgs.length > 0 && (
-          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+          <p className="break-words text-xs text-fg-muted!">
             對象組織：{item.audience_orgs.map((o) => o.name).join("、")}
           </p>
         )}
         {item.audience_type === "members" && item.audience_members.length > 0 && (
-          <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+          <p className="break-words text-xs text-fg-muted!">
             對象成員：{item.audience_members.map((m) => m.name).join("、")}
           </p>
         )}
-        <h1 className="text-2xl font-semibold leading-tight">{item.title}</h1>
+        <h1 className="break-words text-2xl font-semibold leading-tight">{item.title}</h1>
       </header>
 
       {item.media.length > 0 && (
@@ -134,7 +134,7 @@ export default function AnnouncementDetailPageClient({
                 href={href}
                 target="_blank"
                 rel="noreferrer"
-                className="btn btn-ghost btn-sm"
+                className="btn btn-ghost btn-sm min-h-11 max-w-full"
               >
                 圖片 {index + 1} <ExternalLink size={12} aria-hidden="true" className="ml-1 inline-block align-text-top" />
                 <span className="sr-only">（另開分頁）</span>
@@ -152,7 +152,7 @@ export default function AnnouncementDetailPageClient({
             return (
               <a
                 href={item.link_url}
-                className="btn btn-primary mt-6"
+                className="btn btn-primary mt-6 min-h-11 max-w-full whitespace-normal break-words"
                 target={opensExternal ? "_blank" : undefined}
                 rel={opensExternal ? "noreferrer" : undefined}
               >
@@ -163,7 +163,7 @@ export default function AnnouncementDetailPageClient({
           })()
         )}
         {item.author_name && (
-          <div className="mt-8 border-t pt-4 text-sm" style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}>
+          <div className="mt-8 border-t border-border! pt-4 text-sm text-fg-secondary!">
             公告人：{item.author_name}
           </div>
         )}
