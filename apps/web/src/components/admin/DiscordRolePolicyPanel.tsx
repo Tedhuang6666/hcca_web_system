@@ -102,15 +102,15 @@ export default function DiscordRolePolicyPanel({ guildId, orgs, positions, roles
   return (
     <section className="card p-5">
       <h2 className="text-sm font-semibold">職位、身分組與暱稱政策</h2>
-      <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+      <p className="mt-1 text-xs text-fg-muted!">
         暱稱最多取兩個標籤，依優先級組成「新聞長&amp;活動｜原暱稱」。
       </p>
       {roles.length === 0 ? (
-        <p className="mt-4 rounded border p-3 text-sm" style={{ borderColor: "var(--border)", color: "var(--danger)" }}>
+        <p className="mt-4 rounded border border-[var(--border)] p-3 text-sm text-[var(--danger)]">
           Bot 尚未回報身分組，請確認連線後重試。
         </p>
       ) : (
-        <div className="mt-4 grid gap-3 md:grid-cols-5">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <Combobox
             value={draft.org_id ?? ""}
             onChange={(value) => setDraft((current) => ({ ...current, org_id: value || null, position_id: null }))}
@@ -151,27 +151,30 @@ export default function DiscordRolePolicyPanel({ guildId, orgs, positions, roles
               aria-label="優先級"
               onChange={(event) => setDraft((current) => ({ ...current, priority: Number(event.target.value) }))}
             />
-            <button className="btn btn-primary" disabled={busy || !draft.position_id || !draft.role_id} onClick={save}>
+            <button className="btn btn-primary min-h-11" disabled={busy || !draft.position_id || !draft.role_id} onClick={save}>
               儲存
             </button>
           </div>
         </div>
       )}
 
-      <div className="mt-5 overflow-hidden rounded border" style={{ borderColor: "var(--border)" }}>
+      <div className="mt-5 overflow-hidden rounded border border-[var(--border)]">
         {policies.map((policy) => (
-          <div key={policy.id} className="flex items-center justify-between gap-3 px-4 py-3" style={{ borderBottom: "1px solid var(--border)" }}>
+          <div
+            key={policy.id}
+            className="flex flex-col justify-between gap-3 border-b border-[var(--border)] px-4 py-3 last:border-b-0 sm:flex-row sm:items-center"
+          >
             <div>
               <p className="text-sm font-medium">
                 {orgName[policy.org_id ?? ""] ?? "未綁組織"} / {positionName[policy.position_id ?? ""] ?? "未綁職位"}
               </p>
-              <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+              <p className="mt-1 text-xs text-fg-muted!">
                 {roleName[policy.role_id] ?? policy.role_name ?? "未知身分組"} ·
                 標籤 {policy.nickname_label || "不使用"} · 優先級 {policy.priority}
               </p>
             </div>
             <button
-              className="btn btn-ghost btn-sm"
+              className="btn btn-ghost btn-sm min-h-11 w-full shrink-0 sm:w-auto"
               disabled={busy || !policy.is_active}
               onClick={async () => {
                 setBusy(true);
@@ -187,13 +190,13 @@ export default function DiscordRolePolicyPanel({ guildId, orgs, positions, roles
             </button>
           </div>
         ))}
-        {policies.length === 0 && <p className="p-6 text-center text-sm" style={{ color: "var(--text-muted)" }}>尚未設定角色政策</p>}
+        {policies.length === 0 && <p className="p-6 text-center text-sm text-fg-muted!">尚未設定角色政策</p>}
       </div>
 
-      <div className="mt-6 flex items-center justify-between gap-3">
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h3 className="text-sm font-semibold">角色差異與修復</h3>
         <button
-          className="btn btn-secondary btn-sm"
+          className="btn btn-secondary btn-sm min-h-11 w-full sm:w-auto"
           disabled={busy || states.length === 0}
           onClick={async () => {
             setBusy(true);
@@ -212,26 +215,26 @@ export default function DiscordRolePolicyPanel({ guildId, orgs, positions, roles
       </div>
       <div className="mt-2 space-y-2">
         {states.map((state) => (
-          <div key={state.id} className="flex items-center justify-between rounded border p-3" style={{ borderColor: "var(--border)" }}>
+          <div key={state.id} className="flex flex-col justify-between gap-3 rounded border border-[var(--border)] p-3 sm:flex-row sm:items-center">
             <div>
               <p className="text-sm">{state.actual_nickname || state.discord_user_id}</p>
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+              <p className="text-xs text-fg-muted!">
                 實際 {state.actual_role_ids.length} 個 / 平台預期 {state.desired_role_ids.length} 個角色
               </p>
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+              <p className="text-xs text-fg-muted!">
                 暱稱：{state.actual_nickname || "未設定"} → {state.expected_nickname || "未設定"}
               </p>
               {state.last_error && (
-                <p className="text-xs" style={{ color: "var(--danger)" }}>{state.last_error}</p>
+                <p className="break-words text-xs text-[var(--danger)]">{state.last_error}</p>
               )}
             </div>
-            <button className="btn btn-secondary btn-sm" onClick={async () => {
+            <button className="btn btn-secondary btn-sm min-h-11 w-full shrink-0 sm:w-auto" onClick={async () => {
               await discordApi.repairMemberSyncState(state.id);
               toast.success("已排程依平台狀態修復");
             }}>修復</button>
           </div>
         ))}
-        {states.length === 0 && <p className="text-xs" style={{ color: "var(--text-muted)" }}>目前沒有受管角色差異。</p>}
+        {states.length === 0 && <p className="text-xs text-fg-muted!">目前沒有受管角色差異。</p>}
       </div>
     </section>
   );
