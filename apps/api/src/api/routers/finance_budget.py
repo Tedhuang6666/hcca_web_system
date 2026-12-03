@@ -10,6 +10,8 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
+from sqlalchemy import delete, or_, select
+from sqlalchemy.exc import IntegrityError
 
 from api.core.permission_codes import PermissionCode
 from api.models.finance import (
@@ -18,8 +20,11 @@ from api.models.finance import (
     FinanceBudgetAllocationEvidence,
     FinanceBudgetExpense,
     FinanceBudgetExpenseEvidence,
+    FinanceBudgetNode,
+    FinanceBudgetOrderCategory,
     FinanceBudgetSubmission,
 )
+from api.models.shop import ProductCategory
 from api.routers.finance_common import (
     MAX_BUDGET_IMPORT_BYTES as MAX_BUDGET_IMPORT_BYTES,
 )
@@ -63,7 +68,11 @@ from api.schemas.finance import (
     BudgetIncomeRecordOut,
     BudgetIncomeRecordUpdate,
     BudgetNodeCreate,
+    BudgetNodeOrderCategoryMapOut,
     BudgetNodeOut,
+    BudgetOrderCategoryLinksOut,
+    BudgetOrderCategoryMapUpdate,
+    BudgetOrderCategoryOptionOut,
     BudgetOut,
     BudgetPublicationUpdate,
     BudgetReview,
@@ -249,6 +258,131 @@ async def get_budget_detail(budget_id: uuid.UUID, db: DbDep, user: CurrentUser) 
         ):
             allocation["evidence"] = []
     return BudgetDetailOut.model_validate(detail)
+
+
+@router.get(
+    "/budgets/{budget_id}/order-category-links",
+    response_model=BudgetOrderCategoryLinksOut,
+    dependencies=[Depends(require_budget_permission(PermissionCode.FINANCE_VIEW))],
+)
+async def get_budget_order_category_links(
+    budget_id: uuid.UUID, db: DbDep, _: CurrentUser
+) -> BudgetOrderCategoryLinksOut:
+    mapping_rows = (
+        await db.execute(
+            select(
+                FinanceBudgetOrderCategory.node_id, FinanceBudgetOrderCategory.product_category_id
+            )
+            .where(FinanceBudgetOrderCategory.budget_id == budget_id)
+            .order_by(
+                FinanceBudgetOrderCategory.node_id, FinanceBudgetOrderCategory.product_category_id
+            )
+        )
+    ).all()
+    mapped_category_ids = {category_id for _, category_id in mapping_rows}
+    category_rows = (
+        await db.execute(
+            select(ProductCategory.id, ProductCategory.name, ProductCategory.is_active)
+            .where(
+                or_(
+                    ProductCategory.is_active.is_(True),
+                    ProductCategory.id.in_(mapped_category_ids),
+                )
+            )
+            .order_by(ProductCategory.sort_order, ProductCategory.created_at, ProductCategory.id)
+        )
+    ).all()
+    category_ids_by_node: dict[uuid.UUID, list[uuid.UUID]] = {}
+    for node_id, category_id in mapping_rows:
+        category_ids_by_node.setdefault(node_id, []).append(category_id)
+    return BudgetOrderCategoryLinksOut(
+        categories=[
+            BudgetOrderCategoryOptionOut(id=category_id, name=name, is_active=is_active)
+            for category_id, name, is_active in category_rows
+        ],
+        mappings=[
+            BudgetNodeOrderCategoryMapOut(node_id=node_id, category_ids=category_ids)
+            for node_id, category_ids in category_ids_by_node.items()
+        ],
+    )
+
+
+@router.put(
+    "/budgets/{budget_id}/nodes/{node_id}/order-categories",
+    response_model=BudgetNodeOrderCategoryMapOut,
+    dependencies=[Depends(require_budget_permission(PermissionCode.FINANCE_BUDGET))],
+)
+async def update_budget_node_order_categories(
+    budget_id: uuid.UUID,
+    node_id: uuid.UUID,
+    body: BudgetOrderCategoryMapUpdate,
+    db: DbDep,
+    user: CurrentUser,
+) -> BudgetNodeOrderCategoryMapOut:
+    node_exists = await db.scalar(
+        select(FinanceBudgetNode.id).where(
+            FinanceBudgetNode.id == node_id,
+            FinanceBudgetNode.budget_id == budget_id,
+        )
+    )
+    if not node_exists:
+        raise HTTPException(404, "預算項目不存在")
+    if len(set(body.category_ids)) != len(body.category_ids):
+        raise HTTPException(422, "商品分類不可重複")
+
+    if body.category_ids:
+        existing_categories = set(
+            (
+                await db.scalars(
+                    select(ProductCategory.id).where(ProductCategory.id.in_(body.category_ids))
+                )
+            ).all()
+        )
+        if existing_categories != set(body.category_ids):
+            raise HTTPException(422, "部分商品分類不存在")
+        conflicts = await db.scalar(
+            select(FinanceBudgetOrderCategory.id)
+            .where(
+                FinanceBudgetOrderCategory.budget_id == budget_id,
+                FinanceBudgetOrderCategory.node_id != node_id,
+                FinanceBudgetOrderCategory.product_category_id.in_(body.category_ids),
+            )
+            .limit(1)
+        )
+        if conflicts:
+            raise HTTPException(409, "商品分類已對應到此預算的其他項目")
+
+    await db.execute(
+        delete(FinanceBudgetOrderCategory).where(
+            FinanceBudgetOrderCategory.budget_id == budget_id,
+            FinanceBudgetOrderCategory.node_id == node_id,
+        )
+    )
+    db.add_all(
+        FinanceBudgetOrderCategory(
+            budget_id=budget_id,
+            node_id=node_id,
+            product_category_id=category_id,
+        )
+        for category_id in body.category_ids
+    )
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(409, "商品分類對應已更新，請重新載入後再試") from exc
+    await audit_svc.record(
+        db,
+        entity_type="finance_budget_order_categories",
+        entity_id=str(budget_id),
+        action="finance.budget_order_categories_update",
+        actor_id=str(user.id),
+        actor_email=user.email,
+        meta={"node_id": str(node_id), "category_ids": [str(item) for item in body.category_ids]},
+        summary=f"更新預算項目訂單分類對應：{node_id}",
+    )
+    await db.commit()
+    return BudgetNodeOrderCategoryMapOut(node_id=node_id, category_ids=body.category_ids)
 
 
 @router.patch(

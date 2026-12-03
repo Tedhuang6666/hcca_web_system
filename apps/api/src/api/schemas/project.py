@@ -123,6 +123,8 @@ class ProjectOrderStats(BaseModel):
     order_count: int
     total_amount: int
     paid_amount: int
+    received_amount: int
+    discount_amount: int
     unpaid_count: int
     unpaid_amount: int
 

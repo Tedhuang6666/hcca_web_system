@@ -28,6 +28,7 @@ from api.schemas.project import (
 from api.services import finance_budget as finance_budget_svc
 from api.services.agency_recurrence import monthly_occurrences
 from api.services.project_time import TAIPEI
+from api.services.shop._receipts import _allocate_topic_amount
 
 
 def _ids(project: Project, target_type: str) -> list[uuid.UUID]:
@@ -48,24 +49,87 @@ async def order_stats(db: AsyncSession, category_ids: list[uuid.UUID]) -> Projec
             )
         ),
     )
+    topic_id = func.coalesce(Product.category_id, ProductSeries.category_id, Order.category_id)
     rows = (
         await db.execute(
-            select(Order.is_paid, func.count(), func.coalesce(func.sum(Order.total_price), 0))
+            select(
+                Order.id,
+                Order.total_price,
+                Order.received_amount,
+                Order.discount_amount,
+                Order.is_paid,
+                topic_id,
+                func.coalesce(func.sum(OrderItem.unit_price * OrderItem.quantity), 0).label(
+                    "topic_subtotal"
+                ),
+            )
+            .select_from(Order)
+            .outerjoin(OrderItem, OrderItem.order_id == Order.id)
+            .outerjoin(Product, Product.id == OrderItem.product_id)
+            .outerjoin(ProductSeries, ProductSeries.id == Product.series_id)
             .where(
                 in_category,
                 Order.status.notin_([OrderStatus.CANCELLED, OrderStatus.REFUNDED]),
             )
-            .group_by(Order.is_paid)
+            .group_by(
+                Order.id,
+                Order.total_price,
+                Order.received_amount,
+                Order.discount_amount,
+                Order.is_paid,
+                topic_id,
+            )
+            .order_by(Order.id, topic_id)
         )
     ).all()
-    paid = next(((count, amount) for is_paid, count, amount in rows if is_paid), (0, 0))
-    unpaid = next(((count, amount) for is_paid, count, amount in rows if not is_paid), (0, 0))
+    target_categories = set(category_ids)
+    order_amounts: dict[uuid.UUID, tuple[int, int, int, bool]] = {}
+    topic_weights: dict[uuid.UUID, dict[uuid.UUID | None, int]] = {}
+    for order_id, total, received, discount, is_paid, category_id, subtotal in rows:
+        order_amounts[order_id] = (int(total), int(received), int(discount), is_paid)
+        topic_weights.setdefault(order_id, {})[category_id] = int(subtotal)
+
+    order_count = 0
+    total_amount = 0
+    paid_amount = 0
+    received_amount = 0
+    discount_amount = 0
+    unpaid_count = 0
+    unpaid_amount = 0
+
+    for order_id, (total, received, discount, is_paid) in order_amounts.items():
+        weights = topic_weights[order_id]
+        matched_categories = target_categories.intersection(weights)
+        if not matched_categories:
+            continue
+        total_shares = _allocate_topic_amount(total, weights)
+        received_shares = _allocate_topic_amount(
+            total if is_paid else received, total_shares, denominator=total
+        )
+        discount_shares = _allocate_topic_amount(discount, weights)
+        matched_total = sum(total_shares[category_id] for category_id in matched_categories)
+        matched_received = sum(received_shares[category_id] for category_id in matched_categories)
+        matched_discount = sum(discount_shares[category_id] for category_id in matched_categories)
+
+        order_count += 1
+        total_amount += matched_total
+        received_amount += matched_received
+        discount_amount += matched_discount
+        if is_paid:
+            paid_amount += matched_total
+        outstanding = max(matched_total - matched_received, 0)
+        if outstanding:
+            unpaid_count += 1
+            unpaid_amount += outstanding
+
     return ProjectOrderStats(
-        order_count=paid[0] + unpaid[0],
-        total_amount=int(paid[1]) + int(unpaid[1]),
-        paid_amount=int(paid[1]),
-        unpaid_count=unpaid[0],
-        unpaid_amount=int(unpaid[1]),
+        order_count=order_count,
+        total_amount=total_amount,
+        paid_amount=paid_amount,
+        received_amount=received_amount,
+        discount_amount=discount_amount,
+        unpaid_count=unpaid_count,
+        unpaid_amount=unpaid_amount,
     )
 
 
@@ -239,13 +303,13 @@ def _href_and_detail(
     target_type: str, target_id: uuid.UUID, extra: object | None
 ) -> tuple[str | None, str | None]:
     if target_type == ProjectLinkType.SURVEY:
-        return f"/surveys/{target_id}", f"{int(extra or 0)} 份回覆"
+        return f"/surveys/{target_id}", f"{int(cast(int, extra or 0))} 份回覆"
     if target_type == ProjectLinkType.ANNOUNCEMENT:
         return f"/announcements/{target_id}", "已發布" if extra else "草稿"
     if target_type == ProjectLinkType.DOCUMENT:
         return f"/documents/{target_id}", str(extra) if extra else None
     if target_type == ProjectLinkType.EMAIL_MESSAGE:
-        return "/email/logs", f"{int(extra or 0)} 位收件人"
+        return "/email/logs", f"{int(cast(int, extra or 0))} 位收件人"
     if target_type == ProjectLinkType.PRODUCT_CATEGORY:
         return "/shop/council-orders", None
     if target_type == ProjectLinkType.BUDGET_NODE:

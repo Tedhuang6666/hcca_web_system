@@ -295,6 +295,31 @@ class FinanceBudgetNode(Base, TimestampMixin):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
 
+class FinanceBudgetOrderCategory(Base):
+    """預算節點手動對應商品分類；同一預算內一個分類只歸入一個節點。"""
+
+    __tablename__ = "finance_budget_order_categories"
+    __table_args__ = (
+        UniqueConstraint(
+            "budget_id", "product_category_id", name="uq_budget_order_category_budget_category"
+        ),
+        Index("ix_budget_order_category_node", "budget_id", "node_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    budget_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("finance_budgets.id", ondelete="CASCADE"), nullable=False
+    )
+    node_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("finance_budget_nodes.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    product_category_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("product_categories.id", ondelete="RESTRICT"), nullable=False
+    )
+
+
 class FinanceBudgetAllocation(Base, TimestampMixin):
     __tablename__ = "finance_budget_allocations"
     __table_args__ = (Index("ix_finance_budget_allocation_node", "node_id", "submission_id"),)

@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { LoadingState } from "@/components/ui/LoadingState";
 import BudgetExpenseRegister from "./BudgetExpenseRegister";
@@ -10,7 +12,14 @@ import BudgetConsolidatedTable from "./BudgetConsolidatedTable";
 import BudgetIncomeRegister from "./BudgetIncomeRegister";
 import LinkToProjectAction from "@/components/projects/LinkToProjectAction";
 import { financeApi } from "@/lib/api";
-import type { FinanceBudget, FinanceBudgetDetail, OrgRead, PeriodOut } from "@/lib/types";
+import type {
+  BudgetOrderCategoryLinksOut,
+  FinanceBudget,
+  FinanceBudgetDetail,
+  FinanceBudgetNode,
+  OrgRead,
+  PeriodOut,
+} from "@/lib/types";
 
 type Props = {
   ledgerId: string;
@@ -24,8 +33,17 @@ type Props = {
 
 export default function BudgetWorkspace({ ledgerId, periods, orgs, canManage, canPublish, canRecordExpense, canRecordIncome }: Props) {
   const confirm = useConfirm();
+  const { can } = usePermissions();
+  const canViewShopOrders = can("shop:manage_orders") || can("shop:view_all")
+    || can("shop:manage");
   const [budgets, setBudgets] = useState<FinanceBudget[]>([]);
   const [detail, setDetail] = useState<FinanceBudgetDetail | null>(null);
+  const [orderCategoryLinks, setOrderCategoryLinks] = useState<BudgetOrderCategoryLinksOut | null>(null);
+  const [orderCategoryDrafts, setOrderCategoryDrafts] = useState<Record<string, string[]>>({});
+  const [loadingOrderCategoryLinks, setLoadingOrderCategoryLinks] = useState(false);
+  const [savingOrderCategoryNode, setSavingOrderCategoryNode] = useState("");
+  const [orderCategoryError, setOrderCategoryError] = useState("");
+  const [orderCategoryRetryKey, setOrderCategoryRetryKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [periodId, setPeriodId] = useState("");
@@ -65,6 +83,32 @@ export default function BudgetWorkspace({ ledgerId, periods, orgs, canManage, ca
     void load().catch(() => undefined);
     return invalidateRequests;
   }, [load, invalidateRequests]);
+  useEffect(() => {
+    const budgetId = detail?.id;
+    if (!budgetId) {
+      setOrderCategoryLinks(null);
+      setOrderCategoryDrafts({});
+      setLoadingOrderCategoryLinks(false);
+      return;
+    }
+    let current = true;
+    setLoadingOrderCategoryLinks(true);
+    setOrderCategoryError("");
+    void financeApi.getBudgetOrderCategoryLinks(budgetId).then((result) => {
+      if (!current) return;
+      setOrderCategoryLinks(result);
+      setOrderCategoryDrafts(Object.fromEntries(
+        result.mappings.map((mapping) => [mapping.node_id, mapping.category_ids]),
+      ));
+    }).catch((cause: unknown) => {
+      if (current) {
+        setOrderCategoryError(cause instanceof Error ? cause.message : "無法載入商品分類對應");
+      }
+    }).finally(() => {
+      if (current) setLoadingOrderCategoryLinks(false);
+    });
+    return () => { current = false; };
+  }, [detail?.id, orderCategoryRetryKey]);
   useEffect(() => {
     setPeriodId((current) => periods.some((period) => period.id === current && !period.is_closed)
       ? current : periods.find((period) => !period.is_closed)?.id || "");
@@ -110,6 +154,36 @@ export default function BudgetWorkspace({ ledgerId, periods, orgs, canManage, ca
   const handleQuickRegistration = useCallback(() => undefined, []);
   const period = periods.find((period) => period.id === detail?.period_id);
   const canWrite = !loading && !importing && !period?.is_closed;
+  const categoryLinksByNode = new Map(
+    (orderCategoryLinks?.mappings ?? []).map((mapping) => [mapping.node_id, mapping.category_ids]),
+  );
+  const categoryNames = new Map(
+    (orderCategoryLinks?.categories ?? []).map((category) => [category.id, category.name]),
+  );
+  const saveOrderCategoryMapping = async (node: FinanceBudgetNode) => {
+    if (!detail || savingOrderCategoryNode) return;
+    const categoryIds = orderCategoryDrafts[node.id] ?? categoryLinksByNode.get(node.id) ?? [];
+    setSavingOrderCategoryNode(node.id);
+    setOrderCategoryError("");
+    try {
+      const saved = await financeApi.updateBudgetNodeOrderCategories(detail.id, node.id, {
+        category_ids: categoryIds,
+      });
+      setOrderCategoryLinks((current) => current ? {
+        ...current,
+        mappings: [
+          ...current.mappings.filter((mapping) => mapping.node_id !== node.id),
+          ...(saved.category_ids.length ? [saved] : []),
+        ],
+      } : current);
+      setOrderCategoryDrafts((current) => ({ ...current, [node.id]: saved.category_ids }));
+      toast.success("商品分類對應已儲存");
+    } catch (cause) {
+      setOrderCategoryError(cause instanceof Error ? cause.message : "無法儲存商品分類對應");
+    } finally {
+      setSavingOrderCategoryNode("");
+    }
+  };
 
   return <section className="finance-budget" aria-label="預算管理" aria-busy={loading || importing}>
     <div className="finance-budget__toolbar">
@@ -151,6 +225,88 @@ export default function BudgetWorkspace({ ledgerId, periods, orgs, canManage, ca
           <LinkToProjectAction targetType="budget_node" targetId={node.id} />
         </div>)}
       </section>}
+      {detail.nodes.length > 0 && <section aria-label="商品訂單分類對應" className="mb-4 rounded-lg border border-border! p-3 sm:p-4">
+        <h2 className="text-base font-semibold text-fg-primary!">商品訂單分類對應</h2>
+        {orderCategoryError && <div className="mt-2 flex flex-wrap items-center gap-3">
+          <p className="text-sm text-danger!" role="alert">{orderCategoryError}</p>
+          <button
+            type="button"
+            className="btn btn-ghost min-h-11"
+            disabled={loadingOrderCategoryLinks}
+            onClick={() => setOrderCategoryRetryKey((current) => current + 1)}
+          >
+            重新載入分類
+          </button>
+        </div>}
+        {loadingOrderCategoryLinks ? <p className="mt-3 text-sm text-fg-muted!" role="status">載入分類中…</p> : (
+          <ul className="mt-2 divide-y divide-border!">
+            {detail.nodes.map((node) => {
+              const mappedIds = categoryLinksByNode.get(node.id) ?? [];
+              const draftIds = orderCategoryDrafts[node.id] ?? mappedIds;
+              const mappedLabels = mappedIds.map((id) => categoryNames.get(id) ?? "已刪除分類");
+              const changed = mappedIds.length !== draftIds.length
+                || mappedIds.some((id) => !draftIds.includes(id));
+              const nodePath = budgetNodePath(node, detail.nodes);
+              return <li key={node.id} className="py-3 first:pt-1 last:pb-1">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-medium text-fg-primary!">{nodePath}</h3>
+                    {mappedLabels.length ? (
+                      <p className="mt-1 text-sm text-fg-secondary!">{mappedLabels.join("、")}</p>
+                    ) : <p className="mt-1 text-sm text-fg-muted!">尚未對應商品分類</p>}
+                  </div>
+                  {canViewShopOrders && mappedIds.length > 0 && <div className="flex flex-wrap gap-x-4 gap-y-1">
+                    {mappedIds.map((id) => <Link
+                      key={id}
+                      className="min-h-11 inline-flex items-center text-sm font-medium text-primary-text! underline underline-offset-2"
+                      href={`/shop/council-orders?category_id=${encodeURIComponent(id)}`}
+                    >
+                      查看{categoryNames.get(id) ?? "分類"}訂單
+                    </Link>)}
+                  </div>}
+                </div>
+                {canManage && <details className="mt-2">
+                  <summary className="min-h-11 inline-flex cursor-pointer items-center text-sm font-medium text-primary-text! underline underline-offset-2">設定商品分類</summary>
+                  <fieldset className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+                    <legend className="sr-only">{nodePath} 對應的商品分類</legend>
+                    {(orderCategoryLinks?.categories ?? []).length ? orderCategoryLinks!.categories.map((category) => {
+                      const assignedElsewhere = orderCategoryLinks?.mappings.some(
+                        (mapping) => mapping.node_id !== node.id
+                          && mapping.category_ids.includes(category.id),
+                      ) ?? false;
+                      return <label key={category.id} className="flex min-h-11 items-center gap-2 text-sm text-fg-primary!">
+                        <input
+                          type="checkbox"
+                          checked={draftIds.includes(category.id)}
+                          disabled={assignedElsewhere && !draftIds.includes(category.id)}
+                          onChange={(event) => setOrderCategoryDrafts((current) => {
+                            const selected = current[node.id] ?? mappedIds;
+                            return {
+                              ...current,
+                              [node.id]: event.target.checked
+                                ? selected.includes(category.id) ? selected : [...selected, category.id]
+                                : selected.filter((id) => id !== category.id),
+                            };
+                          })}
+                        />
+                        <span>{category.name}{category.is_active ? "" : "（已停用）"}{assignedElsewhere ? "（已對應其他項目）" : ""}</span>
+                      </label>
+                    }) : <p className="text-sm text-fg-muted!">目前沒有可選商品分類。</p>}
+                  </fieldset>
+                  <button
+                    type="button"
+                    className="btn btn-secondary mt-2 min-h-11"
+                    disabled={loading || importing || savingOrderCategoryNode !== "" || !changed}
+                    onClick={() => void saveOrderCategoryMapping(node)}
+                  >
+                    {savingOrderCategoryNode === node.id ? "儲存中…" : "儲存分類對應"}
+                  </button>
+                </details>}
+              </li>;
+            })}
+          </ul>
+        )}
+      </section>}
       <BudgetConsolidatedTable key={detail.id} detail={detail} canRecordIncome={canRecordIncome && canWrite} canRecordExpense={canRecordExpense && canWrite} disabled={loading || importing} renderItem={(row) => row.incomeItem ? (
         <BudgetIncomeRegister key={row.id} detail={detail} item={row.incomeItem} period={period} canRecord={canRecordIncome && canWrite} quickIncome={null} onQuickRegistrationHandled={handleQuickRegistration} onRecorded={refreshDetail} />
       ) : row.allocation ? (
@@ -165,4 +321,17 @@ export default function BudgetWorkspace({ ledgerId, periods, orgs, canManage, ca
       </details>
     </div> : !error && <p className="finance-simple__empty" role="status">{periods.length ? "尚未上傳預算。" : "建立會計期間後即可上傳預算。"}</p>}
   </section>;
+}
+
+function budgetNodePath(node: FinanceBudgetNode, nodes: FinanceBudgetNode[]) {
+  const byId = new Map(nodes.map((item) => [item.id, item]));
+  const path: string[] = [];
+  const seen = new Set<string>();
+  let current: FinanceBudgetNode | undefined = node;
+  while (current && !seen.has(current.id)) {
+    path.push(current.name);
+    seen.add(current.id);
+    current = current.parent_id ? byId.get(current.parent_id) : undefined;
+  }
+  return path.reverse().join("／");
 }

@@ -5701,6 +5701,40 @@ export interface paths {
         patch: operations["update_budget_income_record_finance_budgets__budget_id__income_records__record_id__patch"];
         trace?: never;
     };
+    "/finance/budgets/{budget_id}/nodes/{node_id}/order-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Budget Node Order Categories */
+        put: operations["update_budget_node_order_categories_finance_budgets__budget_id__nodes__node_id__order_categories_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance/budgets/{budget_id}/order-category-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Budget Order Category Links */
+        get: operations["get_budget_order_category_links_finance_budgets__budget_id__order_category_links_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finance/budgets/{budget_id}/publication": {
         parameters: {
             query?: never;
@@ -14933,6 +14967,16 @@ export interface components {
              */
             sort_order: number;
         };
+        /** BudgetNodeOrderCategoryMapOut */
+        BudgetNodeOrderCategoryMapOut: {
+            /** Category Ids */
+            category_ids: string[];
+            /**
+             * Node Id
+             * Format: uuid
+             */
+            node_id: string;
+        };
         /** BudgetNodeOut */
         BudgetNodeOut: {
             /**
@@ -14966,6 +15010,30 @@ export interface components {
              * @default 0
              */
             used_amount: number;
+        };
+        /** BudgetOrderCategoryLinksOut */
+        BudgetOrderCategoryLinksOut: {
+            /** Categories */
+            categories: components["schemas"]["BudgetOrderCategoryOptionOut"][];
+            /** Mappings */
+            mappings: components["schemas"]["BudgetNodeOrderCategoryMapOut"][];
+        };
+        /** BudgetOrderCategoryMapUpdate */
+        BudgetOrderCategoryMapUpdate: {
+            /** Category Ids */
+            category_ids?: string[];
+        };
+        /** BudgetOrderCategoryOptionOut */
+        BudgetOrderCategoryOptionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Name */
+            name: string;
         };
         /** BudgetOut */
         BudgetOut: {
@@ -26899,10 +26967,14 @@ export interface components {
         };
         /** ProjectOrderStats */
         ProjectOrderStats: {
+            /** Discount Amount */
+            discount_amount: number;
             /** Order Count */
             order_count: number;
             /** Paid Amount */
             paid_amount: number;
+            /** Received Amount */
+            received_amount: number;
             /** Total Amount */
             total_amount: number;
             /** Unpaid Amount */
@@ -46363,6 +46435,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BudgetIncomeRecordOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_budget_node_order_categories_finance_budgets__budget_id__nodes__node_id__order_categories_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                budget_id: string;
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetOrderCategoryMapUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetNodeOrderCategoryMapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_budget_order_category_links_finance_budgets__budget_id__order_category_links_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                budget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetOrderCategoryLinksOut"];
                 };
             };
             /** @description Validation Error */

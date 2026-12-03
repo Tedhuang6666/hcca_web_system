@@ -17,7 +17,7 @@ from pypdf import PdfReader, PdfWriter
 from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Load, selectinload
+from sqlalchemy.orm import selectinload
 
 from api.core.clock import TAIPEI, local_today, now_local
 from api.models.school_class import SchoolClass
@@ -48,6 +48,28 @@ class _ReceiptProduct:
     amount: int = 0
     prices: set[int] = field(default_factory=set)
     variants: dict[tuple[tuple[str, str], ...], int] = field(default_factory=dict)
+
+
+def _allocate_topic_amount(
+    amount: int,
+    weights: dict[uuid.UUID | None, int],
+    *,
+    denominator: int | None = None,
+) -> dict[uuid.UUID | None, int]:
+    """依分類金額比例分配整數金額，累計取整以保留總額。"""
+    if not weights:
+        return {}
+    total_weight = sum(weights.values()) if denominator is None else denominator
+    if denominator is not None and total_weight == 0:
+        return dict.fromkeys(weights, 0)
+    cumulative_weight = allocated = 0
+    shares: dict[uuid.UUID | None, int] = {}
+    for topic_id in sorted(weights, key=str):
+        cumulative_weight += weights[topic_id]
+        target = amount * cumulative_weight // total_weight if total_weight else amount
+        shares[topic_id] = target - allocated
+        allocated = target
+    return shares
 
 
 def _catalog_product_sort_key(product: Product) -> tuple:
@@ -116,7 +138,7 @@ def _receipt_cell_rows(value: str, width: float) -> list[str]:
     return ["\n".join(lines[index : index + 2]) for index in range(0, len(lines), 2)]
 
 
-def _receipt_order_options() -> tuple[Load, ...]:
+def _receipt_order_options():
     return (
         selectinload(Order.items).selectinload(OrderItem.product).selectinload(Product.category),
         selectinload(Order.items)
@@ -132,7 +154,7 @@ def _receipt_orders_by_topic(
     orders: list[Order], fallback_label: str
 ) -> dict[uuid.UUID | None, tuple[str, list[_ReceiptOrder]]]:
     topics: dict[uuid.UUID | None, tuple[str, list[_ReceiptOrder]]] = {}
-    topic_sort_keys: dict[uuid.UUID, tuple] = {}
+    topic_sort_keys: dict[uuid.UUID | None, tuple] = {}
     for order in orders:
         items_by_topic: dict[uuid.UUID | None, tuple[str, list[OrderItem]]] = {}
         for item in order.items:
@@ -155,34 +177,27 @@ def _receipt_orders_by_topic(
                 [],
             )
         # 舊訂單可能跨分類；按成交品項金額分攤實付總額，累計取整避免尾差遺失。
-        subtotal = sum(item.unit_price * item.quantity for item in order.items)
-        cumulative_subtotal = allocated_total = allocated_received = 0
+        subtotals = {
+            topic_id: sum(item.unit_price * item.quantity for item in items)
+            for topic_id, (_, items) in items_by_topic.items()
+        }
+        total_shares = _allocate_topic_amount(order.total_price, subtotals)
         received = (
             order.total_price
             if order.is_paid
             else (order.received_amount if order.received_amount is not None else 0)
         )
+        received_shares = _allocate_topic_amount(
+            received, total_shares, denominator=order.total_price
+        )
         for topic_id in sorted(items_by_topic, key=str):
             label, items = items_by_topic[topic_id]
-            cumulative_subtotal += sum(item.unit_price * item.quantity for item in items)
-            target_total = (
-                order.total_price * cumulative_subtotal // subtotal
-                if subtotal
-                else order.total_price
-            )
             topics.setdefault(topic_id, (label, []))[1].append(
                 _ReceiptOrder(
                     items=items,
-                    total_price=target_total - allocated_total,
-                    received_amount=(
-                        received * target_total // order.total_price if order.total_price else 0
-                    )
-                    - allocated_received,
+                    total_price=total_shares[topic_id],
+                    received_amount=received_shares[topic_id],
                 )
-            )
-            allocated_total = target_total
-            allocated_received = (
-                received * target_total // order.total_price if order.total_price else 0
             )
     return dict(
         sorted(
@@ -353,11 +368,13 @@ def _render_class_receipt_pdf(
             # 範本的大寫欄為六位數；超過時在表格下方寫完整金額，不截去高位數。
             if 0 <= total < 1_000_000:
                 digits = "零壹貳參肆伍陸柒捌玖"
-                for digit, x in zip(
+                for digit, digit_x in zip(
                     f"{total:06d}", (58.78, 117.58, 176.41, 235.21, 294.03, 352.83), strict=True
                 ):
                     fields.append(
-                        _receipt_field(digits[int(digit)], x, 356.32 + offset, 20, align="center")
+                        _receipt_field(
+                            digits[int(digit)], digit_x, 356.32 + offset, 20, align="center"
+                        )
                     )
                 page_note = f"第 {page_index + 1}/{page_count} 頁，總額為整份收據合計"
             else:

@@ -9,6 +9,9 @@ import type {
   FinanceBudgetImportResult,
   FinanceBudgetIncomeItem,
   FinanceBudgetIncomeRecord,
+  BudgetNodeOrderCategoryMapOut,
+  BudgetOrderCategoryLinksOut,
+  BudgetOrderCategoryMapUpdate,
   FinanceResetOut,
   FinanceBudgetSubmission,
   FinanceJournalOut,
@@ -21,7 +24,7 @@ import type {
   PeriodOut,
   TransferCreate,
 } from "@/lib/types";
-import { ApiError, BASE, csrfHeaders, del, errorMessageFromResponse, get, patch, post, silentRefresh, uploadWithProgress } from "./core";
+import { ApiError, BASE, csrfHeaders, del, errorMessageFromResponse, get, patch, post, put, silentRefresh, uploadWithProgress } from "./core";
 
 async function downloadDocument(path: string, filename: string, body?: object): Promise<void> {
   const method = body ? "POST" : "GET";
@@ -117,6 +120,15 @@ export const financeApi = {
     return postForm<FinanceBudgetImportResult>(`/finance/ledgers/${ledgerId}/budgets/import`, form);
   },
   getBudget: (budgetId: string) => get<FinanceBudgetDetail>(`/finance/budgets/${budgetId}`),
+  getBudgetOrderCategoryLinks: (budgetId: string) =>
+    get<BudgetOrderCategoryLinksOut>(`/finance/budgets/${budgetId}/order-category-links`),
+  updateBudgetNodeOrderCategories: (
+    budgetId: string,
+    nodeId: string,
+    body: BudgetOrderCategoryMapUpdate,
+  ) => put<BudgetNodeOrderCategoryMapOut>(
+    `/finance/budgets/${budgetId}/nodes/${nodeId}/order-categories`, body,
+  ),
   createBudgetIncomeRecord: (budgetId: string, body: { income_item_id: string; amount: number; entry_date: string; note?: string | null }) =>
     post<FinanceBudgetIncomeRecord>(`/finance/budgets/${budgetId}/income-records`, body),
   updateBudgetIncomeRecord: (budgetId: string, recordId: string, body: { amount: number; entry_date: string; note?: string | null }) =>

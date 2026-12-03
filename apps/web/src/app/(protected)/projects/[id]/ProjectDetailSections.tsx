@@ -132,11 +132,13 @@ export function OrdersCard({ project }: { project: ProjectOut }) {
   const orders = project.orders!;
   const money = (value: number) => `NT$${value.toLocaleString("zh-TW")}`;
   return (
-    <section aria-label="訂單" className="grid grid-cols-2 gap-3 rounded-[var(--radius-lg)] border border-border! bg-surface! p-4 sm:grid-cols-4">
+    <section aria-label="訂單" className="grid grid-cols-2 gap-3 rounded-[var(--radius-lg)] border border-border! bg-surface! p-4 sm:grid-cols-3 xl:grid-cols-6">
       <Stat label="有效訂單" value={`${orders.order_count} 筆`} />
       <Stat label="總金額" value={money(orders.total_amount)} />
-      <Stat label="班聯已確認" value={money(orders.paid_amount)} />
-      <Stat label="尚未確認" value={`${money(orders.unpaid_amount)}（${orders.unpaid_count} 筆）`} warn={orders.unpaid_count > 0} />
+      <Stat label="優惠折抵" value={money(orders.discount_amount)} />
+      <Stat label="已全額確認" value={money(orders.paid_amount)} />
+      <Stat label="已收款" value={money(orders.received_amount)} />
+      <Stat label="待收款" value={`${money(orders.unpaid_amount)}（${orders.unpaid_count} 筆）`} warn={orders.unpaid_count > 0} />
     </section>
   );
 }

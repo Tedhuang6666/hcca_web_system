@@ -408,6 +408,26 @@ class BudgetNodeOut(BaseModel):
     remaining_amount: int = 0
 
 
+class BudgetOrderCategoryOptionOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    is_active: bool
+
+
+class BudgetNodeOrderCategoryMapOut(BaseModel):
+    node_id: uuid.UUID
+    category_ids: list[uuid.UUID]
+
+
+class BudgetOrderCategoryLinksOut(BaseModel):
+    categories: list[BudgetOrderCategoryOptionOut]
+    mappings: list[BudgetNodeOrderCategoryMapOut]
+
+
+class BudgetOrderCategoryMapUpdate(BaseModel):
+    category_ids: list[uuid.UUID] = Field(default_factory=list)
+
+
 class BudgetAllocationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID

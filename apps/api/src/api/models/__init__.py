@@ -108,6 +108,7 @@ from api.models.finance import (  # noqa: F401
     FinanceBudgetIncomeItem,
     FinanceBudgetIncomeRecord,
     FinanceBudgetNode,
+    FinanceBudgetOrderCategory,
     FinanceBudgetSubmission,
     FinanceLedger,
     FiscalPeriod,
