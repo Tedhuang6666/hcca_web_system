@@ -5,7 +5,7 @@ import NumberInput from "@/components/ui/NumberInput";
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { toast } from "sonner";
-import { CheckCircle, ExternalLink, Image as ImageIcon, MapPin, Pencil, Plus, RefreshCw, Save, ShieldCheck, Store, Tag, Trash2, XCircle } from "lucide-react";
+import { CheckCircle, ExternalLink, Image as ImageIcon, ImageOff, LoaderCircle, MapPin, Pencil, Plus, RefreshCw, Save, ShieldCheck, Store, Tag, Trash2, XCircle } from "lucide-react";
 import { partnerMapApi, ApiError } from "@/lib/api";
 import { apiUrl } from "@/lib/config";
 import type {
@@ -133,6 +133,44 @@ const emptyLocation = () => ({
   phone: "",
   google_maps_url: "",
 });
+
+function PromoImagePreview({ src, alt }: { src: string; alt: string }) {
+  const [imageState, setImageState] = useState<{
+    src: string;
+    status: "loaded" | "error";
+  } | null>(null);
+  const status = imageState?.src === src ? imageState.status : "loading";
+  const imageUnavailable = status !== "loaded";
+
+  return (
+    <div className="relative h-28 w-full overflow-hidden" aria-busy={status === "loading"}>
+      <Image
+        src={src}
+        alt={imageUnavailable ? "" : alt}
+        width={240}
+        height={150}
+        unoptimized
+        onLoad={() => setImageState({ src, status: "loaded" })}
+        onError={() => setImageState({ src, status: "error" })}
+        className={`h-28 w-full object-contain ${imageUnavailable ? "invisible" : ""}`}
+      />
+      {imageUnavailable && (
+        <span
+          role="status"
+          aria-live="polite"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-elevated! px-3 py-2 text-center text-xs text-fg-muted!"
+        >
+          {status === "loading" ? (
+            <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
+          ) : (
+            <ImageOff size={18} className="text-danger!" aria-hidden="true" />
+          )}
+          {status === "loading" ? "圖片載入中" : "圖片載入失敗"}
+        </span>
+      )}
+    </div>
+  );
+}
 
 export default function PartnerMapAdminPage() {
   const confirm = useConfirm();
@@ -709,7 +747,10 @@ export default function PartnerMapAdminPage() {
                       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
                         {selectedPromoImages.map((image, index) => (
                           <div key={image.id} className="overflow-hidden rounded-md border border-border! bg-page!">
-                            <Image src={apiUrl(image.image_url)} alt={`${selected.name} 宣傳圖 ${index + 1}`} width={240} height={150} unoptimized className="h-28 w-full object-contain" />
+                            <PromoImagePreview
+                              src={apiUrl(image.image_url)}
+                              alt={`${selected.name} 宣傳圖 ${index + 1}`}
+                            />
                             <button type="button" className="flex min-h-11 w-full items-center justify-center gap-1 border-t px-2 text-xs font-medium border-border! text-danger!" onClick={() => void removeBusinessPromo(image.id)} ><Trash2 size={14} aria-hidden="true" />移除</button>
                           </div>
                         ))}
