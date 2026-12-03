@@ -6,6 +6,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { ApiError, petitionsApi } from "@/lib/api";
 import type { PetitionCaseOut } from "@/lib/types";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { PetitionStatusBadge } from "@/components/ui/StatusBadge";
 import PetitionPublicConsent from "@/components/petitions/PetitionPublicConsent";
 import PetitionContentEditor from "@/components/petitions/PetitionContentEditor";
@@ -70,7 +71,13 @@ export default function PetitionDetailPage() {
     }
   };
 
-  if (loading) return <div className="mx-auto w-full max-w-4xl card p-5">載入中...</div>;
+  if (loading) {
+    return (
+      <div className="mx-auto flex w-full max-w-4xl justify-center">
+        <LoadingState title="陳情載入中" compact />
+      </div>
+    );
+  }
   if (!item) {
     return (
       <div className="mx-auto w-full max-w-2xl card p-5 space-y-3">

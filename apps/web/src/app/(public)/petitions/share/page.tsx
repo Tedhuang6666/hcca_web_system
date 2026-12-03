@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 
+import { LoadingState } from "@/components/ui/LoadingState";
 import { PetitionStatusBadge } from "@/components/ui/StatusBadge";
 import { ApiError, petitionsApi } from "@/lib/api";
 import type { PetitionCaseOut } from "@/lib/types";
@@ -38,7 +39,13 @@ export default function PetitionSharePage() {
     void load();
   }, [load]);
 
-  if (loading) return <div className="max-w-4xl mx-auto card p-5">載入中...</div>;
+  if (loading) {
+    return (
+      <div className="mx-auto flex w-full max-w-4xl justify-center">
+        <LoadingState title="陳情載入中" compact />
+      </div>
+    );
+  }
   if (!item) {
     return (
       <div className="max-w-2xl mx-auto card p-5 space-y-3">
