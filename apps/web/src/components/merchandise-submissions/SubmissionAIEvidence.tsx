@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { useEffect, useState } from "react";
-import { ChevronRight, ScanSearch, ShieldAlert } from "lucide-react";
+import { ChevronRight, ImageOff, Loader2, ScanSearch, ShieldAlert } from "lucide-react";
 
 import Modal from "@/components/ui/Modal";
 import { authFetch } from "@/lib/api/core";
@@ -21,18 +21,22 @@ export function AuthenticatedPreviewImage({
   className?: string;
   style?: CSSProperties;
 }) {
-  const [objectUrl, setObjectUrl] = useState<string | null>(null);
+  const [imageState, setImageState] = useState<{
+    src: string;
+    objectUrl: string | null;
+    status: "loading" | "loaded" | "error";
+  } | null>(null);
 
   useEffect(() => {
     const url = uploadUrl(src);
     if (!url) {
-      setObjectUrl(null);
+      setImageState({ src, objectUrl: null, status: "error" });
       return;
     }
 
     const controller = new AbortController();
     let createdUrl: string | null = null;
-    setObjectUrl(null);
+    setImageState({ src, objectUrl: null, status: "loading" });
     void authFetch(url, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error(`無法載入投稿圖片（HTTP ${response.status}）`);
@@ -41,9 +45,13 @@ export function AuthenticatedPreviewImage({
       .then((blob) => {
         if (controller.signal.aborted) return;
         createdUrl = URL.createObjectURL(blob);
-        setObjectUrl(createdUrl);
+        setImageState({ src, objectUrl: createdUrl, status: "loading" });
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setImageState({ src, objectUrl: null, status: "error" });
+        }
+      });
 
     return () => {
       controller.abort();
@@ -51,13 +59,53 @@ export function AuthenticatedPreviewImage({
     };
   }, [src]);
 
-  if (!objectUrl) {
-    return <div className={`${className ?? ""} animate-pulse`} style={{ ...style, background: "var(--bg-elevated)" }} role="img" aria-label={alt} />;
-  }
+  const currentImage = imageState?.src === src ? imageState : null;
+  const status = currentImage?.status ?? "loading";
+  const objectUrl = currentImage?.objectUrl;
 
   // Blob URLs are produced after an authenticated fetch and cannot use Next Image.
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={objectUrl} alt={alt} className={className} style={style} />;
+  return (
+    <div
+      className={`relative ${className ?? ""}`}
+      style={style}
+      aria-busy={status === "loading"}
+    >
+      {objectUrl && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={objectUrl}
+          alt={status === "loaded" ? alt : ""}
+          className={`${className ?? ""} ${status === "loaded" ? "" : "invisible"}`}
+          style={style}
+          onLoad={() => setImageState((current) => current?.src === src
+            ? { ...current, status: "loaded" }
+            : current)}
+          onError={() => setImageState((current) => current?.src === src
+            ? { ...current, status: "error" }
+            : current)}
+        />
+      )}
+      {status === "loading" && (
+        <span
+          role="status"
+          className="absolute inset-0 flex items-center justify-center gap-2 rounded bg-[var(--bg-elevated)] px-2 text-xs text-[var(--text-secondary)]"
+        >
+          <Loader2 size={16} className="shrink-0 animate-spin" aria-hidden="true" />
+          <span className="sr-only">圖片載入中：{alt}</span>
+        </span>
+      )}
+      {status === "error" && (
+        <span
+          role="alert"
+          className="absolute inset-0 flex items-center justify-center gap-2 rounded bg-[var(--bg-elevated)] px-2 text-xs text-[var(--danger)]"
+        >
+          <ImageOff size={16} className="shrink-0" aria-hidden="true" />
+          <span>預覽載入失敗</span>
+          <span className="sr-only">：{alt}</span>
+        </span>
+      )}
+    </div>
+  );
 }
 
 type AIDetectionStatus = NonNullable<
