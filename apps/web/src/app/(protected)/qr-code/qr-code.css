@@ -126,6 +126,7 @@
 }
 
 .qr-preview-stage {
+  position: relative;
   display: grid;
   min-height: min(61vw, 31rem);
   margin: 1.25rem 0 0.85rem;
@@ -152,6 +153,37 @@
   aspect-ratio: 1;
   border-radius: 0.42rem;
   box-shadow: 0 8px 18px rgba(26, 26, 46, 0.09);
+}
+
+.qr-preview-image.is-unavailable {
+  visibility: hidden;
+}
+
+.qr-preview-feedback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.55rem;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--bg-base) 88%, transparent);
+  color: var(--text-secondary);
+  pointer-events: none;
+  text-align: center;
+}
+
+.qr-preview-feedback strong {
+  color: var(--text-primary);
+  font-size: 0.9rem;
+}
+
+.qr-preview-feedback span {
+  font-size: 0.78rem;
+}
+
+.qr-preview-feedback.is-error svg {
+  color: var(--danger);
 }
 
 [data-theme="dark"] .qr-preview-image {

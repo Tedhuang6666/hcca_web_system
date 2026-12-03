@@ -5,7 +5,9 @@ import NextImage from "next/image";
 import {
   ChevronDown,
   CircleHelp,
+  ImageOff,
   Link2,
+  LoaderCircle,
   LockKeyhole,
   Palette,
   QrCode,
@@ -191,6 +193,10 @@ export default function QrCodeGenerator({ initialContent }: { initialContent?: s
   const [settings, setSettings] = useState<QrSettings>(DEFAULT_SETTINGS);
   const [defaultLogoDataUrl, setDefaultLogoDataUrl] = useState("");
   const [notice, setNotice] = useState("");
+  const [previewImageState, setPreviewImageState] = useState<{
+    dataUrl: string;
+    status: "loaded" | "error";
+  } | null>(null);
 
   useEffect(() => setHydrated(true), []);
   useEffect(() => {
@@ -319,6 +325,9 @@ export default function QrCodeGenerator({ initialContent }: { initialContent?: s
 
   const hasPreview = Boolean(preview && !("error" in preview));
   const previewError = preview && "error" in preview ? preview.error : "";
+  const previewImageStatus = hasPreview && preview && !("error" in preview)
+    ? previewImageState?.dataUrl === preview.dataUrl ? previewImageState.status : "loading"
+    : "idle";
   return (
     <div className="qr-tool-page">
       <div className="qr-tool-shell">
@@ -340,9 +349,37 @@ export default function QrCodeGenerator({ initialContent }: { initialContent?: s
               </div>
             </div>
 
-            <div className={`qr-preview-stage ${settings.background === TRANSPARENT_BACKGROUND ? "is-transparent" : ""}`}>
+            <div
+              className={`qr-preview-stage ${settings.background === TRANSPARENT_BACKGROUND ? "is-transparent" : ""}`}
+              aria-busy={previewImageStatus === "loading" || undefined}
+            >
               {hasPreview && preview && !("error" in preview) ? (
-                <NextImage className="qr-preview-image" src={preview.dataUrl} alt="依照目前設定產生的 QR Code 預覽" width={640} height={640} unoptimized />
+                <>
+                  <NextImage
+                    key={preview.dataUrl}
+                    className={`qr-preview-image${previewImageStatus === "error" ? " is-unavailable" : ""}`}
+                    src={preview.dataUrl}
+                    alt={previewImageStatus === "error" ? "" : "依照目前設定產生的 QR Code 預覽"}
+                    width={640}
+                    height={640}
+                    unoptimized
+                    onLoad={() => setPreviewImageState({ dataUrl: preview.dataUrl, status: "loaded" })}
+                    onError={() => setPreviewImageState({ dataUrl: preview.dataUrl, status: "error" })}
+                  />
+                  {previewImageStatus === "loading" && (
+                    <div className="qr-preview-feedback" role="status">
+                      <LoaderCircle size={22} className="animate-spin" aria-hidden="true" />
+                      <strong>載入 QR Code 預覽</strong>
+                    </div>
+                  )}
+                  {previewImageStatus === "error" && (
+                    <div className="qr-preview-feedback is-error" role="alert">
+                      <ImageOff size={24} aria-hidden="true" />
+                      <strong>預覽無法顯示</strong>
+                      <span>仍可下載 SVG。</span>
+                    </div>
+                  )}
+                </>
               ) : (
                 <div className="qr-preview-empty" role="status">
                   <QrCode size={48} strokeWidth={1.5} aria-hidden="true" />
