@@ -3,24 +3,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { recentActionPoint, shouldReduceMotion } from "@/lib/motion";
+import { useDialogFocus } from "./useDialogFocus";
 import styles from "./InteractionMotion.module.css";
-
-const FOCUSABLE_SELECTOR = [
-  "button:not([disabled])",
-  "[href]",
-  "input:not([disabled])",
-  "select:not([disabled])",
-  "textarea:not([disabled])",
-  "[tabindex]:not([tabindex='-1'])",
-].join(",");
-
-/** 目前開啟中的對話框（由下而上），只有最上層回應 Esc 與 Tab。 */
-const openDialogStack: HTMLElement[] = [];
-
-function focusableElements(container: HTMLElement): HTMLElement[] {
-  return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
-    .filter((element) => element.getClientRects().length > 0 || element === document.activeElement);
-}
 
 type ModalSize = "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "full";
 
@@ -57,7 +41,14 @@ export default function Modal({
   const surfaceRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
-  const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  useDialogFocus({
+    active: mounted,
+    dialogRef,
+    portalRef: dialogRef,
+    initialFocusRef: closeButtonRef,
+    onClose,
+  });
 
   useEffect(() => {
     setMounted(true);
@@ -79,82 +70,6 @@ export default function Modal({
     const frame = requestAnimationFrame(() => setEntered(true));
     return () => cancelAnimationFrame(frame);
   }, [mounted]);
-
-  useEffect(() => {
-    if (!mounted || !dialogRef.current) return;
-    const dialog = dialogRef.current;
-    previousFocusRef.current = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
-    const previousOverflow = document.body.style.overflow;
-    const inertSiblings = new Map<HTMLElement, { inert: boolean; ariaHidden: string | null }>();
-    document.body.style.overflow = "hidden";
-    for (const child of Array.from(document.body.children)) {
-      if (child === dialog) continue;
-      const element = child as HTMLElement;
-      inertSiblings.set(element, {
-        inert: element.hasAttribute("inert"),
-        ariaHidden: element.getAttribute("aria-hidden"),
-      });
-      element.setAttribute("inert", "");
-      element.setAttribute("aria-hidden", "true");
-    }
-    const focusTarget = dialog.querySelector<HTMLElement>("[data-autofocus]")
-      ?? closeButtonRef.current
-      ?? focusableElements(dialog)[0]
-      ?? dialog;
-    const focusFrame = requestAnimationFrame(() => focusTarget.focus());
-
-    return () => {
-      cancelAnimationFrame(focusFrame);
-      document.body.style.overflow = previousOverflow;
-      for (const [element, previous] of inertSiblings) {
-        if (previous.inert) element.setAttribute("inert", "");
-        else element.removeAttribute("inert");
-        if (previous.ariaHidden === null) element.removeAttribute("aria-hidden");
-        else element.setAttribute("aria-hidden", previous.ariaHidden);
-      }
-      if (previousFocusRef.current?.isConnected) previousFocusRef.current.focus();
-      previousFocusRef.current = null;
-    };
-  }, [mounted]);
-
-  useEffect(() => {
-    if (!mounted || !dialogRef.current) return;
-    const dialog = dialogRef.current;
-    openDialogStack.push(dialog);
-    const handler = (e: KeyboardEvent) => {
-      // 疊開的對話框（例如 Modal 內再開確認框）只由最上層處理按鍵，避免一次 Esc 全部關閉。
-      if (openDialogStack[openDialogStack.length - 1] !== dialog) return;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-        return;
-      }
-      if (e.key !== "Tab") return;
-      const focusable = focusableElements(dialog);
-      if (focusable.length === 0) {
-        e.preventDefault();
-        dialog.focus();
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", handler);
-    return () => {
-      document.removeEventListener("keydown", handler);
-      const index = openDialogStack.lastIndexOf(dialog);
-      if (index !== -1) openDialogStack.splice(index, 1);
-    };
-  }, [mounted, onClose]);
 
   if (!mounted) return null;
 

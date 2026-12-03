@@ -11,6 +11,7 @@ import ProductThumbnail from "@/components/shop/ProductThumbnail";
 import ShopImage from "@/components/shop/ShopImage";
 import ShopPrice from "@/components/shop/ShopPrice";
 import OrderItemGiftBreakdown from "@/components/shop/OrderItemGiftBreakdown";
+import { useDialogFocus } from "@/components/ui/useDialogFocus";
 import { useShopRegistration } from "@/hooks/useShopRegistration";
 import { apiErrorMessage } from "@/lib/api";
 import { uploadUrl } from "@/lib/config";
@@ -90,6 +91,7 @@ export function ProductModal({
   const [mounted, setMounted] = useState(false);
   const [registrationUpdateMessage, setRegistrationUpdateMessage] = useState("");
   const [registrationUpdateError, setRegistrationUpdateError] = useState(false);
+  const dialogRootRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const mediaSwipeRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
@@ -177,43 +179,13 @@ export function ProductModal({
     setMounted(true);
   }, []);
 
-  useEffect(() => {
-    if (!mounted) return;
-    const previousFocus = document.activeElement;
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const frame = window.requestAnimationFrame(() => closeButtonRef.current?.focus());
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-      }
-      if (event.key !== "Tab" || !dialogRef.current) return;
-      const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
-        "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), summary",
-      ));
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!dialogRef.current.contains(document.activeElement)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-      } else if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = originalOverflow;
-      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
-    };
-  }, [onClose, productId, mounted]);
+  useDialogFocus({
+    active: mounted,
+    dialogRef,
+    portalRef: dialogRootRef,
+    initialFocusRef: closeButtonRef,
+    onClose,
+  });
 
   if (!mounted) return null;
 
@@ -427,7 +399,11 @@ export function ProductModal({
   };
 
   return createPortal(
-    <div className="shop-product-dialog-overlay public-site" style={{ background: "var(--bg-overlay)" }}>
+    <div
+      ref={dialogRootRef}
+      className="shop-product-dialog-overlay public-site"
+      style={{ background: "var(--bg-overlay)" }}
+    >
       <div className="absolute inset-0" onClick={onClose} aria-hidden="true" />
       <div
         ref={dialogRef}
