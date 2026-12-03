@@ -8,6 +8,7 @@ import {
   ChevronRight,
   KeyRound,
   Link2,
+  Loader2,
   LogOut,
   Mail,
   ShieldAlert,
@@ -83,6 +84,8 @@ function Button({
   onClick,
   tone = "neutral",
   disabled = false,
+  loading = false,
+  loadingLabel = "處理中…",
   type = "button",
   className = "",
 }: {
@@ -90,6 +93,8 @@ function Button({
   onClick?: () => void;
   tone?: "neutral" | "primary" | "danger" | "warning";
   disabled?: boolean;
+  loading?: boolean;
+  loadingLabel?: string;
   type?: "button" | "submit";
   className?: string;
 }) {
@@ -103,11 +108,17 @@ function Button({
     <button
       type={type}
       onClick={onClick}
-      disabled={disabled}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-45 ${className}`}
+      disabled={disabled || loading}
+      aria-busy={loading}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed ${loading ? "disabled:opacity-100" : "disabled:opacity-45"} ${className}`}
       style={style}
     >
-      {children}
+      {loading ? (
+        <>
+          <Loader2 size={15} className="animate-spin" aria-hidden={true} />
+          {loadingLabel}
+        </>
+      ) : children}
     </button>
   );
 }
@@ -229,9 +240,11 @@ export function AccountDetailPanel({
   embedded?: boolean;
 }) {
   const [confirm, setConfirm] = useState<ConfirmState>(null);
+  const [confirming, setConfirming] = useState(false);
 
   const runConfirm = async () => {
-    if (!confirm) return;
+    if (!confirm || confirming) return;
+    setConfirming(true);
     try {
       await confirm.action();
       toast.success("操作已完成");
@@ -239,6 +252,8 @@ export function AccountDetailPanel({
       await onChanged();
     } catch (error) {
       toast.error(apiErrorMessage(error, "操作失敗"));
+    } finally {
+      setConfirming(false);
     }
   };
 
@@ -254,15 +269,15 @@ export function AccountDetailPanel({
         embedded={embedded}
       />
       {confirm && (
-        <Modal title={confirm.title} onClose={() => setConfirm(null)}>
+        <Modal title={confirm.title} onClose={() => { if (!confirming) setConfirm(null); }}>
           <div className="space-y-5">
             <div className="flex gap-3 rounded-lg p-3 text-sm leading-6 bg-warning-soft! text-fg-secondary!">
               <AlertTriangle size={18} className="mt-1 shrink-0 text-warning!"  />
               <p>{confirm.body}</p>
             </div>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button onClick={() => setConfirm(null)}>取消</Button>
-              <Button onClick={runConfirm} tone="danger">{confirm.actionLabel}</Button>
+              <Button onClick={() => setConfirm(null)} disabled={confirming}>取消</Button>
+              <Button onClick={runConfirm} tone="danger" loading={confirming}>{confirm.actionLabel}</Button>
             </div>
           </div>
         </Modal>
@@ -474,7 +489,7 @@ function AccountDetail({
           </div>
         </div>
         <div className="flex flex-wrap gap-2 sm:justify-end">
-          <Button onClick={saveSettings} tone="primary" disabled={saving || !displayName.trim()}><Check size={16} />{saving ? "儲存中…" : "儲存設定"}</Button>
+          <Button onClick={saveSettings} tone="primary" disabled={!displayName.trim()} loading={saving} loadingLabel="儲存中…"><Check size={16} />儲存設定</Button>
         </div>
       </header>
 
@@ -566,6 +581,8 @@ function AccountDetail({
                   <Button
                     onClick={saveClassRoster}
                     tone="primary"
+                    loading={rosterSaving}
+                    loadingLabel="儲存中…"
                     disabled={
                       !rosterClassId
                       || !rosterSeatNumber
@@ -609,7 +626,7 @@ function AccountDetail({
             </div>
             <div className={styles.emailForm}>
               <TextInput value={emailAlias} onChange={(event) => setEmailAlias(event.target.value)} placeholder="輸入電子郵件地址，可用逗號分隔多筆" />
-              <Button onClick={linkEmails} tone="primary" disabled={working || !emailAlias.trim()} className="shrink-0"><Link2 size={15} />連結電子郵件地址</Button>
+              <Button onClick={linkEmails} tone="primary" loading={working} loadingLabel="連結中…" disabled={!emailAlias.trim()} className="shrink-0"><Link2 size={15} />連結電子郵件地址</Button>
             </div>
           </Section>
 
