@@ -14,6 +14,7 @@ import { contentFromMarkdown, markdownFromContent } from "@/components/announcem
 import { usePermissions } from "@/hooks/usePermissions";
 import { useDraftAutosave } from "@/hooks/useDraftAutosave";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { orgsApi } from "@/lib/api/orgs";
 import type { OrgRead } from "@/lib/types";
 import { fromDateTimeLocalValue, toDateTimeLocalValue } from "@/lib/datetime-local";
@@ -222,7 +223,11 @@ export default function EditAnnouncementPage() {
   };
 
   if (!item) {
-    return <div className="py-20 text-center" style={{ color: "var(--text-muted)" }}>載入中…</div>;
+    return (
+      <div className="flex justify-center py-20">
+        <LoadingState title="正在載入公告" compact />
+      </div>
+    );
   }
 
   return (

@@ -56,10 +56,14 @@ export default function AuthCallbackPage() {
   }, [searchParams]);
 
   return (
-    <div className="min-h-dvh flex items-center justify-center"
-      style={{ background: "var(--primary-fg)" }}>
+    <div
+      className="min-h-dvh flex items-center justify-center"
+      style={{ background: "var(--primary-fg)" }}
+      role="status"
+      aria-live="polite"
+      aria-busy="true">
       <div className="text-center space-y-3">
-        <Loader2 size={40} className="mx-auto animate-spin" style={{ color: "var(--primary-text)" }} aria-label="載入中" />
+        <Loader2 size={40} className="mx-auto animate-spin" style={{ color: "var(--primary-text)" }} aria-hidden="true" />
         <p className="text-slate-400 text-sm">正在完成登入...</p>
       </div>
     </div>

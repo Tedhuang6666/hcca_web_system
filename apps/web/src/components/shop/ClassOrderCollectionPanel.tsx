@@ -4,6 +4,7 @@ import type { ClassMemberOut, OrderListItem } from "@/lib/types";
 import { orderScopeKey } from "@/lib/shop-order-scope";
 import { summarizeOrderItems } from "@/lib/shop-order-items";
 import { money } from "@/lib/shop-class-orders";
+import { LoadingState } from "@/components/ui/LoadingState";
 import type { CategoryOptionRow } from "@/components/shop/classOrderSelectors";
 
 type SeatRow = {
@@ -51,9 +52,9 @@ export function ClassOrderCollectionPanel({
           </div>
           {ledgerCategories.length > 0 && <p className="text-base font-semibold">本次收款：{ledgerCategoryLabel}</p>}
           {ledgerCategories.length > 0 && (loading ? (
-            <p className="rounded-lg border border-[var(--border)] px-4 py-3 text-sm text-[var(--text-secondary)]" role="status">
-              正在載入全班收款統計…
-            </p>
+            <div className="rounded-lg border border-[var(--border)] px-4 py-3">
+              <LoadingState title="正在載入全班收款統計" compact plain />
+            </div>
           ) : loadFailed ? (
             <p className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-dim)] px-4 py-3 text-sm text-[var(--danger)]" role="alert">
               無法載入全班收款統計，請重新整理後再試。
@@ -78,9 +79,19 @@ export function ClassOrderCollectionPanel({
             </div>
           ))}
           {categoryRows.length === 0 ? (
-            <p className="rounded-lg border border-[var(--border)] px-4 py-6 text-sm text-[var(--text-secondary)]" role={loadFailed ? "alert" : "status"}>
-              {loading ? "正在載入商品分類與座號收款資料…" : loadFailed ? "無法載入商品分類與座號收款資料，請重新整理後再試。" : "目前沒有可收款的商品分類"}
-            </p>
+            loading ? (
+              <div className="rounded-lg border border-[var(--border)] px-4 py-6">
+                <LoadingState title="正在載入商品分類與座號收款資料" compact plain />
+              </div>
+            ) : loadFailed ? (
+              <p className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-dim)] px-4 py-6 text-sm text-[var(--danger)]" role="alert">
+                無法載入商品分類與座號收款資料，請重新整理後再試。
+              </p>
+            ) : (
+              <p className="rounded-lg border border-[var(--border)] px-4 py-6 text-sm text-[var(--text-secondary)]" role="status">
+                目前沒有可收款的商品分類
+              </p>
+            )
           ) : !ledgerCategories.length ? (
             <p role="status" className="py-4 text-sm text-[var(--text-secondary)]">請在頁面上方選擇本次要收款的商品分類。</p>
           ) : (
@@ -94,7 +105,9 @@ export function ClassOrderCollectionPanel({
                 </select>
               </div>
               {membersLoading ? (
-                <p className="rounded-lg border border-[var(--border)] px-4 py-6 text-sm text-[var(--text-secondary)]" role="status">正在載入班級座號與收款資料…</p>
+                <div className="rounded-lg border border-[var(--border)] px-4 py-6">
+                  <LoadingState title="正在載入班級座號與收款資料" compact plain />
+                </div>
               ) : membersLoadFailed ? (
                 <p className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-dim)] px-4 py-6 text-sm text-[var(--danger)]" role="alert">無法載入本班座號名冊，請重新整理後再試。</p>
               ) : (

@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api-helpers";
 import { petitionsApi } from "@/lib/api/petitions";
 import type { PetitionCaseListItem, PetitionPublicListItem, PetitionStatsOut } from "@/lib/types";
 import { PetitionStatusBadge } from "@/components/ui/StatusBadge";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { usePermissions } from "@/hooks/usePermissions";
 
 const EMPTY_PUBLIC_CASES: PetitionPublicListItem[] = [];
@@ -147,7 +148,9 @@ export default function PetitionsPageClient({
           {myCasesError ? (
             <p className="text-sm text-danger!" role="alert">{myCasesError}</p>
           ) : myCasesLoading ? (
-            <p className="text-sm text-fg-muted!" role="status" aria-live="polite">案件載入中…</p>
+            <div className="flex justify-center py-2">
+              <LoadingState title="正在載入我的案件" compact plain />
+            </div>
           ) : myCases.length === 0 ? (
             <p className="text-sm text-fg-muted!">尚無案件。</p>
           ) : (
@@ -183,8 +186,8 @@ export default function PetitionsPageClient({
           <Link href="/petitions/public" className="btn btn-ghost min-h-11 shrink-0">查看全部</Link>
         </div>
         {publicCasesLoading ? (
-          <div className="card p-5 text-sm text-fg-muted!" role="status" aria-live="polite">
-            公開陳情載入中…
+          <div className="card flex justify-center p-5">
+            <LoadingState title="正在載入公開陳情" compact plain />
           </div>
         ) : publicCases.length === 0 ? (
           <div className="card p-5 text-sm text-fg-muted!">

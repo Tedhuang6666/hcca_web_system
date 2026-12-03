@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { apiErrorMessage, shopApi } from "@/lib/api";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { money } from "@/lib/shop-class-orders";
 import { orderScopeKey } from "@/lib/shop-order-scope";
 import type { OrderListItem, SchoolClassListItem } from "@/lib/types";
@@ -140,7 +141,7 @@ export default function SupplementOrders({ canCollect = false, canRejoin = false
   const visibleBalances = [...balances].filter(([, rows]) => showPaid || rows.some((order) => !order.is_paid));
   return <section className="rounded-lg border p-4" style={{ borderColor: "var(--border)", background: "var(--card-bg)" }} aria-labelledby="supplement-orders-title">
     <h2 id="supplement-orders-title" className="font-semibold">追加訂單補收款</h2>
-    {loading ? <p role="status" className="mt-3">載入補收款中…</p> : loadError ? <div role="alert" className="mt-3">
+    {loading ? <div className="mt-3"><LoadingState title="正在載入補收款" compact plain /></div> : loadError ? <div role="alert" className="mt-3">
       <p>{loadError}</p><button type="button" className="btn btn-ghost min-h-11" onClick={() => setRetry((value) => value + 1)}>重新載入補收款</button>
     </div> : <>
       <div className="my-3 flex flex-wrap items-center justify-between gap-2">

@@ -6,6 +6,7 @@ import { money } from "@/lib/shop-class-orders";
 import { catalogScopeKey, orderScopeKey, orderScopeParams } from "@/lib/shop-order-scope";
 import type { CatalogCategoryOut, ClassMemberOut, OrderListItem, SchoolClassListItem } from "@/lib/types";
 import Modal from "@/components/ui/Modal";
+import { LoadingState } from "@/components/ui/LoadingState";
 import AdminAssistedOrder from "./AdminAssistedOrder";
 import { orderItemDisplayRows } from "@/lib/shop-order-items";
 
@@ -128,7 +129,7 @@ export default function CouncilClassOrders({ target, catalog, classes, canOrder,
         <input type="search" className="input min-h-11 text-base" value={search}
           onChange={(event) => setSearch(event.target.value)} />
       </label>
-      {!data && !error && <p role="status">正在載入班級訂購明細…</p>}
+      {!data && !error && <LoadingState title="正在載入班級訂購明細" compact plain />}
       {error && <div role="alert" className="space-y-2"><p>{error}</p>
         <button type="button" className="btn btn-ghost min-h-11" onClick={() => setRetry((value) => value + 1)}>重試班級明細</button>
       </div>}

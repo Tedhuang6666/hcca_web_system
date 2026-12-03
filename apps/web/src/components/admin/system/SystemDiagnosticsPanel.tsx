@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 import { usePermissions } from "@/hooks/usePermissions";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { useResilientPoll } from "@/hooks/useResilientPoll";
 import { ApiError, systemApi, type SystemDiagnostics, type VersionStatus } from "@/lib/api";
 import { isFatalApiStatus } from "@/lib/polling";
@@ -144,7 +145,9 @@ export default function SystemDiagnosticsPanel() {
       )}
 
       {!data ? (
-        <section className="card p-8 text-center text-sm text-[var(--text-muted)]">載入中…</section>
+        <section className="flex justify-center p-8">
+          <LoadingState title="正在載入系統診斷資料" compact />
+        </section>
       ) : (
         <>
           <section className="card p-5">
@@ -157,7 +160,7 @@ export default function SystemDiagnosticsPanel() {
               {version && <VersionStatus status={version.sync_status} />}
             </div>
             {!version ? (
-              <p className="text-sm text-[var(--text-muted)]">載入版本資訊中…</p>
+              <LoadingState title="正在載入版本資訊" compact plain />
             ) : (
               <div className="mt-5 space-y-4 text-sm">
                 <div className="rounded-xl border border-[var(--primary)] bg-[var(--primary-dim)] p-4">

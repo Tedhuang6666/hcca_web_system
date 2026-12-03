@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { apiErrorMessage, projectsApi } from "@/lib/api";
 import type { ProjectListItem, ProjectType } from "@/lib/types";
@@ -106,7 +106,7 @@ function CreateProject({ onCancel }: { onCancel: () => void }) {
           onChange={event => setTitle(event.target.value)} placeholder="例如：聖誕傳情" />
       </label>
       {error ? <p role="alert" className="text-sm text-danger!">{error}</p>
-        : flows === null ? <Loader2 size={20} className="animate-spin text-[var(--text-disabled)]" aria-label="載入中" />
+        : flows === null ? <LoadingState title="正在載入活動時程" compact plain />
         : <FlowPicker flows={flows} value={choice} onChange={setChoice} />}
       <div className="flex justify-end gap-2">
         <button type="button" className="btn btn-ghost min-h-11" onClick={onCancel}>取消</button>

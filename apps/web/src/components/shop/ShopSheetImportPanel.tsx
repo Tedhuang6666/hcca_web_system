@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiErrorMessage, shopApi, shopSheetApi } from "@/lib/api";
+import { LoadingState } from "@/components/ui/LoadingState";
 import type { ProductCategoryOut, ProductOut, ShopSheetConfig, ShopSheetRowOut, ShopSheetSourceOut } from "@/lib/types";
 
 const defaultConfig: ShopSheetConfig = {
@@ -121,7 +122,7 @@ export default function ShopSheetImportPanel({ categories }: { categories: Produ
     {message && <p role="status" className="text-sm leading-6">{message}</p>}
     <div>
       <h2 className="text-lg font-semibold">同步來源</h2>
-      {loading ? <p role="status" className="mt-4">正在載入來源…</p> : loadError ? <div role="alert" className="mt-4">
+      {loading ? <div className="mt-4"><LoadingState title="正在載入同步來源" compact plain /></div> : loadError ? <div role="alert" className="mt-4">
         <p>{loadError}</p><button type="button" className="btn btn-secondary min-h-11 mt-2" onClick={() => setRefresh((value) => value + 1)}>重新載入來源</button>
       </div> : sources.length === 0 ? <p className="mt-3 text-sm">尚未設定來源</p> : <ul className="divide-y" style={{ borderColor: "var(--border)" }}>
         {sources.map((source) => <li key={source.id} className="py-4 space-y-3">
@@ -145,7 +146,7 @@ export default function ShopSheetImportPanel({ categories }: { categories: Produ
     {selectedSource && <section aria-label="匯入結果" className="space-y-3">
       <h2 className="text-lg font-semibold">匯入結果</h2>
       <p className="text-sm leading-6">待確認的填答可修正原回覆後重新同步。已成立且未收款的訂單會自動更新；已收款、已截止或無法辨識的變更會保留原訂單，請依原因核對。</p>
-      {rowLoading ? <p role="status">正在載入結果…</p> : rowError ? <div role="alert"><p>{rowError}</p>
+      {rowLoading ? <LoadingState title="正在載入匯入結果" compact plain /> : rowError ? <div role="alert"><p>{rowError}</p>
         <button type="button" className="btn btn-secondary min-h-11" onClick={() => setRefresh((value) => value + 1)}>重新載入結果</button></div>
         : rows.length === 0 ? <p className="text-sm">目前沒有匯入紀錄。</p> : <ul className="divide-y" style={{ borderColor: "var(--border)" }}>{rows.map((row) => <li key={row.id} className="py-3 text-sm leading-6">
           <p className="font-medium">第 {row.row_number} 列 · {statusLabels[row.status] ?? row.status}</p>

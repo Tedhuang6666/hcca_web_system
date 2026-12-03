@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { auditLogsApi, authFetch, usersApi, type UserSummary, apiErrorMessage } from "@/lib/api";
 import type { AuditLogOut } from "@/lib/types";
 import { usePermissions } from "@/hooks/usePermissions";
+import { LoadingState } from "@/components/ui/LoadingState";
 import Modal from "@/components/ui/Modal";
 import AnimatedDownloadButton from "@/components/ui/AnimatedDownloadButton";
 import { cacheGet, cacheHas, cacheSet } from "@/lib/api-cache";
@@ -274,6 +275,14 @@ function MetaPreview({ meta }: { meta: Record<string, unknown> }) {
 }
 
 function EmptyState({ loading }: { loading: boolean }) {
+  if (loading) {
+    return (
+      <div className="card flex min-h-[260px] items-center justify-center p-8">
+        <LoadingState title="正在載入稽核日誌" description="請稍候" plain />
+      </div>
+    );
+  }
+
   return (
     <div className="card flex min-h-[260px] flex-col items-center justify-center gap-3 p-8 text-center">
       <div
@@ -286,10 +295,10 @@ function EmptyState({ loading }: { loading: boolean }) {
       </div>
       <div>
         <h2 className="text-base font-semibold text-[var(--text-primary)]">
-          {loading ? "正在載入稽核日誌" : "沒有符合條件的紀錄"}
+          沒有符合條件的紀錄
         </h2>
         <p className="mt-1 text-sm text-[var(--text-muted)]">
-          {loading ? "請稍候" : "調整操作類型、使用者或日期範圍後再試一次"}
+          調整操作類型、使用者或日期範圍後再試一次
         </p>
       </div>
     </div>

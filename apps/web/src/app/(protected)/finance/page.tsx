@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { financeApi, orgsApi } from "@/lib/api";
 import BudgetWorkspace from "@/components/finance/BudgetWorkspace";
 import type { LedgerOut, OrgRead, PeriodOut } from "@/lib/types";
@@ -96,7 +97,7 @@ export default function FinancePage() {
       </a>
     </header>
     {error && <div className="finance-simple__error" role="alert"><p>{error}</p><button className="btn btn-secondary" onClick={() => { void loadLedgers(); void loadOrgs(); }}>重新載入</button></div>}
-    {loading ? <p role="status">正在載入預算…</p> : !ledgers.length ? (
+    {loading ? <LoadingState title="正在載入預算" compact plain /> : !ledgers.length ? (
       canManage ? <form className="finance-simple__setup" onSubmit={(event) => void createLedger(event)}>
         <h2>建立預算帳本</h2>
         <label>所屬組織<select className="input" required value={orgId} onChange={(event) => setOrgId(event.target.value)}><option value="">選擇組織</option>{orgs.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}</select></label>

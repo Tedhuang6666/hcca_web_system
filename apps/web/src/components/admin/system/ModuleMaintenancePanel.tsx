@@ -9,6 +9,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { useWS } from "@/hooks/useWS";
 import { systemApi, type ModuleStatus, apiErrorMessage } from "@/lib/api";
 import { DeadLetterPanel, RecoveryToolsPanel } from "./SystemDefensePanel";
+import { LoadingState } from "@/components/ui/LoadingState";
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -241,7 +242,11 @@ export default function ModuleMaintenancePanel() {
       </p>
 
       {modules.length === 0 ? (
-        <EmptyRow text={loading ? "載入中…" : "沒有可管理的模組。"} />
+        loading ? (
+          <div className="flex justify-center py-6">
+            <LoadingState title="正在載入模組" compact plain />
+          </div>
+        ) : <EmptyRow text="沒有可管理的模組。" />
       ) : (
         <>
           {/* 手機版卡片 */}

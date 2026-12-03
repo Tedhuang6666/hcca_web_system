@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 
 import { apiErrorMessage, shopApi } from "@/lib/api";
+import { LoadingState } from "@/components/ui/LoadingState";
 import type {
   OrderPurchaseDetailRow,
   OrderQuantityRow,
@@ -328,7 +329,7 @@ export default function ShopPrintReports({
         {downloadError && <p role="alert" className="text-sm text-danger!">{downloadError}</p>}
       </div>
 
-      {loading && <p role="status" className="py-4 text-center text-sm text-fg-muted!">載入報表中…</p>}
+      {loading && <div className="flex justify-center py-4"><LoadingState title="正在載入報表" compact plain /></div>}
       {error && (
         <div role="alert" className="rounded-lg border! border-border! p-4 text-sm text-danger!">
           <p>{error}</p>

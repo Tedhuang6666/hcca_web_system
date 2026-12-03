@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ExternalLink, FileText, Image as ImageIcon, Link2, MapPin, Menu, Phone, Search, ShieldCheck, Store, X } from "lucide-react";
 import { toast } from "sonner";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { recommendedVendorsApi, ApiError } from "@/lib/api";
 import { apiUrl } from "@/lib/config";
 import type { RecommendedVendorCategoryOut } from "@/lib/types";
@@ -17,7 +18,7 @@ type VendorDetail = Omit<RecommendedVendorOutWithHours, "products" | "menus"> & 
 
 const RecommendedVendorMap = dynamic(() => import("./RecommendedVendorMap"), {
   ssr: false,
-  loading: () => <div className="flex h-full items-center justify-center text-sm text-fg-muted!">載入地圖中…</div>,
+  loading: () => <div className="flex h-full items-center justify-center"><LoadingState title="正在載入商家地圖" compact plain /></div>,
 });
 
 function inspectionText(item: RecommendedVendorListItemWithHours | RecommendedVendorOutWithHours): string {
@@ -177,7 +178,7 @@ export default function RecommendedVendorsPage() {
       {mode === "map" ? <><div className="h-[min(70vh,620px)] min-h-[360px] overflow-hidden rounded-lg border border-border! sm:min-h-[460px]"><RecommendedVendorMap items={vendors} onSelect={(id) => void open(id)} /></div>{selected && <div className="mx-auto mt-4 max-w-xl sm:mt-5"><VendorDetail vendor={selected} onClose={() => setSelected(null)} /></div>}</> : (
         <div className={selected ? "grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]" : ""}>
           <section aria-live="polite">
-            {loading ? <p className="py-12 text-center text-sm text-fg-muted!">載入推薦商家中…</p> : vendors.length === 0 ? <div className="rounded-lg border p-6 text-center border-border! sm:p-10"><ShieldCheck className="mx-auto text-fg-muted!" size={28} /><p className="mt-3 font-medium text-fg-primary!">目前沒有符合條件的商家</p><p className="mt-1 text-sm text-fg-muted!">試著移除分類或搜尋關鍵字。</p></div> : <div className="divide-y rounded-lg border border-border!">{vendors.map((vendor) => <button type="button" key={vendor.id} onClick={() => void open(vendor.id)} className="flex w-full items-start justify-between gap-3 p-3 text-left transition-colors hover:bg-elevated! sm:gap-4 sm:p-4"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold text-fg-primary!">{vendor.name}</h2><span className="flex items-center gap-1 text-xs font-medium text-success!"><ShieldCheck size={13} aria-hidden="true" />檢驗有效</span>{vendor.category && <span className="text-xs text-fg-muted!">{vendor.category}</span>}</div><p className="mt-1 break-words text-sm text-fg-secondary!">{vendor.summary || "提供商家聯絡與訂購資訊"}</p><p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted!">{vendor.address && <span>{vendor.address}</span>}{vendor.contact_phone && <span>{vendor.contact_phone}</span>}{vendor.product_count > 0 && <span>{vendor.product_count} 項商品資訊</span>}</p></div><ExternalLink size={16} className="mt-1 shrink-0 text-fg-muted!" aria-hidden="true" /></button>)}</div>}
+            {loading ? <div className="flex justify-center py-12"><LoadingState title="正在載入推薦商家" compact plain /></div> : vendors.length === 0 ? <div className="rounded-lg border p-6 text-center border-border! sm:p-10"><ShieldCheck className="mx-auto text-fg-muted!" size={28} /><p className="mt-3 font-medium text-fg-primary!">目前沒有符合條件的商家</p><p className="mt-1 text-sm text-fg-muted!">試著移除分類或搜尋關鍵字。</p></div> : <div className="divide-y rounded-lg border border-border!">{vendors.map((vendor) => <button type="button" key={vendor.id} onClick={() => void open(vendor.id)} className="flex w-full items-start justify-between gap-3 p-3 text-left transition-colors hover:bg-elevated! sm:gap-4 sm:p-4"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold text-fg-primary!">{vendor.name}</h2><span className="flex items-center gap-1 text-xs font-medium text-success!"><ShieldCheck size={13} aria-hidden="true" />檢驗有效</span>{vendor.category && <span className="text-xs text-fg-muted!">{vendor.category}</span>}</div><p className="mt-1 break-words text-sm text-fg-secondary!">{vendor.summary || "提供商家聯絡與訂購資訊"}</p><p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-muted!">{vendor.address && <span>{vendor.address}</span>}{vendor.contact_phone && <span>{vendor.contact_phone}</span>}{vendor.product_count > 0 && <span>{vendor.product_count} 項商品資訊</span>}</p></div><ExternalLink size={16} className="mt-1 shrink-0 text-fg-muted!" aria-hidden="true" /></button>)}</div>}
           </section>
           {selected && <div className="order-first lg:order-last"><VendorDetail vendor={selected} onClose={() => setSelected(null)} /></div>}
         </div>

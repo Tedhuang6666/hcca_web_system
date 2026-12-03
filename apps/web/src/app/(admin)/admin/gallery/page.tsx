@@ -12,6 +12,7 @@ import { uploadGalleryPhoto } from "@/lib/gallery-upload";
 import GalleryDrivePanel from "@/components/gallery/GalleryDrivePanel";
 import "./gallery-admin.css";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
+import { LoadingState } from "@/components/ui/LoadingState";
 
 export default function GalleryAdminPage() {
   const { can, isReady } = usePermissions();
@@ -126,7 +127,7 @@ export default function GalleryAdminPage() {
     });
   };
 
-  if (!isReady) return <p role="status">正在確認權限…</p>;
+  if (!isReady) return <LoadingState title="正在確認權限" compact plain />;
   if (!allowed) return <p role="alert">你沒有管理公開網站的權限。</p>;
 
   return <div className="gallery-admin">
@@ -148,7 +149,7 @@ export default function GalleryAdminPage() {
     </div>}
     {status && <p role="status">{status}</p>}
     {!loading && <GalleryDrivePanel albums={events} disabled={dirty || busy || uploading} onSynced={load} />}
-    {loading ? <p role="status">正在載入活動影像…</p> : <fieldset disabled={busy || uploading} className="gallery-admin-workspace">
+    {loading ? <div className="py-4"><LoadingState title="正在載入活動影像" compact plain /></div> : <fieldset disabled={busy || uploading} className="gallery-admin-workspace">
       <div className="gallery-admin-event-bar">
         <label>活動<select value={activeId} onChange={(event) => {
           setActiveId(event.target.value); setSelected(new Set());

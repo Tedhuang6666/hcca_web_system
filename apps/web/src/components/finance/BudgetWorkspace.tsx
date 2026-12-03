@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { LoadingState } from "@/components/ui/LoadingState";
 import BudgetExpenseRegister from "./BudgetExpenseRegister";
 import BudgetConsolidatedTable from "./BudgetConsolidatedTable";
 import BudgetIncomeRegister from "./BudgetIncomeRegister";
@@ -141,7 +142,7 @@ export default function BudgetWorkspace({ ledgerId, periods, orgs, canManage, ca
     </form></details>}
     {error && <div className="finance-simple__error" role="alert"><p>{error}</p><button className="btn btn-secondary" onClick={() => void load(detail?.id).catch(() => undefined)}>重新載入</button></div>}
     {importResult && <div className="finance-simple__import-result" role="status"><p>已更新 {importResult.expenses} 筆支出預算、{importResult.incomes} 筆收入預算。</p>{importResult.skipped.length > 0 && <details><summary>有 {importResult.skipped.length} 列未匯入</summary><ul>{importResult.skipped.map((row) => <li key={row}>{row}</li>)}</ul></details>}</div>}
-    {loading && !detail ? <p role="status">正在載入預算…</p> : detail ? <div aria-busy={loading}>
+    {loading && !detail ? <LoadingState title="正在載入預算" compact plain /> : detail ? <div aria-busy={loading}>
       {period?.is_closed && <p role="status">此會計期間已關閉。</p>}
       {detail.nodes.some((node) => !node.parent_id) && <section aria-label="關聯活動" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-border! p-3">
         <p className="text-sm text-fg-muted!">把預算主項目關聯到活動，活動頁就能一起查看預算。</p>

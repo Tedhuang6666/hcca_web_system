@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Modal from "@/components/ui/Modal";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { AlertTriangle, Eye, EyeOff, Lock, RefreshCcw, RotateCcw, Save } from "lucide-react";
 import { toast } from "sonner";
 
@@ -167,7 +168,13 @@ export default function SystemSettingsPage() {
   if (!data) {
     return (
       <div className="mx-auto max-w-3xl p-6">
-        <p className="text-sm text-[var(--text-secondary)]">{loadError ?? "載入中…"}</p>
+        {loadError ? (
+          <p className="text-sm text-[var(--text-secondary)]">{loadError}</p>
+        ) : (
+          <div className="flex justify-center">
+            <LoadingState title="正在載入系統設定" />
+          </div>
+        )}
       </div>
     );
   }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { apiErrorMessage, shopApi } from "@/lib/api";
+import { LoadingState } from "@/components/ui/LoadingState";
 import type { ShopTeacherProfileOut } from "@/lib/types";
 import styles from "./TeacherPurchaseProfile.module.css";
 
@@ -33,7 +34,7 @@ export default function TeacherPurchaseProfile() {
 
   useEffect(() => { void load(); }, [load]);
 
-  if (loading) return <p className={styles.status} role="status">正在載入訂購資料…</p>;
+  if (loading) return <div className={styles.status}><LoadingState title="正在載入訂購資料" compact plain /></div>;
   if (loadError) return <div className={styles.panel} role="alert">
     <p>{loadError}</p><button type="button" className={styles.button} onClick={() => void load()}>重新載入訂購資料</button>
   </div>;

@@ -14,6 +14,7 @@ import { toast } from "sonner";
 
 import { usePermissions } from "@/hooks/usePermissions";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { LoadingState } from "@/components/ui/LoadingState";
 import {
   featureFlagsApi,
   systemApi,
@@ -173,9 +174,13 @@ function EmergencySwitches() {
       <h2 id="emergency-switches-title" className="mb-2 text-lg font-semibold text-[var(--text-primary)]">緊急開關</h2>
       <div className="divide-y rounded-lg border" style={{ borderColor: "var(--border)" }}>
         {flags.length === 0 ? (
-          <p className="p-4 text-sm text-[var(--text-muted)]" role={loading ? "status" : undefined}>
-            {loading ? "載入中…" : "目前沒有緊急開關。"}
-          </p>
+          loading ? (
+            <div className="p-4">
+              <LoadingState title="載入緊急開關" compact plain />
+            </div>
+          ) : (
+            <p className="p-4 text-sm text-[var(--text-muted)]">目前沒有緊急開關。</p>
+          )
         ) : flags.map((flag) => (
           <div key={flag.key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <div className="min-w-0">

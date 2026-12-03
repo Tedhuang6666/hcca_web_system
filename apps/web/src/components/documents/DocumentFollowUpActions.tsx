@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import Modal from "@/components/ui/Modal";
+import { LoadingState } from "@/components/ui/LoadingState";
 import EntryForm from "@/app/(admin)/admin/agencies/EntryForm";
 import LinkToProjectAction from "@/components/projects/LinkToProjectAction";
 import { agenciesApi, apiErrorMessage, emailApi } from "@/lib/api";
@@ -44,7 +45,9 @@ function CalendarModal({ doc, documentUrl, onClose }: { doc: DocumentOut; docume
       {error ? (
         <p role="alert" className="text-sm text-danger!">{error}</p>
       ) : !agencies ? (
-        <p className="py-6 text-center text-sm text-fg-muted!">載入中…</p>
+        <div className="flex justify-center py-6">
+          <LoadingState title="正在載入機關" compact plain />
+        </div>
       ) : agencies.length === 0 ? (
         <p className="py-6 text-center text-sm text-fg-muted!">沒有可維護行事曆的機關</p>
       ) : (

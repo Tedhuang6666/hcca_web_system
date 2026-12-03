@@ -12,6 +12,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
 import { apiErrorMessage, shopApi } from "@/lib/api";
+import { LoadingState } from "@/components/ui/LoadingState";
 import type { ShopOfficeOut } from "@/lib/types";
 
 function OfficeRow({ office, disabled, dragging, sortingDisabled, beginMutation, endMutation, onSaved }: {
@@ -153,7 +154,7 @@ export default function ShopOfficesPanel() {
     <h2 className="text-lg font-semibold" style={{ color: "var(--text-primary)" }}>教師處室選項</h2>
     <p className="mt-2 text-sm leading-6" style={{ color: "var(--text-secondary)" }}>停用後不再提供選取，既有訂單保留原名稱。</p>
     <p id="office-sort-help" className="mt-2 text-sm leading-6" style={{ color: "var(--text-secondary)" }}>可拖曳排序；鍵盤使用空白鍵拿起／放下、上下鍵移動。</p>
-    {loading ? <p className="mt-4" role="status">正在載入處室…</p> : loadError ? <div className="mt-4" role="alert">
+    {loading ? <div className="mt-4"><LoadingState title="正在載入處室" compact plain /></div> : loadError ? <div className="mt-4" role="alert">
       <p>{loadError}</p><button type="button" className="btn btn-secondary min-h-11 mt-2" onClick={() => void load()}>重新載入處室</button>
     </div> : <>
       <form className="mt-6 flex flex-wrap items-end gap-3" onSubmit={create}>

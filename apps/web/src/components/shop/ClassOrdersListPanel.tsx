@@ -4,6 +4,7 @@ import type { Dispatch, SetStateAction } from "react";
 import Link from "next/link";
 import { CheckSquare, Edit2, Search, Square, Trash2 } from "lucide-react";
 import SeparateOrderButton from "@/components/shop/SeparateOrderButton";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { OrderStatusBadge } from "@/components/ui/StatusBadge";
 import { orderScopeKey } from "@/lib/shop-order-scope";
 import { money } from "@/lib/shop-class-orders";
@@ -156,7 +157,9 @@ export function ClassOrdersListPanel({
             </div>
 
             {loading ? (
-              <div className="py-16 text-center text-sm text-fg-muted!" >載入中...</div>
+              <div className="flex justify-center py-16">
+                <LoadingState title="正在載入班級訂單" compact plain />
+              </div>
             ) : !visibleOrders.length ? (
               <div className="py-16 text-center text-fg-muted!" >
                 <p className="text-sm">目前沒有符合條件的班級訂單</p>

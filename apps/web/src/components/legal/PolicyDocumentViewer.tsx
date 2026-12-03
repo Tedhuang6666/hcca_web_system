@@ -7,6 +7,7 @@ import remarkGfm from "remark-gfm";
 import { policiesApi, apiErrorMessage } from "@/lib/api";
 import { normalizeCouncilName } from "@/lib/copy";
 import remarkBreaks from "@/lib/remarkBreaks";
+import { LoadingState } from "@/components/ui/LoadingState";
 import type { PolicyDocumentOut, PolicyKind } from "@/lib/types";
 
 export default function PolicyDocumentViewer({
@@ -55,9 +56,7 @@ export default function PolicyDocumentViewer({
     return (
       <>
         <h1>{fallbackTitle}</h1>
-        <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-          正在載入目前生效版本…
-        </p>
+        <LoadingState title="正在載入目前生效版本" compact plain />
       </>
     );
   }

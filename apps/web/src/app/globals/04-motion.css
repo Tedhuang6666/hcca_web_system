@@ -427,6 +427,17 @@ details.public-nav-dropdown[open] > .public-nav-dropdown-panel {
   padding: 0.45rem 0.65rem;
 }
 
+.loading-state-plain {
+  max-width: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  animation: none;
+}
+
 .loading-orbit {
   display: grid;
   flex: 0 0 auto;

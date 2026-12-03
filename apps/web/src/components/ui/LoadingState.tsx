@@ -8,14 +8,16 @@ export function LoadingState({
   title = "正在載入",
   description,
   compact = false,
+  plain = false,
 }: {
   title?: string;
   description?: string;
   compact?: boolean;
+  plain?: boolean;
 }) {
   return (
     <div
-      className={`loading-state ${compact ? "loading-state-compact" : ""}`}
+      className={`loading-state ${compact ? "loading-state-compact" : ""} ${plain ? "loading-state-plain" : ""}`}
       role="status"
       aria-live="polite"
       aria-busy="true"

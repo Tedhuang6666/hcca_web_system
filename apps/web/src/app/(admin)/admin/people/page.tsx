@@ -50,6 +50,7 @@ import type {
 } from "@/lib/types";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
 import Modal from "@/components/ui/Modal";
+import { LoadingState } from "@/components/ui/LoadingState";
 
 const STATUS_LABEL: Record<PersonStatus, string> = {
   active: "在校",
@@ -444,7 +445,9 @@ function PersonDirectoryPanel() {
           </div>
           <div className="min-h-0 flex-1 overflow-auto">
             {loading ? (
-              <div className="p-4 text-sm text-fg-muted!">載入中...</div>
+              <div className="flex justify-center p-4">
+                <LoadingState title="正在載入人員" compact plain />
+              </div>
             ) : people.length === 0 ? (
               <div className="p-8 text-center text-sm text-fg-muted!">
                 找不到符合條件的人員。

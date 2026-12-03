@@ -13,6 +13,7 @@ import type { PartnerBusinessDetail, PartnerBusinessDirectoryItem } from "@/lib/
 import { uploadUrl } from "@/lib/config";
 import { copyText } from "@/lib/clipboard";
 import CopyButton from "@/components/ui/CopyButton";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { useDialogFocus } from "@/components/ui/useDialogFocus";
 import type { PartnerTagOut } from "@/lib/types";
 import type { RecommendedVendorOutWithHours, UnifiedMapItem } from "@/lib/partner-map-types";
@@ -33,8 +34,8 @@ function showSuccessToast(message: string): void {
 
 function MapLoadingState() {
   return (
-    <div className="flex h-full items-center justify-center text-sm text-fg-muted!" role="status" aria-live="polite" >
-      互動地圖載入中…
+    <div className="flex h-full items-center justify-center">
+      <LoadingState title="互動地圖載入中" compact plain />
     </div>
   );
 }
@@ -131,19 +132,22 @@ function DetailPanel({
       role="dialog"
       aria-modal="true"
       aria-labelledby="partner-business-detail-title"
+      aria-busy={loading}
       tabIndex={-1}
       >
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-accent-text!">特約詳情</p>
           <h2 id="partner-business-detail-title" className="mt-1 text-lg font-semibold text-fg-primary!">
-            {loading ? "載入中..." : business?.name}
+            {loading ? "店家詳情" : business?.name}
           </h2>
         </div>
         <button ref={closeButtonRef} type="button" className="topbar-icon-btn" onClick={onClose} aria-label="關閉詳情">×</button>
       </div>
       {loading || !business ? (
-        <div className="mt-6 text-sm text-fg-muted!">載入店家資料中...</div>
+        <div className="mt-6">
+          <LoadingState title="載入店家資料" compact plain />
+        </div>
       ) : (
         <div className="mt-4 space-y-4">
           <div className="flex flex-wrap gap-2" aria-label="店家連結操作">
@@ -709,7 +713,9 @@ export default function PartnerMapClient({
               </div>
             )}
             {loading ? (
-              <div className="py-10 text-center text-sm text-fg-muted!">載入中...</div>
+              <div className="flex justify-center py-10">
+                <LoadingState title="正在載入特約店家" compact plain />
+              </div>
             ) : filteredItems.length === 0 ? (
               <div className="py-10 text-center text-sm text-fg-muted!">沒有符合條件的特約店家</div>
             ) : (

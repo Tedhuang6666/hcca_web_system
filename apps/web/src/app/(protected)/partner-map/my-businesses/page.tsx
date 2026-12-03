@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Save, Store } from "lucide-react";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { toast } from "sonner";
 import { ApiError, partnerMapApi } from "@/lib/api";
 import type { PartnerBusinessDetail, PartnerBusinessDirectoryItem } from "@/lib/api";
@@ -145,7 +146,11 @@ export default function MyBusinessesPage() {
         <button type="button" className="btn btn-primary" disabled={saving || !business} onClick={() => void save()}><Save size={15} aria-hidden="true" />{saving ? "儲存中…" : "儲存變更"}</button>
       </header>
 
-      {loading ? <p className="py-12 text-center text-sm" style={{ color: "var(--text-muted)" }}>載入中…</p> : businesses.length === 0 ? (
+      {loading ? (
+        <div className="flex justify-center py-12">
+          <LoadingState title="正在載入我的店家" compact />
+        </div>
+      ) : businesses.length === 0 ? (
         <section className="rounded-lg border border-dashed p-10 text-center" style={{ borderColor: "var(--border)" }}><Store className="mx-auto" size={28} style={{ color: "var(--text-muted)" }} /><p className="mt-3 text-sm font-medium" style={{ color: "var(--text-primary)" }}>目前沒有可管理的店家</p><p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>若你應代表店家維護資料，請聯絡平台管理員設定帳號權限。</p></section>
       ) : (
         <>

@@ -10,6 +10,7 @@ import { administrativeDate, DOCUMENT_CATEGORIES } from "@/lib/administrative";
 import type { DocumentOut } from "@/lib/types";
 import { BRANDING } from "@/lib/branding";
 import { usePersistedZoom } from "@/hooks/usePersistedZoom";
+import { LoadingState } from "@/components/ui/LoadingState";
 
 const CATEGORY_LABEL = DOCUMENT_CATEGORIES;
 const CLASSIFICATION_LABEL: Record<string, string> = {
@@ -179,8 +180,8 @@ export default function PublicDocumentView({ document, loading = false, loadErro
 }) {
   const { zoom, setZoom, zoomStyle } = usePersistedZoom("hcca:zoom:public-document");
   if (!document) return (
-    <div className="administrative-feedback" role={loading ? "status" : "alert"}>
-      {loading ? "正在載入公開公文…" : loadError === "not_found"
+    <div className="administrative-feedback" role={loading ? undefined : "alert"} aria-busy={loading}>
+      {loading ? <LoadingState title="正在載入公開公文" compact plain /> : loadError === "not_found"
         ? "公文不存在，或目前不對外公開。" : "暫時無法載入公開公文，請稍後再試。"}
       {loadError === "unavailable" && onRetry && <button type="button" onClick={onRetry}>重新載入</button>}
       {!loading && <Link href="/documents">返回公文查詢</Link>}

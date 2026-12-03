@@ -10,6 +10,7 @@ import { AlertTriangle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { shopApi, apiErrorMessage } from "@/lib/api";
 import { usePermissions } from "@/hooks/usePermissions";
+import { LoadingState } from "@/components/ui/LoadingState";
 import Modal from "@/components/ui/Modal";
 import CopyButton from "@/components/ui/CopyButton";
 import ProductSizeChartEditor from "@/components/shop/ProductSizeChartEditor";
@@ -336,7 +337,7 @@ export default function ShopAdminPage() {
   const detailContent = !cat ? (
     <div className="p-6 text-sm text-fg-muted!" >尚未選擇商品</div>
   ) : productId && !product ? (
-    <div className="p-6 text-sm text-fg-muted!" >載入商品詳情中…</div>
+    <div className="p-6"><LoadingState title="正在載入商品詳情" compact plain /></div>
   ) : product ? (
     <div className="p-5 space-y-4">
       <div className="flex items-start gap-4">

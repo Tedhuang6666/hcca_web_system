@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { apiErrorMessage, systemApi, type ErrorCategory, type RecentErrorItem } from "@/lib/api";
+import { LoadingState } from "@/components/ui/LoadingState";
 
 type ErrorTone = "danger" | "warning" | "neutral";
 
@@ -169,9 +170,11 @@ export default function SystemRecentErrorsPanel({
           </form>
           {lookupResult && <ErrorRow item={lookupResult} />}
           {items.length === 0 ? (
-            <p className="py-4 text-center text-sm" role={loading ? "status" : undefined} style={{ color: "var(--text-muted)" }}>
-              {loading ? "載入中…" : "目前沒有錯誤紀錄。"}
-            </p>
+            loading ? (
+              <div className="flex justify-center py-4">
+                <LoadingState title="正在載入錯誤紀錄" compact plain />
+              </div>
+            ) : <p className="py-4 text-center text-sm" style={{ color: "var(--text-muted)" }}>目前沒有錯誤紀錄。</p>
           ) : (
             <div className="space-y-2">
               {items.map((item) => <ErrorRow key={`${item.error_id}-${item.first_seen}`} item={item} />)}

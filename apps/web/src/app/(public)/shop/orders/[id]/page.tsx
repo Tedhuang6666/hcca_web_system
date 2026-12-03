@@ -8,6 +8,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { authApi, shopApi, apiErrorMessage } from "@/lib/api";
 import { OrderStatusBadge } from "@/components/ui/StatusBadge";
+import { LoadingState } from "@/components/ui/LoadingState";
 import type { OrderListItem, OrderOut } from "@/lib/types";
 import { useWS } from "@/hooks/useWS";
 import { groupCategoryPreorders } from "@/lib/shop-preorders";
@@ -226,7 +227,11 @@ export default function OrderDetailPage() {
   }, [load, orders]));
 
   if (loading) {
-    return <div className="shop-order-detail-page text-sm" style={{ color: "var(--text-muted)" }}>載入登記詳情…</div>;
+    return (
+      <div className="shop-order-detail-page text-sm">
+        <LoadingState title="載入登記詳情" compact plain />
+      </div>
+    );
   }
   if (requiresLogin) {
     return (

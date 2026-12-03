@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Printer } from "lucide-react";
 import { classApi, shopApi, apiErrorMessage } from "@/lib/api";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { Field, MiniBtn } from "@/components/shop/admin/ShopAdminFormFields";
 import { listProductChoices } from "@/lib/shop-admin-data";
 import type { OrderDistributionRow, ProductOut, SchoolClassListItem } from "@/lib/types";
@@ -214,7 +215,7 @@ export default function ShopDistributionView({ refreshKey }: Props) {
           </button>
         </div>
       )}
-      {loading && <p role="status" className="py-10 text-center text-sm text-fg-muted!">載入分貨數量中…</p>}
+      {loading && <div className="flex justify-center py-10"><LoadingState title="載入分貨數量" compact plain /></div>}
       {error && (
         <div role="alert" className="rounded-lg border! border-border! p-4 text-sm text-danger!">
           <p>{error}</p>

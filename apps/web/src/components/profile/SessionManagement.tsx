@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { usersApi, apiErrorMessage } from "@/lib/api";
 import { clearAuthCache } from "@/lib/auth-cache";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { LoadingState } from "@/components/ui/LoadingState";
 import type { SecurityEventRead, UserSessionRead } from "@/lib/types";
 
 function formatDate(value: string): string {
@@ -119,7 +120,7 @@ export default function SessionManagement() {
         </div>
 
         {loading ? (
-          <p className="text-sm" style={{ color: "var(--text-muted)" }}>載入工作階段中…</p>
+          <LoadingState title="正在載入工作階段" compact plain />
         ) : sessionError ? (
           <div className="rounded-md border p-3" style={{ borderColor: "var(--danger)", color: "var(--danger)" }} role="alert">
             <p className="text-sm">{sessionError}</p>

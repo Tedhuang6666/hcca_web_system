@@ -6,6 +6,7 @@ import { Download, FileCheck2, RefreshCcw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { policiesApi, privacyRequestsApi, apiErrorMessage } from "@/lib/api";
 import { usePrompt } from "@/components/ui/ConfirmDialog";
+import { LoadingState } from "@/components/ui/LoadingState";
 import type {
   PolicyConsentOut,
   PrivacyRequestOut,
@@ -194,9 +195,15 @@ export default function PrivacySettingsPage() {
             </p>
           </header>
           {consents.length === 0 ? (
-            <p className="p-5 text-sm" style={{ color: "var(--text-muted)" }}>
-              {loading ? "載入中…" : "目前沒有同意紀錄。"}
-            </p>
+            loading ? (
+              <div className="p-5">
+                <LoadingState title="載入政策同意紀錄" compact plain />
+              </div>
+            ) : (
+              <p className="p-5 text-sm" style={{ color: "var(--text-muted)" }}>
+                目前沒有同意紀錄。
+              </p>
+            )
           ) : (
             <ul>
               {consents.map((item) => (
@@ -228,9 +235,15 @@ export default function PrivacySettingsPage() {
           <h2 className="text-sm font-semibold">我的請求紀錄</h2>
         </header>
         {items.length === 0 ? (
-          <p className="p-5 text-sm" style={{ color: "var(--text-muted)" }}>
-            {loading ? "載入中…" : "尚未送出任何資料請求。"}
-          </p>
+          loading ? (
+            <div className="p-5">
+              <LoadingState title="載入資料請求紀錄" compact plain />
+            </div>
+          ) : (
+            <p className="p-5 text-sm" style={{ color: "var(--text-muted)" }}>
+              尚未送出任何資料請求。
+            </p>
+          )
         ) : (
           <ul>
             {items.map((item) => (

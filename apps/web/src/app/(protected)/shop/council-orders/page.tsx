@@ -29,6 +29,7 @@ import {
 import { usePermissions } from "@/hooks/usePermissions";
 import AnimatedDownloadButton from "@/components/ui/AnimatedDownloadButton";
 import Modal from "@/components/ui/Modal";
+import { LoadingState } from "@/components/ui/LoadingState";
 import NumberInput from "@/components/ui/NumberInput";
 import { buildPaymentReminderDraft, type PaymentReminderKind } from "./paymentReminderDraft";
 import type {
@@ -1140,7 +1141,9 @@ export default function CouncilOrdersPage() {
           )}
           <div className="overflow-hidden rounded-lg border! border-border! bg-card!">
             {loading ? (
-              <div role="status" className="py-16 text-center text-sm text-fg-muted!">載入中...</div>
+              <div className="flex justify-center py-16">
+                <LoadingState title="正在載入班級訂購與收款彙總" compact plain />
+              </div>
             ) : !summary?.rows.length ? (
               <div role="status" className="py-16 text-center text-sm text-fg-muted!">目前範圍沒有資料，可清除篩選或改選其他商品分類。</div>
             ) : (
@@ -1245,7 +1248,9 @@ export default function CouncilOrdersPage() {
           </div>
           <div className="overflow-hidden rounded-lg border! border-border! bg-card!">
             {loading ? (
-              <div role="status" className="py-16 text-center text-sm text-fg-muted!">載入中...</div>
+              <div className="flex justify-center py-16">
+                <LoadingState title="正在載入商品數量" compact plain />
+              </div>
             ) : !quantities.length ? (
               <div role="status" className="py-16 text-center text-sm text-fg-muted!">目前範圍沒有資料，可清除篩選或改選其他商品分類。</div>
             ) : (
@@ -1314,7 +1319,9 @@ export default function CouncilOrdersPage() {
           {(
             <div className="overflow-hidden rounded-lg border! border-border! bg-card!">
               {loading ? (
-                <div role="status" className="py-16 text-center text-sm text-fg-muted!">載入中...</div>
+                <div className="flex justify-center py-16">
+                  <LoadingState title="正在載入訂單" compact plain />
+                </div>
               ) : !visibleOrders.length ? (
                 <div role="status" className="py-16 text-center text-sm text-fg-muted!">目前範圍沒有訂單，可清除篩選或改用其他關鍵字。</div>
               ) : (

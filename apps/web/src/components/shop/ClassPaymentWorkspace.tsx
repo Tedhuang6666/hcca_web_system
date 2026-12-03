@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { shopApi, apiErrorMessage } from "@/lib/api";
+import { LoadingState } from "@/components/ui/LoadingState";
 import type { OrderSummaryRow } from "@/lib/types";
 import AnimatedDownloadButton from "@/components/ui/AnimatedDownloadButton";
 import Modal from "@/components/ui/Modal";
@@ -114,7 +115,7 @@ export default function ClassPaymentWorkspace({ refreshKey, disabled, onChanged,
       <input type="search" className="input min-h-11" placeholder="輸入班級名稱" value={search}
         disabled={disabled} onChange={(event) => setSearch(event.target.value)} />
     </label>
-    {loading ? <p role="status">正在載入班級收款金額…</p>
+    {loading ? <LoadingState title="正在載入班級收款金額" compact plain />
       : error ? <div role="alert" className="flex flex-wrap items-center gap-2"><p>{error}</p>
         <button type="button" className="btn btn-ghost min-h-11" onClick={() => setRetry((value) => value + 1)}>重試收款名單</button></div>
         : rows.length === 0 ? <p role="status">目前沒有符合的班級訂單。</p>

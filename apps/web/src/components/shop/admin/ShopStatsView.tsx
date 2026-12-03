@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { classApi, shopApi, apiErrorMessage } from "@/lib/api";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { Field, MiniBtn } from "@/components/shop/admin/ShopAdminFormFields";
 import ShopPrintReports, { type ShopPurchaseReportFilters } from "@/components/shop/admin/ShopPrintReports";
 import { listProductChoices } from "@/lib/shop-admin-data";
@@ -237,8 +238,8 @@ export default function StatsView() {
         classSummaryLoading={groupBy === "class" && loading}
       />
       {loading && (
-        <div role="status" className="card p-8 text-center text-sm text-fg-muted!">
-          載入統計中…
+        <div className="card p-8 text-center">
+          <LoadingState title="正在載入統計" compact plain />
         </div>
       )}
       {error && (

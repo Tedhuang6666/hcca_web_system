@@ -27,6 +27,7 @@ import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useResilientPoll, type PollOutcome } from "@/hooks/useResilientPoll";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { LoadingState } from "@/components/ui/LoadingState";
 import {
   ApiError,
   systemApi,
@@ -814,9 +815,11 @@ export function DeadLetterPanel() {
         。
       </p>
       {items.length === 0 ? (
-        <p className="py-6 text-center text-sm text-[var(--text-muted)]">
-          {loading ? "載入中…" : "目前沒有背景工作失敗紀錄"}
-        </p>
+        loading ? (
+          <div className="flex justify-center py-6">
+            <LoadingState title="正在載入背景工作紀錄" compact plain />
+          </div>
+        ) : <p className="py-6 text-center text-sm text-[var(--text-muted)]">目前沒有背景工作失敗紀錄</p>
       ) : (
         <div className="space-y-2">
           {items.map((item, idx) => (

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Search, SlidersHorizontal, UserRound } from "lucide-react";
 import { toast } from "sonner";
+import { LoadingState } from "@/components/ui/LoadingState";
 
 import { adminApi, apiErrorMessage } from "@/lib/api";
 import type { AdminUserDetail, ClassRosterSummary, SchoolClassListItem } from "@/lib/types";
@@ -307,7 +308,7 @@ export function AccountDirectoryPanel({
           }} />
         </div>
         {detailLoading ? (
-          <div className="p-6 text-sm text-fg-muted!" role="status">載入帳號詳情…</div>
+          <div className="p-6"><LoadingState title="正在載入帳號詳情" compact plain /></div>
         ) : detailError ? (
           <div className="p-6 text-sm text-danger!" role="alert">無法載入帳號詳情，請重新整理後再試。</div>
         ) : selectedUser ? (
@@ -322,8 +323,8 @@ export function AccountDirectoryPanel({
             />
           </div>
         ) : (
-          <div className="flex min-h-[35dvh] items-center justify-center p-8 text-center text-sm text-fg-muted! xl:min-h-0 xl:flex-1">
-            {loading ? "正在載入帳號清單…" : "沒有符合條件的帳號。"}
+          <div className="flex min-h-[35dvh] items-center justify-center p-8 text-center xl:min-h-0 xl:flex-1">
+            {loading ? <LoadingState title="正在載入帳號清單" compact plain /> : "沒有符合條件的帳號。"}
           </div>
         )}
       </section>

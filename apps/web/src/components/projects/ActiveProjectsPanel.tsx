@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronRight, Plus } from "lucide-react";
 import { apiErrorMessage, projectsApi } from "@/lib/api";
 import type { ProjectListItem } from "@/lib/types";
+import { LoadingState } from "@/components/ui/LoadingState";
 import ProjectRow from "./ProjectRow";
 
 /** 首頁的活動入口：直接列出進行中活動的下一步。 */
@@ -30,7 +31,7 @@ export default function ActiveProjectsPanel() {
       {error ? (
         <p role="alert" className="text-sm text-danger!">{error}</p>
       ) : projects === null ? (
-        <p className="text-sm text-fg-muted!" role="status">載入中…</p>
+        <LoadingState title="正在載入活動與事情" compact plain />
       ) : projects.length === 0 ? (
         <p className="dashboard-quiet-state">還沒有進行中的活動或事情</p>
       ) : (

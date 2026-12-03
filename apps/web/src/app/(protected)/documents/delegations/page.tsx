@@ -9,6 +9,7 @@ import type { OrgRead, UserSummary } from "@/lib/api";
 import type { DocumentApprovalDelegationOut, UserPositionRead } from "@/lib/types";
 import { orgDisplayName } from "@/lib/orgs";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
+import { LoadingState } from "@/components/ui/LoadingState";
 
 function toInputValue(date: string | null) {
   if (!date) return "";
@@ -262,7 +263,9 @@ export default function DocumentDelegationsPage() {
           </div>
 
           {loading ? (
-            <p className="py-10 text-center text-sm text-fg-muted!">載入中...</p>
+            <div className="flex justify-center py-10">
+              <LoadingState title="正在載入代理授權" compact plain />
+            </div>
           ) : delegations.length === 0 ? (
             <p className="py-10 text-center text-sm text-fg-muted!">目前尚無代理授權</p>
           ) : (

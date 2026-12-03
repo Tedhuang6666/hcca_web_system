@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Field, Select, TextArea, TextInput, Toggle } from "@/components/site/PublicSiteAdminFields";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
 import { usePermissions } from "@/hooks/usePermissions";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { agenciesApi, apiErrorMessage, emailApi, orgsApi } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { buildEntryEmailDraft } from "@/components/documents/documentFollowUp";
@@ -119,7 +120,7 @@ export default function AgencyAdminPage() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[16rem_1fr]">
         <aside className="space-y-3">
           {loading && agencies.length === 0 ? (
-            <p className="text-sm text-[var(--text-muted)]" role="status">載入中…</p>
+            <LoadingState title="正在載入機關" compact plain />
           ) : agencies.length === 0 ? (
             <p className="text-sm text-[var(--text-muted)]">沒有可維護的機關</p>
           ) : (
@@ -603,7 +604,7 @@ function EntriesPanel({ agency, canManageSurveys }: { agency: AgencyManageOut; c
         </button>
       )}
       {loading ? (
-        <p className="text-sm text-[var(--text-muted)]" role="status">載入中…</p>
+        <LoadingState title="正在載入行事曆項目" compact plain />
       ) : visible.length === 0 ? (
         <p className="text-sm text-[var(--text-muted)]">尚無{KIND_META[kind].label}</p>
       ) : (

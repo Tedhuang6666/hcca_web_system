@@ -5,7 +5,8 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { apiErrorMessage, documentsApi, emailApi, projectsApi, surveysApi } from "@/lib/api";
 import type { ProjectLinkOut, ProjectOut, ProjectStepOut, SurveyOut, SurveyResponseAdminItem } from "@/lib/types";
 import { emailDraftHref } from "@/components/surveys/SurveyFollowUpModals";
@@ -190,7 +191,11 @@ export default function ProjectDetailPage() {
     );
   }
   if (!project) {
-    return <div className="flex justify-center py-16"><Loader2 size={24} className="animate-spin text-[var(--text-disabled)]" aria-label="載入中" /></div>;
+    return (
+      <div className="flex justify-center py-16">
+        <LoadingState title="正在載入專案" compact />
+      </div>
+    );
   }
 
   return (

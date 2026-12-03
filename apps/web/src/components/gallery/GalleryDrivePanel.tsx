@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { gallerySyncApi } from "@/lib/api/gallery-sync";
 import { apiErrorMessage } from "@/lib/api-helpers";
+import { LoadingState } from "@/components/ui/LoadingState";
 import type { GalleryDriveConfig, GalleryDriveStatusOut } from "@/lib/types";
 import type { PublicActivityAlbum } from "@/lib/public-activity-albums";
 import "./gallery-drive.css";
@@ -72,7 +73,7 @@ function DriveSettings({ albums, disabled, onSynced }: Props) {
     finally { setBusy(false); }
   }
 
-  if (loading) return <p role="status">載入 Drive 設定中…</p>;
+  if (loading) return <LoadingState title="正在載入 Drive 設定" compact plain />;
   return <div className="gallery-drive-settings">
     {error && <p role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}

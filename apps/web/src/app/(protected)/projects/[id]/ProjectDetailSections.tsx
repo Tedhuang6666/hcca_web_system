@@ -9,6 +9,7 @@ import type {
   AgencyManageOut, ProjectLinkCreate, ProjectLinkOut, ProjectMilestoneIn, ProjectOut, ProjectStepOut, ProjectUpdate,
 } from "@/lib/types";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
+import { LoadingState } from "@/components/ui/LoadingState";
 import Toggle from "@/components/ui/Toggle";
 import {
   LINK_META, STATUS_META, TYPE_META, formatDate, formatDateTime, fromLocalInput, linkedIds, nameMatches, relativeTime, stepDone, toLocalInput,
@@ -296,7 +297,7 @@ function ApplyFlow({ project, onDone }: { project: ProjectOut; onDone: (saved: P
     }
   };
   if (error) return <p role="alert" className="text-sm text-danger!">{error}</p>;
-  if (!flows) return <Loader2 size={20} className="animate-spin text-[var(--text-disabled)]" aria-label="載入中" />;
+  if (!flows) return <LoadingState title="正在載入活動時程" compact plain />;
   return (
     <div className="space-y-3">
       <FlowPicker flows={flows} value={choice} onChange={setChoice} />

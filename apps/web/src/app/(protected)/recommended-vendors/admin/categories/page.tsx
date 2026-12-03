@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Edit3, Save, Tags, X } from "lucide-react";
 import { toast } from "sonner";
 import { recommendedVendorsApi, ApiError } from "@/lib/api";
+import { LoadingState } from "@/components/ui/LoadingState";
 import type { RecommendedVendorCategoryOut } from "@/lib/types";
 
 type CategoryForm = { name: string; description: string; sort_order: string; is_active: boolean };
@@ -60,7 +61,11 @@ export default function RecommendedVendorCategoriesPage() {
       </section>
       <section className="rounded-lg border" style={{ borderColor: "var(--border)" }}>
         <div className="flex items-center gap-2 border-b p-4" style={{ borderColor: "var(--border)" }}><Check size={16} style={{ color: "#15803D" }} aria-hidden="true" /><h2 className="font-semibold" style={{ color: "var(--text-primary)" }}>分類清單</h2></div>
-        {loading ? <p className="p-5 text-sm" style={{ color: "var(--text-muted)" }}>載入中…</p> : categories.length === 0 ? <p className="p-8 text-center text-sm" style={{ color: "var(--text-muted)" }}>尚未建立分類。</p> : <div className="divide-y" style={{ borderColor: "var(--border)" }}>{categories.map((category) => <div key={category.id} className="flex items-center justify-between gap-4 p-4"><div><p className="font-medium" style={{ color: "var(--text-primary)" }}>{category.name} {!category.is_active && <span className="text-xs" style={{ color: "var(--text-muted)" }}>（停用）</span>}</p>{category.description && <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>{category.description}</p>}</div><button type="button" className="btn btn-secondary" onClick={() => edit(category)}><Edit3 size={15} aria-hidden="true" />編輯</button></div>)}</div>}
+        {loading ? (
+          <div className="flex justify-center p-5">
+            <LoadingState title="正在載入商家分類" compact plain />
+          </div>
+        ) : categories.length === 0 ? <p className="p-8 text-center text-sm" style={{ color: "var(--text-muted)" }}>尚未建立分類。</p> : <div className="divide-y" style={{ borderColor: "var(--border)" }}>{categories.map((category) => <div key={category.id} className="flex items-center justify-between gap-4 p-4"><div><p className="font-medium" style={{ color: "var(--text-primary)" }}>{category.name} {!category.is_active && <span className="text-xs" style={{ color: "var(--text-muted)" }}>（停用）</span>}</p>{category.description && <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>{category.description}</p>}</div><button type="button" className="btn btn-secondary" onClick={() => edit(category)}><Edit3 size={15} aria-hidden="true" />編輯</button></div>)}</div>}
       </section>
     </div>
   );

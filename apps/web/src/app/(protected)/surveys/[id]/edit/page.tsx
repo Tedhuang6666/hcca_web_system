@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { GripVertical, Loader2 } from "lucide-react";
+import { GripVertical } from "lucide-react";
 import { surveysApi, orgsApi, usersApi, apiErrorMessage } from "@/lib/api";
 import type { SurveyQuestionBody, OrgRead } from "@/lib/api";
 import type { SurveyOut, SurveyQuestionOut, QuestionType, UserSummary } from "@/lib/types";
@@ -24,6 +24,7 @@ import {
   SurveyGridRowsEditor,
 } from "@/components/surveys/SurveyQuestionFields";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
+import { LoadingState } from "@/components/ui/LoadingState";
 
 const QUESTION_TYPES: { value: QuestionType; label: string }[] = [
   { value: "text", label: "簡答（單行）" },
@@ -875,9 +876,8 @@ export default function EditSurveyPage() {
 
   if (loading) {
     return (
-      <div className="py-20 text-center text-fg-muted!">
-        <Loader2 size={28} className="mx-auto mb-3 animate-spin text-accent-text!"  aria-label="載入中" />
-        <p className="text-sm">載入中…</p>
+      <div className="flex justify-center py-20">
+        <LoadingState title="正在載入問卷" compact />
       </div>
     );
   }

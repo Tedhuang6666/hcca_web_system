@@ -4,10 +4,11 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { toast } from "sonner";
-import { ExternalLink, Loader2 } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import AnimatedDownloadButton from "@/components/ui/AnimatedDownloadButton";
 import CopyButton from "@/components/ui/CopyButton";
 import Modal from "@/components/ui/Modal";
+import { LoadingState } from "@/components/ui/LoadingState";
 import {
   DndContext,
   KeyboardSensor,
@@ -1044,7 +1045,13 @@ function StatsView({
     }
   };
 
-  if (loading) return <div className="py-8 text-center text-sm text-fg-muted!">統計載入中…</div>;
+  if (loading) {
+    return (
+      <div className="flex justify-center py-8">
+        <LoadingState title="正在載入問卷統計" compact plain />
+      </div>
+    );
+  }
   if (!stats) return null;
 
   const questionsById = new Map(questions.map(question => [question.id, question]));
@@ -1689,9 +1696,8 @@ export default function SurveyDetailClient({
 
   if (loading) {
     return (
-      <div className="py-20 text-center text-fg-muted!">
-        <Loader2 size={28} className="mx-auto mb-3 animate-spin text-accent-text!"  aria-label="載入中" />
-        <p className="text-sm">載入中…</p>
+      <div className="flex justify-center py-20">
+        <LoadingState title="正在載入問卷" compact />
       </div>
     );
   }

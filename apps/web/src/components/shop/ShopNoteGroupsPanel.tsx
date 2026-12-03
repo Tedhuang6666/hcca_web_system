@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import { apiErrorMessage, shopApi } from "@/lib/api";
+import { LoadingState } from "@/components/ui/LoadingState";
 import type { ProductCategoryOut, ProductOut, ProductPurchaseRules, ShopTargetOut } from "@/lib/types";
 
 type ProductRules = { product: ProductOut; rules: ProductPurchaseRules };
@@ -139,7 +140,7 @@ export default function ShopNoteGroupsPanel() {
       <p>{catalogError}</p><button type="button" className="btn btn-secondary min-h-11" onClick={() => {
         setCatalogError(""); setAttempt((value) => value + 1);
       }}>重新載入商品目錄</button>
-    </div> : !catalog ? <p role="status">正在載入商品目錄…</p>
+    </div> : !catalog ? <LoadingState title="正在載入商品目錄" compact plain />
       : catalog.categories.length === 0 ? <p>尚未建立商品分類。</p>
         : <>
           <div className="grid gap-4 sm:grid-cols-2">
