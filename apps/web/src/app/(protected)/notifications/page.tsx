@@ -112,12 +112,7 @@ function NotificationCard({
 
   const card = (
     <div
-      className="flex items-start gap-3 px-4 py-3.5 transition-colors rounded-lg cursor-pointer"
-      style={{
-        background: n.is_read ? "transparent" : "var(--primary-dim)",
-        border: "1px solid var(--border)",
-        opacity: n.is_read ? 0.7 : 1,
-      }}
+      className={`flex items-start gap-3 rounded-lg border border-border! px-4 py-3.5 transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] ${n.is_read ? "bg-transparent opacity-70" : "bg-accent-soft!"}`}
       onClick={() => { if (!n.is_read) onRead(n.id); }}
       // 沒有連結時卡片本身就是「標為已讀」的操作，需要能用鍵盤觸發。
       {...(!safeInternalLink && !n.is_read
@@ -136,7 +131,7 @@ function NotificationCard({
 
       {/* 圖示 */}
       <div
-        className="w-9 h-9 rounded-lg flex-shrink-0 flex items-center justify-center"
+        className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg"
         style={{
           background: `color-mix(in srgb, ${meta.color} 12%, transparent)`,
           border: `1px solid color-mix(in srgb, ${meta.color} 30%, transparent)`,
@@ -149,25 +144,23 @@ function NotificationCard({
       <div className="flex-1 min-w-0">
         <div className="flex items-start justify-between gap-2">
           <p
-            className="text-sm leading-snug"
-            style={{ color: n.is_read ? "var(--text-muted)" : "var(--text-primary)", fontWeight: n.is_read ? 400 : 500 }}>
+            className={`min-w-0 break-words text-sm leading-snug ${n.is_read ? "font-normal text-fg-muted!" : "font-medium text-fg-primary!"}`}>
             {n.title}
           </p>
           {!n.is_read && (
-            <span className="w-2 h-2 rounded-full flex-shrink-0 mt-1.5"
-              style={{ background: "var(--primary)" }} aria-label="未讀" />
+            <span className="mt-1.5 h-2 w-2 flex-shrink-0 rounded-full bg-[var(--primary)]" aria-label="未讀" />
           )}
         </div>
         {n.body && (
-          <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>{n.body}</p>
+          <p className="mt-0.5 break-words text-xs text-fg-muted!">{n.body}</p>
         )}
-        <div className="flex items-center gap-2 mt-1">
+        <div className="mt-1 flex flex-wrap items-center gap-2">
           <span
             className="text-xs px-1.5 py-0.5 rounded"
             style={{ color: meta.color, background: `color-mix(in srgb, ${meta.color} 9%, transparent)` }}>
             {meta.label}
           </span>
-          <span className="text-xs" style={{ color: "var(--text-disabled)" }}>
+          <span className="text-xs text-fg-disabled!">
             {timeAgo(n.created_at, now)}
           </span>
         </div>
@@ -177,7 +170,7 @@ function NotificationCard({
 
   if (safeInternalLink) {
     return (
-      <Link href={safeInternalLink} className="block" style={{ textDecoration: "none" }}>
+      <Link href={safeInternalLink} className="block rounded-lg no-underline! focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]">
         {card}
       </Link>
     );
@@ -285,39 +278,36 @@ export default function NotificationsPage() {
     <div className="max-w-2xl mx-auto space-y-5">
 
       {/* 頁首 */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold" style={{ color: "var(--text-primary)" }}>
-            通知中心
+          <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold text-fg-primary!">
+            <span>通知中心</span>
             {unreadCount > 0 && (
               <span
-                className="ml-2 text-xs px-2 py-0.5 rounded-full font-medium"
-                style={{ background: "var(--primary-dim)", color: "var(--primary-text)", border: "1px solid var(--info-border)" }}>
+                className="rounded-full border border-[var(--info-border)] bg-accent-soft! px-2 py-0.5 text-xs font-medium text-accent-text!">
                 {unreadCount} 未讀
               </span>
             )}
           </h1>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-        <Link
-          href="/settings/notifications"
-          className="px-4 py-2 rounded-lg text-sm font-medium transition-[color,background-color,border-color,opacity,box-shadow,transform] hover:opacity-80"
-          style={{ color: "var(--text-secondary)", border: "1px solid var(--border)", textDecoration: "none" }}>
-          偏好設定
-        </Link>
-        {unreadCount > 0 && (
-          <button
-            onClick={handleReadAll}
-            className="px-4 py-2 rounded-lg text-sm font-medium transition-[color,background-color,border-color,opacity,box-shadow,transform] hover:opacity-80"
-            style={{ background: "var(--primary-dim)", color: "var(--primary-text)", border: "1px solid var(--border-strong)" }}>
-            全部標為已讀
-          </button>
-        )}
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Link
+            href="/settings/notifications"
+            className="flex min-h-11 w-full items-center justify-center rounded-lg border border-border! px-4 py-2 text-sm font-medium text-fg-secondary! no-underline! transition-colors hover:bg-[var(--bg-hover)] sm:w-auto">
+            偏好設定
+          </Link>
+          {unreadCount > 0 && (
+            <button
+              onClick={handleReadAll}
+              className="min-h-11 w-full rounded-lg border border-border-strong! bg-accent-soft! px-4 py-2 text-sm font-medium text-accent-text! transition-colors hover:opacity-80 sm:w-auto">
+              全部標為已讀
+            </button>
+          )}
         </div>
       </div>
 
       {/* 篩選 */}
-      <div className="flex gap-1 p-1 rounded-lg" style={{ background: "var(--bg-surface)", border: "1px solid var(--border)" }}>
+      <div className="flex gap-1 rounded-lg border border-border! bg-surface! p-1">
         {[
           { key: false, label: `全部${items.length > 0 ? ` (${items.length})` : ""}` },
           { key: true,  label: `未讀${unreadCount > 0 ? ` (${unreadCount})` : ""}` },
@@ -325,10 +315,9 @@ export default function NotificationsPage() {
           <button
             key={String(key)}
             onClick={() => setUnreadOnly(key)}
-            className="flex-1 px-3 py-1.5 rounded-md text-xs font-medium transition-[color,background-color,border-color,opacity,box-shadow,transform]"
-            style={unreadOnly === key
-              ? { background: "var(--primary-dim)", border: "1px solid var(--border-strong)", color: "var(--primary-text)" }
-              : { color: "var(--text-secondary)" }}>
+            className={`min-h-11 flex-1 rounded-md border px-3 text-xs font-medium transition-colors ${unreadOnly === key
+              ? "border-border-strong! bg-accent-soft! text-accent-text!"
+              : "border-transparent text-fg-secondary! hover:bg-[var(--bg-hover)]"}`}>
             {label}
           </button>
         ))}
@@ -337,11 +326,11 @@ export default function NotificationsPage() {
       <div className="card p-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
           <label className="space-y-1.5">
-            <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>起始日期</span>
+            <span className="text-xs font-medium text-fg-muted!">起始日期</span>
             <input className="input" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
           </label>
           <label className="space-y-1.5">
-            <span className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>結束日期</span>
+            <span className="text-xs font-medium text-fg-muted!">結束日期</span>
             <input className="input" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
           </label>
           <div className="flex items-end">
@@ -362,10 +351,10 @@ export default function NotificationsPage() {
       {loading ? (
         <ListPageSkeleton rows={5} showHeader={false} showFilters={false} />
       ) : loadError ? (
-        <div className="flex flex-col items-center py-20 gap-4" style={{ color: "var(--text-muted)" }}
+        <div className="flex flex-col items-center gap-4 py-20 text-fg-muted!"
           role="alert" aria-live="assertive">
           <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="1.5" className="opacity-40" style={{ color: "var(--danger)" }} aria-hidden="true">
+            strokeWidth="1.5" className="text-danger! opacity-40" aria-hidden="true">
             <circle cx="12" cy="12" r="10" />
             <line x1="12" y1="8" x2="12" y2="12" />
             <line x1="12" y1="16" x2="12.01" y2="16" />
@@ -373,8 +362,7 @@ export default function NotificationsPage() {
           <p className="text-sm">載入通知失敗，請稍後再試</p>
           <button
             onClick={fetchAll}
-            className="btn btn-ghost text-sm px-5"
-            style={{ border: "1px solid var(--border-strong)" }}>
+            className="btn btn-ghost border! border-border-strong! px-5 text-sm">
             重新載入
           </button>
         </div>
