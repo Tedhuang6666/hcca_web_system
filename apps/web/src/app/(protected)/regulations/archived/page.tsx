@@ -39,76 +39,68 @@ export default function ArchivedRegulationsPage() {
   }, [regs, category, search]);
 
   return (
-    <div className="app-page-width space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+    <div className="app-page-width space-y-6">
+      <header className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
           <Link
             href="/regulations"
-            className="inline-flex items-center gap-1 text-xs mb-2 hover:underline"
-            style={{ color: "var(--text-muted)" }}
+            className="mb-3 inline-flex min-h-11 items-center gap-2 text-sm text-fg-muted underline-offset-4 hover:text-fg-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
           >
-            <ArrowLeft size={12} aria-hidden /> 回到法規列表
+            <ArrowLeft size={16} aria-hidden /> 回到法規列表
           </Link>
-          <div className="flex items-center gap-2">
-            <Archive size={18} aria-hidden style={{ color: "var(--text-muted)" }} />
-            <h1 className="text-xl font-semibold" style={{ color: "var(--text-primary)" }}>
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-elevated text-fg-muted ring-1 ring-inset ring-border">
+              <Archive size={20} aria-hidden />
+            </span>
+            <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight text-fg-primary sm:text-3xl">
               廢止法規
             </h1>
           </div>
         </div>
-      </div>
+      </header>
 
       {/* 搜尋 + 分類 */}
-      <div className="card p-4 flex flex-col gap-3">
-        <div className="relative w-full">
+      <section className="card grid min-w-0 gap-4 p-4 sm:p-5 xl:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.2fr)] xl:items-center">
+        <div className="relative min-w-0">
           <Search
-            size={14}
+            size={16}
             aria-hidden
-            className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            style={{ color: "var(--text-muted)" }}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-muted"
           />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="搜尋廢止法規…"
-            className="input pl-11 w-full min-w-0"
+            className="input min-h-11 w-full min-w-0 pl-11"
             aria-label="搜尋廢止法規"
           />
         </div>
-        <div className="flex w-full flex-wrap gap-1.5" role="group" aria-label="法規分類篩選">
+        <div className="flex min-w-0 flex-wrap gap-2" role="group" aria-label="法規分類篩選">
           {CATEGORIES.map(({ key, label }) => {
             const active = category === key;
             return (
               <button
                 key={key}
+                type="button"
                 aria-pressed={active}
                 onClick={() => setCategory(key)}
-                className="px-3 py-1.5 rounded-full text-xs font-medium transition-[color,background-color,border-color,opacity,box-shadow,transform] whitespace-nowrap cursor-pointer hover:opacity-80"
-                style={
+                className={`min-h-11 cursor-pointer whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text ${
                   active
-                    ? {
-                        background: "var(--primary-dim)",
-                        color: "var(--primary-text)",
-                        border: "1px solid var(--border-strong)",
-                      }
-                    : {
-                        color: "var(--text-muted)",
-                        border: "1px solid var(--border)",
-                        background: "var(--bg-surface)",
-                      }
-                }
+                    ? "border-border-strong bg-accent-soft text-accent-text"
+                    : "border-border bg-surface text-fg-muted hover:bg-elevated hover:text-fg-primary"
+                }`}
               >
                 {label}
               </button>
             );
           })}
         </div>
-      </div>
+      </section>
 
       {!loading && displayed.length > 0 && (
-        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-          共 {displayed.length} 部廢止法規
+        <p className="text-sm text-fg-muted" role="status" aria-live="polite">
+          共 <span className="font-semibold tabular-nums text-fg-primary">{displayed.length}</span> 部廢止法規
         </p>
       )}
 
@@ -129,47 +121,34 @@ export default function ArchivedRegulationsPage() {
           }
         />
       ) : (
-        <ul className="space-y-2 list-none p-0 m-0">
+        <ul className="m-0 list-none space-y-3 p-0">
           {displayed.map((reg) => (
             <li key={reg.id}>
               <Link
                 href={regulationHref(reg)}
-                className="card card-hover flex flex-col gap-2 p-4"
-                style={{ textDecoration: "none", opacity: 0.85 }}
+                className="card card-hover group grid min-w-0 gap-4 p-4 no-underline transition-colors sm:p-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3
-                        className="text-sm font-semibold"
-                        style={{ color: "var(--text-primary)", textDecoration: "line-through" }}
-                      >
-                        {reg.title}
-                      </h3>
-                      <RegulationCategoryBadge category={reg.category} />
-                      <span
-                        className="badge"
-                        style={{
-                          color: "var(--text-muted)",
-                          background: "var(--bg-elevated)",
-                          borderColor: "var(--border)",
-                        }}
-                      >
-                        v{reg.version}
-                      </span>
-                    </div>
+                <div className="min-w-0">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+                    <h2 className="min-w-0 break-words text-sm font-semibold text-fg-primary group-hover:text-accent-text sm:text-base">
+                      {reg.title}
+                    </h2>
+                    <RegulationCategoryBadge category={reg.category} />
+                    <span className="badge shrink-0 border border-border bg-elevated text-fg-muted">
+                      v{reg.version}
+                    </span>
                   </div>
+                </div>
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted md:justify-end md:text-right">
                   {reg.repealed_date && (
-                    <span className="text-xs flex-shrink-0" style={{ color: "var(--text-muted)" }}>
-                      廢止於 {new Date(reg.repealed_date).toLocaleDateString("zh-TW")}
+                    <span>廢止於 {new Date(reg.repealed_date).toLocaleDateString("zh-TW")}</span>
+                  )}
+                  {reg.published_at && (
+                    <span className="text-fg-disabled">
+                      原發布日：{new Date(reg.published_at).toLocaleDateString("zh-TW")}
                     </span>
                   )}
                 </div>
-                {reg.published_at && (
-                  <p className="text-xs" style={{ color: "var(--text-disabled)" }}>
-                    原發布日：{new Date(reg.published_at).toLocaleDateString("zh-TW")}
-                  </p>
-                )}
               </Link>
             </li>
           ))}
