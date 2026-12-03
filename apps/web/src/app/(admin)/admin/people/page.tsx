@@ -95,28 +95,34 @@ function classLabel(item: SchoolClassListItem | { academic_year?: number | null;
 }
 
 function roleTone(kind: PersonAffiliationKind) {
-  if (kind === "class_member") return "#2563eb";
-  if (kind === "class_role") return "#0f766e";
-  if (kind === "org_position") return "#b45309";
-  return "#64748b";
+  if (kind === "class_member") {
+    return { marker: "bg-[var(--primary)]", badge: "bg-[var(--primary-dim)] text-[var(--primary-text)]" };
+  }
+  if (kind === "class_role") {
+    return { marker: "bg-[var(--success)]", badge: "bg-[var(--success-dim)] text-[var(--success)]" };
+  }
+  if (kind === "org_position") {
+    return { marker: "bg-[var(--warning)]", badge: "bg-[var(--warning-dim)] text-[var(--warning)]" };
+  }
+  return { marker: "bg-[var(--text-muted)]", badge: "bg-[var(--bg-elevated)] text-[var(--text-secondary)]" };
 }
 
 function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  const { className, ...inputProps } = props;
   return (
     <input
-      {...props}
-      className={`input ${props.className ?? ""}`}
-      style={{ color: "var(--text-primary)", ...props.style }}
+      {...inputProps}
+      className={`input !text-[var(--text-primary)] ${className ?? ""}`}
     />
   );
 }
 
 function SelectInput(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
+  const { className, ...selectProps } = props;
   return (
     <select
-      {...props}
-      className={`input ${props.className ?? ""}`}
-      style={{ color: "var(--text-primary)", ...props.style }}
+      {...selectProps}
+      className={`input !text-[var(--text-primary)] ${className ?? ""}`}
     />
   );
 }
@@ -129,7 +135,7 @@ function Panel({
   className?: string;
 }) {
   return (
-    <section className={`rounded-md ${className}`} style={{ border: "1px solid var(--border)" }}>
+    <section className={`rounded-md border border-[var(--border)] ${className}`}>
       {children}
     </section>
   );
@@ -148,15 +154,18 @@ function IconButton({
   title?: string;
   tone?: "neutral" | "primary" | "danger";
 }) {
-  const color = tone === "primary" ? "var(--primary)" : tone === "danger" ? "var(--danger)" : "var(--text-secondary)";
+  const toneClass = tone === "primary"
+    ? "text-[var(--primary)]"
+    : tone === "danger"
+      ? "text-[var(--danger)]"
+      : "text-[var(--text-secondary)]";
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
       title={title}
-      className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-      style={{ border: "1px solid var(--border)", color }}
+      className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-[var(--border)] px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent ${toneClass}`}
     >
       {children}
     </button>
@@ -371,8 +380,7 @@ function PersonDirectoryPanel() {
               type="button"
               aria-pressed={directoryView === view}
               onClick={() => { setMobileDetailOpen(false); setDirectoryView(view); }}
-              className="min-h-11 shrink-0 rounded-lg px-4 text-sm font-medium border! border-border!"
-              style={{ color: directoryView === view ? "var(--primary-text)" : "var(--text-muted)", background: directoryView === view ? "var(--primary-dim)" : "var(--bg-surface)" }}
+              className={`min-h-11 shrink-0 rounded-lg border px-4 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] ${directoryView === view ? "border-[var(--primary)] bg-[var(--primary-dim)] text-[var(--primary-text)]" : "border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"}`}
             >
               {label}
             </button>
@@ -382,7 +390,7 @@ function PersonDirectoryPanel() {
 
       {directoryView === "people" ? (
         <>
-      <details className={`${showingPersonDetail ? "hidden xl:block" : ""} rounded-lg border px-3`} style={{ borderColor: "var(--border)" }}>
+      <details className={`${showingPersonDetail ? "hidden xl:block" : ""} rounded-lg border border-[var(--border)] px-3`}>
         <summary className="min-h-11 cursor-pointer py-3 text-xs text-fg-muted!">名冊統計</summary>
       <div className="grid grid-cols-2 gap-2 pb-3 md:grid-cols-3 xl:grid-cols-5">
         <Stat icon={<UsersRound size={15} />} label="平台帳號" value={stats?.account_count ?? null} />
@@ -414,8 +422,7 @@ function PersonDirectoryPanel() {
               <button
                 type="button"
                 onClick={() => setFilterOpen((v) => !v)}
-                className="md:hidden inline-flex min-h-11 flex-shrink-0 items-center gap-1 rounded-md px-2.5 py-2 text-xs font-medium border! border-border!"
-                style={{ color: (status || classId) ? "var(--primary-text)" : "var(--text-muted)", background: (status || classId) ? "var(--primary-dim)" : "transparent" }}
+                className={`md:hidden inline-flex min-h-11 flex-shrink-0 items-center gap-1 rounded-md border border-[var(--border)] px-2.5 py-2 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] ${(status || classId) ? "bg-[var(--primary-dim)] text-[var(--primary-text)]" : "bg-transparent text-[var(--text-muted)]"}`}
                 aria-expanded={filterOpen}
               >
                 <SlidersHorizontal size={13} />
@@ -459,8 +466,7 @@ function PersonDirectoryPanel() {
                   type="button"
                   onClick={() => openPerson(person.id)}
                   aria-current={selectedId === person.id ? "true" : undefined}
-                  className="w-full cursor-pointer px-4 py-3 text-left transition-colors border-b! border-b-border!"
-                  style={{ background: selectedId === person.id ? "var(--primary-dim)" : "transparent" }}
+                  className={`w-full cursor-pointer border-b border-[var(--border)] px-4 py-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] ${selectedId === person.id ? "bg-[var(--primary-dim)]" : "bg-transparent hover:bg-[var(--bg-hover)]"}`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -788,7 +794,7 @@ function PersonDetailPanel({
               ))}
             </SelectInput>
           </label>
-          <label className={`text-xs ${styles.fullRow}`} style={{ color: "var(--text-muted)" }}>
+          <label className={`text-xs text-[var(--text-muted)] ${styles.fullRow}`}>
             管理備註
             <textarea className="input mt-1 min-h-20 w-full resize-y" value={edit.note} onChange={(event) => setEdit({ ...edit, note: event.target.value })} placeholder="人員管理備註" />
           </label>
@@ -935,16 +941,16 @@ function AffiliationRow({
       toast.error(errorMessage(error, isClassMembership ? "轉出分班失敗" : "結束身分失敗"));
     } finally { setEnding(false); }
   };
-  const color = roleTone(item.kind);
+  const tone = roleTone(item.kind);
   return (
-    <div className="grid grid-cols-1 gap-3 px-4 py-3 md:grid-cols-[1fr_auto] border-b! border-b-border!" style={{ opacity: muted ? 0.7 : 1 }}>
+    <div className={`grid grid-cols-1 gap-3 border-b border-[var(--border)] px-4 py-3 md:grid-cols-[1fr_auto] ${muted ? "opacity-70" : ""}`}>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="h-2 w-2 rounded-full" style={{ background: color }} />
+          <span className={`h-2 w-2 rounded-full ${tone.marker}`} />
           <p className="text-sm font-semibold text-fg-primary!">
             {item.title ?? item.position_name ?? item.role_key ?? KIND_LABEL[item.kind]}
           </p>
-          <span className="rounded px-1.5 py-0.5 text-xs" style={{ background: `color-mix(in srgb, ${color} 9%, transparent)`, color }}>
+          <span className={`rounded px-1.5 py-0.5 text-xs ${tone.badge}`}>
             {KIND_LABEL[item.kind]}
           </span>
           {item.status === "pending_user" && (
@@ -1201,8 +1207,7 @@ function AffiliationDialog({
               key={item}
               type="button"
               onClick={() => setKind(item)}
-              className="cursor-pointer rounded-md px-2 py-2 text-xs font-medium transition-colors"
-              style={kind === item ? { background: "var(--primary-dim)", color: "var(--primary-text)" } : { border: "1px solid var(--border)", color: "var(--text-secondary)" }}
+              className={`min-h-11 w-full cursor-pointer rounded-md border px-2 py-2 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] ${kind === item ? "border-[var(--primary)] bg-[var(--primary-dim)] text-[var(--primary-text)]" : "border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"}`}
             >
               {KIND_LABEL[item]}
             </button>
