@@ -44,6 +44,7 @@ export default function MerchandiseSubmissionsAdminPage() {
   const projectTitle = searchParams.get("project_title")?.slice(0, 200) ?? "";
   const projectStepId = searchParams.get("project_step_id") ?? "";
   const isWinnerEmailAction = searchParams.get("project_action") === "winner_email";
+  const isModelTryoutEmailAction = searchParams.get("project_action") === "model_tryout_email";
   const { can, isReady: permissionsReady } = usePermissions();
   const canManageSubmissions =
     can("merchandise_submission:manage") || can("shop:manage");
@@ -67,7 +68,7 @@ export default function MerchandiseSubmissionsAdminPage() {
   const [reviewUserQuery, setReviewUserQuery] = useState("");
   const [reviewStatus, setReviewStatus] = useState<
     VotingSubmission["status"] | ""
-  >(() => isWinnerEmailAction ? "approved" : "");
+  >(() => isWinnerEmailAction || isModelTryoutEmailAction ? "approved" : "");
   const [loading, setLoading] = useState(true);
   const [savingSettings, setSavingSettings] = useState(false);
   const load = useCallback(async ({ showLoading = true }: { showLoading?: boolean } = {}) => {
@@ -127,7 +128,7 @@ export default function MerchandiseSubmissionsAdminPage() {
   const emailFilteredSubmitters = async () => {
     setEmailing(true);
     try {
-      const isWinnerList = reviewStatus === "approved";
+      const isWinnerList = reviewStatus === "approved" || isModelTryoutEmailAction;
       const recipients = isWinnerList
         ? await emailApi.recipientSources("merchandise_winners", {
             item_id: reviewItemId || undefined,
@@ -155,14 +156,35 @@ export default function MerchandiseSubmissionsAdminPage() {
       if (recipients.length === 0) {
         throw new Error(isWinnerList ? "目前篩選沒有可寄送的中選者。" : "目前篩選沒有可寄送的投稿者。");
       }
-      const variableKey = isWinnerList ? "中選品項" : "投稿品項";
+      const variableKey = isModelTryoutEmailAction
+        ? "投稿品項"
+        : isWinnerList ? "中選品項" : "投稿品項";
       const draft = buildSurveyEmailDraft(
-        "校商投稿",
+        isModelTryoutEmailAction ? "模特兒試鏡通知" : "校商投稿",
         recipients,
         [],
         [{ key: variableKey, label: variableKey }],
-        "感謝您參與校商投稿。",
+        isModelTryoutEmailAction
+          ? "邀請您參加所投稿品項的模特兒試鏡，時間與地點將另行通知。"
+          : "感謝您參與校商投稿。",
       );
+      if (isModelTryoutEmailAction) {
+        const templates = await emailApi.listTemplates().catch((error) => {
+          toast.error(apiErrorMessage(error, "無法載入範本，將使用預設試鏡通知內容"));
+          return [];
+        });
+        const template = templates.find((item) =>
+          item.name === "模特兒試鏡通知"
+          && (item.content as { integration?: { recipient_source?: unknown } })
+            .integration?.recipient_source === "merchandise_winners",
+        );
+        if (template) {
+          const content = template.content as { subject?: unknown; heading?: unknown; body?: unknown };
+          if (typeof content.subject === "string") draft.subject = content.subject;
+          if (typeof content.heading === "string") draft.heading = content.heading;
+          if (typeof content.body === "string") draft.body = content.body;
+        }
+      }
       draft.recipients = {
         user_ids: recipients.flatMap((recipient) => recipient.user_id ? [recipient.user_id] : []),
         position_ids: [],
@@ -794,6 +816,7 @@ export default function MerchandiseSubmissionsAdminPage() {
               <FieldCaption>目前狀態</FieldCaption>
               <select
                 value={reviewStatus}
+                disabled={isModelTryoutEmailAction}
                 onChange={(event) =>
                   setReviewStatus(
                     event.target.value as
@@ -813,6 +836,9 @@ export default function MerchandiseSubmissionsAdminPage() {
                   </option>
                 ))}
               </select>
+              {isModelTryoutEmailAction && (
+                <span className="mt-1 block text-xs text-fg-muted!">試鏡通知只寄給已採用投稿者。</span>
+              )}
             </label>
             <div className="flex items-end">
               <button
@@ -822,7 +848,7 @@ export default function MerchandiseSubmissionsAdminPage() {
                 onClick={() => {
                   setReviewItemId("");
                   setReviewUserQuery("");
-                  setReviewStatus("");
+                  setReviewStatus(isModelTryoutEmailAction ? "approved" : "");
                 }}
               >
                 清除篩選

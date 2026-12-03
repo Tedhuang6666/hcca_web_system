@@ -28,6 +28,7 @@ _SALE_STEPS: tuple[tuple[str, str | None], ...] = (
     ("確認班級收款", "class_payments"),
     ("連結活動預算", "budget_node"),
     ("發放與結算", None),
+    ("收入入帳", None),
 )
 
 # 前五個鍵與 ProjectType 相同，是各類型的預設流程。
@@ -49,6 +50,7 @@ FLOWS: dict[str, Flow] = {
         (
             ("建立報名問卷", "survey"),
             ("發布活動公告", "announcement"),
+            ("人工審核報名名單", None),
             ("寄報名成功與繳費通知", "survey_email"),
             ("活動前提醒", "calendar_email"),
             ("連結活動預算", "budget_node"),
@@ -116,6 +118,7 @@ FLOWS: dict[str, Flow] = {
         (
             ("建立徵稿或投票問卷", "survey"),
             ("寄投稿中選通知", "merchandise_winners_email"),
+            ("寄模特兒試鏡通知", "merchandise_tryout_email"),
             *_SALE_STEPS,
         ),
     ),

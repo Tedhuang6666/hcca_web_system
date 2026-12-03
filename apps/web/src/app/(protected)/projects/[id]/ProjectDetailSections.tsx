@@ -88,6 +88,7 @@ const ACTION_LABEL: Record<string, string> = {
   calendar_sync: "同步行事曆",
   survey_email: "選收件人並寫信",
   merchandise_winners_email: "寄投稿中選通知",
+  merchandise_tryout_email: "寄模特兒試鏡通知",
   survey_positions: "指派職位",
   document_email: "產生通知信",
   calendar_email: "產生提醒信",

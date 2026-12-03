@@ -163,9 +163,58 @@ function templateSubject(content: EmailTemplateOut["content"]): string {
   return typeof subject === "string" && subject ? subject : "無預設主旨";
 }
 
+function starterIdForTemplate(template: EmailTemplateOut): string | null {
+  const integration = (template.content as TemplateContent).integration;
+  const source = integration?.recipient_source;
+  return STARTER_TEMPLATES.find((starter) =>
+    starter.name === template.name && starter.source === source,
+  )?.id ?? null;
+}
+
+function starterTemplatePayload(
+  starter: StarterTemplate,
+  visibility: EmailResourceVisibility,
+  orgId: string,
+) {
+  const variableDefinitions = starter.variables.map((key) => ({
+    key,
+    label: starter.variableMapping?.[key] ?? key,
+    required: false,
+    default_value: "",
+  }));
+  return {
+    name: starter.name,
+    description: starter.description,
+    visibility,
+    org_id: visibility === "org" ? orgId : null,
+    content: {
+      subject: starter.subject,
+      heading: "",
+      body: starter.body,
+      banner_image_url: "",
+      banner_image_alt: "",
+      card_rows: [],
+      cta_label: "",
+      cta_url: "",
+      buttons: [],
+      blocks: [],
+      recipients: {
+        user_ids: [], position_ids: [], org_ids: [], external_emails: [],
+        include_all: false, include_school: false,
+      },
+      integration: {
+        recipient_source: starter.source,
+        variable_mapping: variableDefinitions.map(({ key, label }) => ({ key, label })),
+      },
+    },
+    variable_definitions: variableDefinitions,
+  };
+}
+
 export default function EmailTemplatesPage() {
   const orgs = useOrgOptions();
   const [rows, setRows] = useState<EmailTemplateOut[]>([]);
+  const [templatesReady, setTemplatesReady] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [subject, setSubject] = useState("");
@@ -180,8 +229,14 @@ export default function EmailTemplatesPage() {
   const load = () =>
     emailApi
       .listTemplates()
-      .then(setRows)
-      .catch((e) => toast.error(apiErrorMessage(e, "載入範本失敗")));
+      .then((items) => {
+        setRows(items);
+        setTemplatesReady(true);
+      })
+      .catch((e) => {
+        setTemplatesReady(false);
+        toast.error(apiErrorMessage(e, "載入範本失敗"));
+      });
 
   useEffect(() => {
     void load();
@@ -214,6 +269,37 @@ export default function EmailTemplatesPage() {
       required: false,
       default_value: "",
     })));
+  };
+
+  const existingStarterIds = new Set(
+    rows
+      .filter((row) => row.visibility === visibility && (visibility !== "org" || row.org_id === orgId))
+      .map(starterIdForTemplate)
+      .filter((id): id is string => Boolean(id)),
+  );
+  const missingStarters = STARTER_TEMPLATES.filter((starter) => !existingStarterIds.has(starter.id));
+
+  const createMissingStarters = async () => {
+    if (!templatesReady || busy) return;
+    if (visibility === "org" && !orgId) return toast.error("請先選擇共享組織");
+    if (missingStarters.length === 0) return toast.info("常用範本都已建立");
+    setBusy(true);
+    let createdCount = 0;
+    try {
+      for (const starter of missingStarters) {
+        const created = await emailApi.createTemplate(
+          starterTemplatePayload(starter, visibility, orgId),
+        );
+        setRows((current) => [...current, created]);
+        createdCount += 1;
+      }
+      toast.success(`已建立 ${createdCount} 個常用範本`);
+    } catch (error) {
+      await load();
+      toast.error(`已建立 ${createdCount} 個範本，其餘建立失敗：${apiErrorMessage(error, "請重試")}`);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const updateVariable = (index: number, patch: Partial<VariableDefinition>) => {
@@ -367,6 +453,19 @@ export default function EmailTemplatesPage() {
               </select>
             </label>
           )}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border! p-3">
+          <p className="text-xs text-fg-secondary!">
+            一次建立尚未匯入的 {missingStarters.length} 種常用範本，使用上方選擇的分享方式。
+          </p>
+          <button
+            type="button"
+            className="btn btn-secondary min-h-11"
+            disabled={busy || !templatesReady || (visibility === "org" && !orgId)}
+            onClick={() => void createMissingStarters()}
+          >
+            {!templatesReady ? "載入範本中…" : busy ? "建立中…" : "建立尚未匯入的常用範本"}
+          </button>
         </div>
         <button type="button" className="btn btn-primary min-h-11" disabled={busy} onClick={() => void create()}>
           {busy ? "建立中…" : "建立範本"}

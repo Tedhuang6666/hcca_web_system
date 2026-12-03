@@ -149,6 +149,11 @@ export default function ProjectDetailPage() {
             project_step_id: step.id,
             project_action: "winner_email",
           }));
+        case "merchandise_tryout_email":
+          return go(projectContextHref("/merchandise-submissions/admin", {
+            project_step_id: step.id,
+            project_action: "model_tryout_email",
+          }));
         case "payment_reminder":
         case "class_payments":
           return go("/shop/council-orders");
