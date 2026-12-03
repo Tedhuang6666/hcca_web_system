@@ -4,30 +4,31 @@ import { PetitionStatusBadge } from "@/components/ui/StatusBadge";
 export function PetitionConfidentialBlocked({ item }: { item: PetitionCaseOut }) {
   return (
     <section
-      className="rounded-lg p-5 space-y-4"
+      className="space-y-4 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-dim)] p-4 sm:p-5"
       role="status"
       aria-live="polite"
-      style={{ background: "var(--warning-dim)", border: "1px solid var(--warning-border)" }}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-sm" style={{ color: "var(--text-muted)" }}>案件 #{item.case_number}</p>
-          <h2 className="text-lg font-semibold mt-1" style={{ color: "var(--text-primary)" }}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <p className="wrap-anywhere text-sm text-[var(--text-muted)]">案件 #{item.case_number}</p>
+          <h2 className="mt-1 break-words text-lg font-semibold text-[var(--text-primary)]">
             此案件已被設為密件
           </h2>
         </div>
-        <PetitionStatusBadge status={item.status} />
+        <div className="self-start">
+          <PetitionStatusBadge status={item.status} />
+        </div>
       </div>
-      <p className="text-sm leading-6" style={{ color: "var(--text-secondary)" }}>
+      <p className="break-words text-sm leading-6 text-[var(--text-secondary)]">
         你可以確認此案件存在，但目前沒有查看案件內容的權限。
       </p>
-      <div className="rounded-lg p-4 space-y-1" style={{ background: "var(--bg-surface)", border: "1px solid var(--warning-border)" }}>
-        <p className="text-xs font-medium" style={{ color: "var(--warning)" }}>設為密件的原因</p>
-        <p className="text-sm whitespace-pre-wrap leading-6" style={{ color: "var(--text-primary)" }}>
+      <div className="space-y-1 rounded-lg border border-[var(--warning-border)] bg-[var(--bg-surface)] p-4">
+        <p className="text-xs font-medium text-[var(--warning)]">設為密件的原因</p>
+        <p className="break-words whitespace-pre-wrap text-sm leading-6 text-[var(--text-primary)]">
           {item.confidential_reason || "未提供密件原因。"}
         </p>
       </div>
-      <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+      <p className="text-xs text-[var(--text-muted)]">
         完整內容僅陳情人本人、該案指派承辦人與網站擁有者可查看。
       </p>
     </section>
