@@ -62,15 +62,14 @@ function WidgetCard({ widget }: { widget: DashboardWidget }) {
   return (
     <section
       aria-labelledby={`widget-${widget.key}`}
-      className="dashboard-widget card overflow-hidden flex flex-col"
+      className="dashboard-widget card min-w-0 overflow-hidden flex flex-col"
     >
       <header
-        className="px-5 py-4 flex items-center justify-between gap-3"
-        style={{ borderBottom: "1px solid var(--border)" }}
+        className="flex min-w-0 items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-4 sm:px-5"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div
-            className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
+            className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-lg border"
             style={{
               background: severity.bg,
               color: severity.color,
@@ -83,13 +82,12 @@ function WidgetCard({ widget }: { widget: DashboardWidget }) {
           <div className="min-w-0">
             <h2
               id={`widget-${widget.key}`}
-              className="text-sm font-semibold truncate"
-              style={{ color: "var(--text-primary)" }}
+              className="wrap-break-word text-sm font-semibold text-[var(--text-primary)]"
             >
               {widget.title}
             </h2>
             {widget.summary && (
-              <p className="text-xs truncate mt-0.5" style={{ color: "var(--text-muted)" }}>
+              <p className="mt-0.5 wrap-break-word text-xs text-[var(--text-muted)]">
                 {widget.summary}
               </p>
             )}
@@ -97,8 +95,7 @@ function WidgetCard({ widget }: { widget: DashboardWidget }) {
               {widget.priority_reasons.slice(0, 1).map((reason) => (
                 <span
                   key={reason}
-                  className="rounded px-1.5 py-0.5 text-xs"
-                  style={{ color: "var(--text-secondary)", background: "var(--bg-hover)" }}
+                  className="max-w-full wrap-break-word rounded bg-[var(--bg-hover)] px-1.5 py-0.5 text-xs text-[var(--text-secondary)]"
                 >
                   {reason}
                 </span>
@@ -119,23 +116,17 @@ function WidgetCard({ widget }: { widget: DashboardWidget }) {
       {widget.items.length > 0 && (
         <ul className="flex-1">
           {widget.items.map((item, itemIndex) => (
-            <li
-              key={`${widget.key}-${itemIndex}`}
-              style={itemIndex < widget.items.length - 1
-                ? { borderBottom: "1px solid var(--border)" }
-                : {}}
-            >
+            <li key={`${widget.key}-${itemIndex}`} className="border-b border-[var(--border)] last:border-b-0">
               {item.href ? (
                 <Link
                   href={item.href}
-                  className="dashboard-widget-row flex items-center gap-3 px-5 py-3"
-                  style={{ textDecoration: "none" }}
+                  className="dashboard-widget-row flex min-h-11 items-center gap-3 px-4 py-3 no-underline sm:px-5"
                 >
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm truncate" style={{ color: "var(--text-primary)" }}>
+                  <div className="min-w-0 flex-1">
+                    <p className="wrap-break-word text-sm text-[var(--text-primary)]">
                       {item.title}
                     </p>
-                    <div className="flex items-center gap-2 mt-0.5">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                       {item.badge && (
                         <span
                           className="text-xs px-1.5 py-0.5 rounded font-medium"
@@ -149,33 +140,33 @@ function WidgetCard({ widget }: { widget: DashboardWidget }) {
                         </span>
                       )}
                       {item.subtitle && (
-                        <span className="text-xs truncate" style={{ color: "var(--text-muted)" }}>
+                        <span className="min-w-0 wrap-break-word text-xs text-[var(--text-muted)]">
                           {item.subtitle}
                         </span>
                       )}
                       {item.timestamp && (
-                        <span
-                          className="text-xs flex-shrink-0 ml-auto"
-                          style={{ color: "var(--text-disabled)" }}
-                        >
+                        <span className="ml-auto flex-shrink-0 text-xs text-[var(--text-disabled)]">
                           {formatDate(item.timestamp)}
                         </span>
                       )}
                     </div>
                     {item.recommended_action && (
                       <p
-                        className="mt-1 truncate text-xs"
-                        style={{ color: "var(--text-muted)" }}
+                        className="mt-1 wrap-break-word text-xs text-[var(--text-muted)]"
                       >
                         {item.recommended_action}
                       </p>
                     )}
                   </div>
-                  <ChevronRight size={14} aria-hidden={true} style={{ color: "var(--text-disabled)" }} />
+                  <ChevronRight
+                    className="flex-shrink-0 text-[var(--text-disabled)]"
+                    size={14}
+                    aria-hidden={true}
+                  />
                 </Link>
               ) : (
-                <div className="flex items-center gap-3 px-5 py-3">
-                  <p className="text-sm flex-1 truncate" style={{ color: "var(--text-primary)" }}>
+                <div className="flex items-center gap-3 px-4 py-3 sm:px-5">
+                  <p className="min-w-0 flex-1 wrap-break-word text-sm text-[var(--text-primary)]">
                     {item.title}
                   </p>
                 </div>
@@ -188,12 +179,7 @@ function WidgetCard({ widget }: { widget: DashboardWidget }) {
       {widget.href && (
         <Link
           href={widget.href}
-          className="dashboard-widget-footer px-5 py-2.5 text-xs font-medium flex items-center justify-end gap-1"
-          style={{
-            color: "var(--primary-text)",
-            borderTop: "1px solid var(--border)",
-            textDecoration: "none",
-          }}
+          className="dashboard-widget-footer flex min-h-11 items-center justify-end gap-1 border-t border-[var(--border)] px-4 py-2.5 text-xs font-medium text-[var(--primary-text)] no-underline sm:px-5"
         >
           查看全部 <ChevronRight size={12} aria-hidden={true} />
         </Link>
