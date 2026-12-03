@@ -144,26 +144,17 @@ function MobileNavSlot({
       onClick={onClick}
       aria-pressed={selected}
       aria-label={`第 ${slotIndex + 1} 格：${item.label}，點擊設定功能或拖曳排序`}
-      className="mobile-nav-slot relative flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border p-3 text-center transition-colors"
+      className={`mobile-nav-slot relative flex aspect-square cursor-grab touch-none flex-col items-center justify-center gap-2 rounded-xl border p-3 text-center text-fg-primary! transition-colors hover:border-[var(--primary)] data-[dragging=true]:cursor-grabbing ${selected ? "border-[var(--primary)] bg-[var(--primary-dim)]" : "border-[var(--border)] bg-[var(--bg-muted)]"}`}
       data-dragging={sortable.isDragging || undefined}
-      style={{
-        ...style,
-        borderColor: selected ? "var(--primary)" : "var(--border)",
-        background: selected ? "var(--primary-dim)" : "var(--bg-muted)",
-        color: "var(--text)",
-        cursor: sortable.isDragging ? "grabbing" : "grab",
-        touchAction: "none",
-      }}
+      style={style}
     >
       <span
-        className="absolute left-2 top-2 text-xs font-semibold"
-        style={{ color: selected ? "var(--primary-text)" : "var(--text-muted)" }}
+        className={`absolute left-2 top-2 text-xs font-semibold ${selected ? "text-[var(--primary-text)]" : "text-fg-muted!"}`}
       >
         {String(slotIndex + 1).padStart(2, "0")}
       </span>
       <span
-        className="flex h-11 w-11 items-center justify-center rounded-lg"
-        style={{ background: "var(--bg-elevated)", color: selected ? "var(--primary-text)" : "var(--text-muted)" }}
+        className={`flex h-11 w-11 items-center justify-center rounded-lg bg-elevated! ${selected ? "text-[var(--primary-text)]" : "text-fg-muted!"}`}
       >
         <NavIcon iconKey={item.iconKey} size={22} />
       </span>
@@ -171,8 +162,7 @@ function MobileNavSlot({
       <GripVertical
         size={14}
         aria-hidden={true}
-        className="absolute bottom-2 right-2"
-        style={{ color: "var(--text-muted)" }}
+        className="absolute bottom-2 right-2 text-fg-muted!"
       />
     </button>
   );
@@ -184,8 +174,7 @@ function EmptyMobileNavSlot({ slotIndex, onClick }: { slotIndex: number; onClick
       type="button"
       onClick={onClick}
       aria-label={`設定第 ${slotIndex + 1} 格功能`}
-      className="relative flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-3 text-center transition-colors"
-      style={{ borderColor: "var(--border-strong)", color: "var(--text-muted)" }}
+      className="relative flex aspect-square min-h-11 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border! bg-[var(--bg-muted)] p-3 text-center text-fg-muted! transition-colors hover:border-[var(--primary)] hover:bg-elevated!"
     >
       <span className="absolute left-2 top-2 text-xs font-semibold">
         {String(slotIndex + 1).padStart(2, "0")}
@@ -211,18 +200,18 @@ function MobileNavPicker({
 }) {
   return (
     <div
-      className="mt-4 rounded-xl border p-4"
-      style={{ borderColor: "var(--primary)", background: "var(--bg-muted)" }}
+      role="region"
+      className="mt-4 rounded-xl border border-[var(--primary)] bg-[var(--bg-muted)] p-4"
       aria-label={`設定第 ${slotIndex + 1} 格功能`}
     >
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
           <p className="text-sm font-semibold">設定第 {slotIndex + 1} 格</p>
-          <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+          <p className="mt-1 text-xs text-fg-muted!">
             選擇入口後會立即套用；已使用的入口會與目前格子交換。
           </p>
         </div>
-        <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="關閉功能選擇">
+        <button type="button" className="btn btn-ghost btn-icon min-h-11 min-w-11" onClick={onClose} aria-label="關閉功能選擇">
           <X size={16} aria-hidden={true} />
         </button>
       </div>
@@ -236,21 +225,16 @@ function MobileNavPicker({
               type="button"
               onClick={() => onChoose(item.id)}
               aria-pressed={isCurrent}
-              className="flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors"
-              style={{
-                borderColor: isCurrent ? "var(--primary)" : "var(--border)",
-                background: isCurrent ? "var(--primary-dim)" : "var(--bg-elevated)",
-                color: "var(--text)",
-              }}
+              className={`flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 text-left text-fg-primary! transition-colors hover:border-[var(--primary)] ${isCurrent ? "border-[var(--primary)] bg-[var(--primary-dim)]" : "border-border! bg-elevated!"}`}
             >
-              <span style={{ color: isCurrent ? "var(--primary-text)" : "var(--text-muted)" }}>
+              <span className={isCurrent ? "text-[var(--primary-text)]" : "text-fg-muted!"}>
                 <NavIcon iconKey={item.iconKey} size={18} />
               </span>
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.label}</span>
               {isCurrent ? (
-                <Check size={16} aria-label="目前選取" style={{ color: "var(--primary-text)" }} />
+                <Check size={16} aria-label="目前選取" className="text-[var(--primary-text)]" />
               ) : selectedIndex >= 0 ? (
-                <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+                <span className="text-xs text-fg-muted!">
                   第 {selectedIndex + 1} 格
                 </span>
               ) : null}
