@@ -110,7 +110,7 @@ export default function AdminDashboardPage() {
 
   if (toolSections.length === 0) {
     return (
-      <div className="p-6 text-center" style={{ color: "var(--text-muted)" }}>
+      <div className="p-6 text-center text-[var(--text-muted)]">
         目前沒有可使用的管理工具。
       </div>
     );
@@ -122,15 +122,10 @@ export default function AdminDashboardPage() {
       {/* 維護模式警示 */}
       {maintenance?.enabled && (
         <div
-          className="flex items-start gap-3 rounded-md px-4 py-3 text-sm"
-          style={{
-            background: "var(--warning-dim)",
-            border: "1px solid var(--warning-border)",
-            color: "var(--warning)",
-          }}
+          className="flex min-w-0 items-start gap-3 rounded-md border border-[var(--warning-border)] bg-[var(--warning-dim)] px-4 py-3 text-sm text-[var(--warning)]"
         >
           <AlertTriangle size={16} className="mt-0.5 flex-shrink-0" />
-          <div className="flex-1">
+          <div className="min-w-0 flex-1 break-words">
             <span className="font-semibold">系統目前處於維護模式</span>
             {maintenance.message && (
               <span className="ml-1">— {maintenance.message}</span>
@@ -138,8 +133,7 @@ export default function AdminDashboardPage() {
           </div>
           <Link
             href="/admin/system"
-            className="flex-shrink-0 text-xs underline underline-offset-2"
-            style={{ color: "var(--warning)" }}
+            className="inline-flex min-h-11 flex-shrink-0 items-center rounded-md px-2 text-xs text-[var(--warning)] underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--warning)]"
           >
             前往設定
           </Link>
@@ -147,7 +141,7 @@ export default function AdminDashboardPage() {
       )}
 
       {/* 標題 */}
-      <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
+      <h1 className="text-2xl font-bold text-[var(--text-primary)]">
         管理中心
       </h1>
 
@@ -166,15 +160,14 @@ export default function AdminDashboardPage() {
           </h2>
           <ul className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
             {section.items.map((item) => (
-              <li key={item.id} style={{ borderBottom: "1px solid var(--border)" }}>
+              <li key={item.id} className="border-b border-[var(--border)]">
                 <Link
                   href={item.href}
-                  className="flex min-h-12 items-center gap-3 rounded-md px-2 text-sm font-medium transition-colors hover:bg-[var(--bg-hover)]"
-                  style={{ color: "var(--text-primary)", textDecoration: "none" }}
+                  className="flex min-h-12 items-center gap-3 rounded-md px-2 text-sm font-medium text-[var(--text-primary)] no-underline transition-colors hover:bg-[var(--bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
                 >
-                  <span aria-hidden style={{ color: "var(--text-muted)" }}><NavIcon iconKey={item.iconKey} size={16} /></span>
+                  <span aria-hidden className="text-[var(--text-muted)]"><NavIcon iconKey={item.iconKey} size={16} /></span>
                   <span className="min-w-0 flex-1">{item.label}</span>
-                  <ChevronRight size={15} aria-hidden style={{ color: "var(--text-disabled)" }} />
+                  <ChevronRight size={15} aria-hidden className="shrink-0 text-[var(--text-disabled)]" />
                 </Link>
               </li>
             ))}
@@ -187,34 +180,31 @@ export default function AdminDashboardPage() {
         <section className="admin-hub-section" aria-labelledby="admin-recent-logs-heading">
           <h2 id="admin-recent-logs-heading" className="flex items-center justify-between gap-4">
             最近操作紀錄
-            <Link href="/audit-logs" className="text-sm font-medium" style={{ color: "var(--primary-text)", textDecoration: "none" }}>
+            <Link href="/audit-logs" className="inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-[var(--primary-text)] no-underline hover:underline hover:underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]">
               查看全部
             </Link>
           </h2>
-          <ul className="divide-y" style={{ borderColor: "var(--border)" }}>
+          <ul className="divide-y divide-[var(--border)]">
             {recentLogs.map((log) => (
-              <li key={log.id} className="flex items-start gap-3 py-2.5">
+              <li key={log.id} className="flex items-start gap-3 py-3 sm:py-2.5">
                 <div
-                  className="mt-0.5 w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-semibold"
-                  style={{
-                    background: "var(--primary-dim)",
-                    color: "var(--primary-text)",
-                  }}
+                  aria-hidden="true"
+                  className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-[var(--primary-dim)] text-xs font-semibold text-[var(--primary-text)]"
                 >
                   {(log.actor_email ?? "S").charAt(0).toUpperCase()}
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm truncate" style={{ color: "var(--text-primary)" }}>
-                    <span className="font-medium">{log.actor_email ?? "系統"}</span>
+                <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                  <p className="min-w-0 whitespace-normal break-words text-sm leading-6 text-[var(--text-primary)]">
+                    <span className="font-medium [overflow-wrap:anywhere]">{log.actor_email ?? "系統"}</span>
                     {" "}
-                    <span style={{ color: "var(--text-muted)" }}>
+                    <span className="text-[var(--text-muted)]">
                       {log.summary ?? `${log.action} ${entityLabel(log.entity_type)}`}
                     </span>
                   </p>
+                  <span className="self-end text-xs text-[var(--text-muted)] sm:mt-1 sm:flex-shrink-0">
+                    {timeAgo(log.created_at)}
+                  </span>
                 </div>
-                <span className="text-xs flex-shrink-0 mt-0.5" style={{ color: "var(--text-muted)" }}>
-                  {timeAgo(log.created_at)}
-                </span>
               </li>
             ))}
           </ul>
