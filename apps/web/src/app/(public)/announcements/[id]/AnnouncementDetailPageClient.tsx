@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ExternalLink } from "lucide-react";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { announcementsApi } from "@/lib/api/announcements";
 import { apiErrorMessage } from "@/lib/api-helpers";
 import type { AnnouncementOut } from "@/lib/types";
@@ -57,7 +58,11 @@ export default function AnnouncementDetailPageClient({
   }, [item, id]);
 
   if (loading) {
-    return <div className="py-20 text-center" style={{ color: "var(--text-muted)" }}>載入中…</div>;
+    return (
+      <div className="flex justify-center py-20">
+        <LoadingState title="公告載入中" compact />
+      </div>
+    );
   }
   if (!item) {
     return <div className="py-20 text-center" style={{ color: "var(--text-muted)" }}>找不到公告</div>;

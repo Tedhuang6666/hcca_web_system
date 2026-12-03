@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { electionsApi } from "@/lib/api";
 import type { ElectionListItem } from "@/lib/types";
+import { LoadingState } from "@/components/ui/LoadingState";
 
 const statusLabel = {
   draft: "草稿",
@@ -39,7 +40,9 @@ export default function ElectionsAdminPage() {
         </Link>
       </div>
       {loading ? (
-        <div className="card p-8">載入中…</div>
+        <div className="flex justify-center py-8">
+          <LoadingState title="選舉載入中" compact />
+        </div>
       ) : (
         <div className="grid gap-4">
           {items.map((item) => (

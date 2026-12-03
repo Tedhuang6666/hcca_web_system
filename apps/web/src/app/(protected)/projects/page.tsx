@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Loader2, Plus } from "lucide-react";
+import { LoadingState } from "@/components/ui/LoadingState";
 import { apiErrorMessage, projectsApi } from "@/lib/api";
 import type { ProjectListItem, ProjectType } from "@/lib/types";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -51,7 +52,9 @@ export default function ProjectsPage() {
           <button type="button" className="btn btn-ghost ml-3 min-h-11" onClick={load}>重試</button>
         </div>
       ) : projects === null ? (
-        <div className="flex justify-center py-12"><Loader2 size={24} className="animate-spin text-[var(--text-disabled)]" aria-label="載入中" /></div>
+        <div className="flex justify-center py-12">
+          <LoadingState title="活動與事情載入中" compact />
+        </div>
       ) : projects.length === 0 ? (
         <div className="rounded-[var(--radius-lg)] border border-border! bg-surface! py-14 text-center">
           <p className="text-sm font-medium text-fg-primary!">還沒有進行中的活動或事情</p>
