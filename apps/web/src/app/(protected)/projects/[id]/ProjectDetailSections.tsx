@@ -87,9 +87,11 @@ const ACTION_LABEL: Record<string, string> = {
   meeting_record: "去寫會議紀錄",
   calendar_sync: "同步行事曆",
   survey_email: "選收件人並寫信",
+  merchandise_winners_email: "寄投稿中選通知",
   survey_positions: "指派職位",
   document_email: "產生通知信",
   calendar_email: "產生提醒信",
+  budget_node: "連結活動預算",
 };
 
 export function NowPanel({ project, busyStep, onRun }: { project: ProjectOut; busyStep: string | null; onRun: (step: ProjectStepOut) => void }) {

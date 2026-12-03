@@ -121,22 +121,49 @@ export default function ProjectDetailPage() {
   const runStep = async (step: ProjectStepOut) => {
     if (!project) return;
     const go = (href: string) => router.push(href);
+    const projectContextHref = (path: string, extra: Record<string, string> = {}) => {
+      const params = new URLSearchParams({
+        project_id: project.id,
+        project_title: project.title,
+        ...extra,
+      });
+      if (project.org_id) params.set("project_org_id", project.org_id);
+      return `${path}?${params.toString()}`;
+    };
     setBusyStep(step.id);
     try {
       switch (step.action) {
         case "link_category":
           return requireLink("product_category", "選擇這個活動的商品分類，訂單就會算進這裡");
-        case "announcement":
-          return go("/announcements/new");
+        case "budget_node":
+          return requireLink("budget_node", "選擇活動預算節點");
+        case "announcement": {
+          const existing = linked("announcement")[0];
+          if (existing) return go(`/announcements/${encodeURIComponent(existing.target_id)}/edit`);
+          return go(projectContextHref("/announcements/new"));
+        }
         case "survey":
-          return go("/surveys/new");
+          return go(projectContextHref("/surveys/new"));
+        case "merchandise_winners_email":
+          return go(projectContextHref("/merchandise-submissions/admin", {
+            project_step_id: step.id,
+            project_action: "winner_email",
+          }));
         case "payment_reminder":
         case "class_payments":
           return go("/shop/council-orders");
         case "meeting_notice":
-          return go("/documents/new?category=meeting_notice");
-        case "meeting_record":
-          return go("/documents/new?category=record");
+        case "meeting_record": {
+          const milestone = project.milestones.find(item => item.starts_at);
+          const category = step.action === "meeting_notice" ? "meeting_notice" : "record";
+          return go(projectContextHref("/documents/new", {
+            category,
+            ...(milestone?.starts_at ? { meeting_time: milestone.starts_at } : {}),
+            ...(milestone?.location || project.location
+              ? { meeting_location: milestone?.location || project.location || "" }
+              : {}),
+          }));
+        }
         case "calendar_sync":
           return await syncCalendar(step);
         case "survey_email":

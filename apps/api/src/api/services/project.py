@@ -442,6 +442,7 @@ async def auto_done_steps(
         "payment_reminder": paid_up,
         "class_payments": paid_up,
         "calendar_sync": bool(dated) and all(item.calendar_entry_id for item in dated),
+        "budget_node": ProjectLinkType.BUDGET_NODE in linked,
     }
     return {
         step.id

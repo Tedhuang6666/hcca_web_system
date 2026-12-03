@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { classApi, documentsApi, documentTemplatesApi, serialTemplatesApi, orgsApi, usersApi, apiErrorMessage } from "@/lib/api";
+import { classApi, documentsApi, documentTemplatesApi, serialTemplatesApi, orgsApi, usersApi, projectsApi, apiErrorMessage } from "@/lib/api";
 import type {
   DocumentUrgency, DocumentClassification, DocumentCategory,
   DeliveryMethod, DocumentVisibility, RecipientType, SerialTemplateOut,
@@ -21,6 +21,7 @@ import { RecipientSearch, type RecipientDraft } from "@/components/documents/Rec
 import { OrganizationEmailRecipientSettings } from "@/components/documents/OrganizationEmailRecipientSettings";
 import { PetitionLinkSelector, type PetitionLinkOption } from "@/components/documents/PetitionLinkSelector";
 import AnimatedFileUpload from "@/components/ui/AnimatedFileUpload";
+import { toDateTimeLocalValue } from "@/lib/datetime-local";
 
 interface Recipient {
   id: string;
@@ -346,6 +347,9 @@ export default function NewDocumentPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const templateId = searchParams.get("template_id");
+  const projectId = searchParams.get("project_id") ?? "";
+  const projectTitle = searchParams.get("project_title")?.slice(0, 200) ?? "";
+  const projectOrgId = searchParams.get("project_org_id") ?? "";
   const [saving, setSaving] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
   const [urgency, setUrgency] = useState<DocumentUrgency>("normal");
@@ -366,6 +370,12 @@ export default function NewDocumentPage() {
   const isRecord = category === "record";
   const copy = CONTENT_COPY[category];
   const docType = CATEGORY_OPTIONS.find(o => o.value === category)?.label ?? "";
+
+  useEffect(() => {
+    if (!projectId || !projectTitle) return;
+    const suffix = category === "meeting_notice" ? "開會通知" : category === "record" ? "會議紀錄" : "公文";
+    setTitle(current => current || `${projectTitle}｜${suffix}`);
+  }, [category, projectId, projectTitle]);
 
   // 組織列表
   const [orgs, setOrgs] = useState<OrgRead[]>([]);
@@ -390,8 +400,11 @@ export default function NewDocumentPage() {
 
   // 開會通知單專屬欄位
   const [meetingPurpose, setMeetingPurpose] = useState("");
-  const [meetingTime, setMeetingTime] = useState("");
-  const [meetingLocation, setMeetingLocation] = useState("");
+  const [meetingTime, setMeetingTime] = useState(() => {
+    const value = searchParams.get("meeting_time");
+    return value ? toDateTimeLocalValue(value) : "";
+  });
+  const [meetingLocation, setMeetingLocation] = useState(() => searchParams.get("meeting_location") ?? "");
   const [meetingChairperson, setMeetingChairperson] = useState("");
 
   // 承辦人（從個人資料自動填入）
@@ -459,7 +472,9 @@ export default function NewDocumentPage() {
     setPendingLinks(p => [...p, { id: crypto.randomUUID(), ...newLink }]);
     setNewLink({ url: "", display_text: "" });
   };
-  const draftKey = templateId ? `documents:new:template:${templateId}` : "documents:new";
+  const draftKey = templateId
+    ? `documents:new:template:${templateId}`
+    : projectId ? `documents:new:project:${projectId}:${category}` : "documents:new";
   const draftValue = useMemo<DocumentDraft>(() => ({
     urgency,
     classification,
@@ -610,6 +625,7 @@ export default function NewDocumentPage() {
       setOrgs(items);
       const storedOrgId = typeof window !== "undefined" ? (localStorage.getItem("org_id") ?? "") : "";
       setSelectedOrgId((current) => {
+        if (projectOrgId && items.some((org) => org.id === projectOrgId)) return projectOrgId;
         if (current && items.some((org) => org.id === current)) return current;
         if (storedOrgId && items.some((org) => org.id === storedOrgId)) return storedOrgId;
         return items.length === 1 ? items[0].id : "";
@@ -622,7 +638,7 @@ export default function NewDocumentPage() {
       if (u.show_email) setHandlerEmail(u.email ?? "");
       setShowEmail(u.show_email ?? true);
     }).catch(() => {});
-  }, []);
+  }, [projectOrgId]);
 
   useEffect(() => {
     if (!selectedOrgId) { setTemplates([]); setSelectedTemplateId(""); return; }
@@ -751,9 +767,18 @@ export default function NewDocumentPage() {
       for (const file of pendingFiles) {
         await documentsApi.uploadAttachment(doc.id, file);
       }
+      let projectLinkError = "";
+      if (projectId) {
+        try {
+          await projectsApi.addLink(projectId, { target_type: "document", target_id: doc.id });
+        } catch (linkError) {
+          projectLinkError = apiErrorMessage(linkError, "無法連結活動");
+        }
+      }
       clearDraft();
       clearDraftFiles();
-      toast.success("草稿已儲存");
+      toast.success(projectId && !projectLinkError ? "草稿已儲存並加入活動" : "草稿已儲存");
+      if (projectLinkError) toast.error(`公文已建立，但${projectLinkError}`);
       router.push(`/documents/${encodeURIComponent(doc.serial_number)}`);
     } catch (e) {
       flushDraft();
@@ -842,7 +867,8 @@ export default function NewDocumentPage() {
 
       {/* 頁首 */}
       <div className="flex items-center gap-3">
-        <Link href="/documents" className="topbar-icon-btn" aria-label="返回公文列表">
+        <Link href={projectId ? `/projects/${encodeURIComponent(projectId)}` : "/documents"}
+          className="topbar-icon-btn" aria-label={projectId ? "返回活動" : "返回公文列表"}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <polyline points="15 18 9 12 15 6" />
@@ -852,6 +878,11 @@ export default function NewDocumentPage() {
           <h1 className="text-xl font-semibold text-fg-primary!">新增公文</h1>
         </div>
       </div>
+      {projectId && (
+        <p className="text-sm text-fg-secondary!" role="status">
+          {projectTitle ? `「${projectTitle}」活動的公文；` : "此活動的公文；"}儲存後會自動加入活動，送簽仍由你決定。
+        </p>
+      )}
 
       <GuidedForm
         footerClassName="max-md:bottom-[calc(76px+env(safe-area-inset-bottom))]"

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { announcementsApi, apiErrorMessage } from "@/lib/api";
+import { announcementsApi, projectsApi, apiErrorMessage } from "@/lib/api";
 import AnnouncementEditor from "@/components/announcements/AnnouncementEditor";
 import AnnouncementAudiencePicker, {
   type AudienceValue,
@@ -38,6 +38,9 @@ type AnnouncementDraft = {
 export default function NewAnnouncementPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const projectId = searchParams.get("project_id") ?? "";
+  const projectTitle = searchParams.get("project_title")?.slice(0, 200) ?? "";
+  const projectOrgId = searchParams.get("project_org_id") ?? "";
   const sourceCategoryId = searchParams.get("source_category") ?? "";
   const sourceCategoryName = searchParams.get("category_name")?.slice(0, 200) ?? "";
   const sourceTitle = searchParams.get("title")?.slice(0, 200) ?? "";
@@ -66,9 +69,14 @@ export default function NewAnnouncementPage() {
   const canUrgent = can("announcement:set_urgent");
   useEffect(() => {
     orgsApi.list({ active_only: true })
-      .then(setOrgs)
+      .then((items) => {
+        setOrgs(items);
+        if (projectOrgId && items.some((org) => org.id === projectOrgId)) {
+          setOrgId((current) => current || projectOrgId);
+        }
+      })
       .catch((error) => toast.error(apiErrorMessage(error, "載入公告機關失敗")));
-  }, []);
+  }, [projectOrgId]);
   useEffect(() => {
     const current = toDateTimeLocalValue(new Date().toISOString());
     initialPublishedAt.current = current;
@@ -86,6 +94,10 @@ export default function NewAnnouncementPage() {
     setLinkLabel(internalLink ? sourceLinkLabel || "前往預購" : "");
     setExpiresAt(hasFutureSourceExpiry ? toDateTimeLocalValue(sourceExpiresAt) : "");
   }, [hasFutureSourceExpiry, sourceCategoryId, sourceCategoryName, sourceExpiresAt, sourceLinkLabel, sourceLinkUrl, sourceTitle]);
+  useEffect(() => {
+    if (!projectId || !projectTitle || sourceCategoryId) return;
+    setTitle(current => current || `${projectTitle}｜公告`);
+  }, [projectId, projectTitle, sourceCategoryId]);
   const draftValue = useMemo<AnnouncementDraft>(() => ({
     title,
     markdown,
@@ -112,7 +124,9 @@ export default function NewAnnouncementPage() {
     toast.info("已復原未送出的公告草稿");
   }, []);
   const { clearDraft, flushDraft } = useDraftAutosave({
-    key: sourceCategoryId ? `announcements:category:${sourceCategoryId}` : "announcements:new",
+    key: sourceCategoryId
+      ? `announcements:category:${sourceCategoryId}`
+      : projectId ? `announcements:project:${projectId}` : "announcements:new",
     value: draftValue,
     onRestore: restoreDraft,
     isEmpty: useCallback((draft: AnnouncementDraft) => (
@@ -177,9 +191,20 @@ export default function NewAnnouncementPage() {
       if (publish && canPublish) {
         await announcementsApi.publish(created.id);
       }
+      let projectLinkError = "";
+      if (projectId) {
+        try {
+          await projectsApi.addLink(projectId, { target_type: "announcement", target_id: created.id });
+        } catch (linkError) {
+          projectLinkError = apiErrorMessage(linkError, "無法連結活動");
+        }
+      }
       clearDraft();
       toast.success(publish && canPublish ? "公告已發布" : "公告草稿已建立");
-      router.push(`/announcements/${created.id}/edit`);
+      if (projectLinkError) toast.error(`公告已建立，但${projectLinkError}`);
+      router.push(projectId && !projectLinkError
+        ? `/projects/${encodeURIComponent(projectId)}`
+        : `/announcements/${created.id}/edit`);
     } catch (e) {
       flushDraft();
       toast.error(apiErrorMessage(e, "建立公告失敗"));
@@ -192,8 +217,15 @@ export default function NewAnnouncementPage() {
     <div className="mx-auto max-w-5xl space-y-5">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">新增公告</h1>
-        <Link href="/announcements" className="btn btn-ghost">取消</Link>
+        <Link href={projectId ? `/projects/${encodeURIComponent(projectId)}` : "/announcements"} className="btn btn-ghost">
+          {projectId ? "返回活動" : "取消"}
+        </Link>
       </div>
+      {projectId && (
+        <p className="text-sm text-fg-secondary!" role="status">
+          {projectTitle ? `「${projectTitle}」活動的公告；` : "此活動的公告；"}儲存後會自動加入活動，發布仍由你決定。
+        </p>
+      )}
       {sourceCategoryName && (
         <p className="text-sm text-fg-secondary!" role="status">
           已從「{sourceCategoryName}」帶入預購標題、訂購連結{hasFutureSourceExpiry ? "與截止時間" : ""}；檢查內容後再儲存草稿。

@@ -26,6 +26,7 @@ _SALE_STEPS: tuple[tuple[str, str | None], ...] = (
     ("發布預購公告", "announcement"),
     ("催繳款項", "payment_reminder"),
     ("確認班級收款", "class_payments"),
+    ("連結活動預算", "budget_node"),
     ("發放與結算", None),
 )
 
@@ -50,6 +51,7 @@ FLOWS: dict[str, Flow] = {
             ("發布活動公告", "announcement"),
             ("寄報名成功與繳費通知", "survey_email"),
             ("活動前提醒", "calendar_email"),
+            ("連結活動預算", "budget_node"),
             ("活動成果紀錄", None),
         ),
     ),
@@ -70,9 +72,11 @@ FLOWS: dict[str, Flow] = {
         (
             ("建立報名問卷", "survey"),
             ("發布招募公告", "announcement"),
+            ("寄書審說明信", "survey_email"),
             ("寄面試通知", "survey_email"),
             ("指派職位並寄錄取通知", "survey_positions"),
             ("第一次召集通知", "calendar_email"),
+            ("連結迎新預算", "budget_node"),
         ),
     ),
     ProjectType.MEETING: Flow(
@@ -111,6 +115,7 @@ FLOWS: dict[str, Flow] = {
         ),
         (
             ("建立徵稿或投票問卷", "survey"),
+            ("寄投稿中選通知", "merchandise_winners_email"),
             *_SALE_STEPS,
         ),
     ),
@@ -164,6 +169,7 @@ FLOWS: dict[str, Flow] = {
             ("催繳門票款項", "payment_reminder"),
             ("寄表演團體通知", "survey_email"),
             ("活動前提醒", "calendar_email"),
+            ("連結活動預算", "budget_node"),
             ("活動成果紀錄", None),
         ),
     ),

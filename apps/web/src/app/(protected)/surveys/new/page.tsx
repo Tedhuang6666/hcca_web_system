@@ -2,11 +2,11 @@
 import NumberInput from "@/components/ui/NumberInput";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { GripVertical } from "lucide-react";
 import { toast } from "sonner";
-import { surveysApi, orgsApi, apiErrorMessage } from "@/lib/api";
+import { surveysApi, orgsApi, projectsApi, apiErrorMessage } from "@/lib/api";
 import type { OrgRead } from "@/lib/api";
 import type { QuestionType, ValidationRule, UserSummary } from "@/lib/types";
 import { useDraftAutosave } from "@/hooks/useDraftAutosave";
@@ -204,6 +204,10 @@ function ConditionEditor({
 
 export default function NewSurveyPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const projectId = searchParams.get("project_id") ?? "";
+  const projectTitle = searchParams.get("project_title")?.slice(0, 200) ?? "";
+  const projectOrgId = searchParams.get("project_org_id") ?? "";
   const [saving, setSaving] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
 
@@ -243,6 +247,7 @@ export default function NewSurveyPage() {
         const usableStoredOrgId = items.some((org) => org.id === storedOrgId) ? storedOrgId : "";
         setOrgs(items);
         setOrgId((current) => {
+          if (projectOrgId && items.some((org) => org.id === projectOrgId)) return projectOrgId;
           if (current && items.some((org) => org.id === current)) return current;
           return usableStoredOrgId || (items.length === 1 ? items[0].id : "");
         });
@@ -250,7 +255,12 @@ export default function NewSurveyPage() {
       .catch(() => {
         // 建立時仍會由後端權限檢查；這裡只避免 UI 直接卡死。
       });
-  }, []);
+  }, [projectOrgId]);
+
+  useEffect(() => {
+    if (!projectId || !projectTitle) return;
+    setTitle(current => current || `${projectTitle}｜報名問卷`);
+  }, [projectId, projectTitle]);
 
   const draftValue = useMemo<SurveyDraft>(() => ({
     title,
@@ -330,7 +340,7 @@ export default function NewSurveyPage() {
     toast.info("已復原未送出的問卷草稿");
   }, []);
   const { clearDraft, flushDraft, lastSavedAt } = useDraftAutosave({
-    key: "surveys:new",
+    key: projectId ? `surveys:new:project:${projectId}` : "surveys:new",
     value: draftValue,
     onRestore: restoreDraft,
     isEmpty: useCallback((draft: SurveyDraft) => (
@@ -556,9 +566,20 @@ export default function NewSurveyPage() {
         }
       }
       if (publish) await surveysApi.open(survey.id);
+      let projectLinkError = "";
+      if (projectId) {
+        try {
+          await projectsApi.addLink(projectId, { target_type: "survey", target_id: survey.id });
+        } catch (cause) {
+          projectLinkError = apiErrorMessage(cause, "無法連結活動");
+        }
+      }
       clearDraft();
       toast.success(publish ? "問卷已建立並開放填答" : "問卷草稿已建立");
-      router.push(`/surveys/${encodeURIComponent(survey.id)}`);
+      if (projectLinkError) toast.error(`問卷已建立，但${projectLinkError}`);
+      router.push(projectId && !projectLinkError
+        ? `/projects/${encodeURIComponent(projectId)}`
+        : `/surveys/${encodeURIComponent(survey.id)}`);
     } catch (e) {
       flushDraft();
       toast.error(apiErrorMessage(e, "建立失敗"));
@@ -593,7 +614,8 @@ export default function NewSurveyPage() {
     <div className="mx-auto max-w-4xl space-y-5 sm:space-y-6">
       {/* 頁首 */}
       <div className="flex items-center gap-3">
-        <Link href="/surveys" className="topbar-icon-btn" aria-label="返回問卷列表">
+        <Link href={projectId ? `/projects/${encodeURIComponent(projectId)}` : "/surveys"}
+          className="topbar-icon-btn" aria-label={projectId ? "返回活動" : "返回問卷列表"}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <polyline points="15 18 9 12 15 6" />
@@ -603,6 +625,11 @@ export default function NewSurveyPage() {
           <h1 className="text-2xl font-semibold text-fg-primary! sm:text-3xl">新增問卷</h1>
         </div>
       </div>
+      {projectId && (
+        <p className="text-sm text-fg-secondary!" role="status">
+          {projectTitle ? `「${projectTitle}」活動的問卷；` : "此活動的問卷；"}儲存後會自動加入活動，內容仍可在儲存前調整。
+        </p>
+      )}
 
       <GuidedForm
         footerClassName="max-md:bottom-[calc(76px+env(safe-area-inset-bottom))]"

@@ -12,8 +12,8 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { apiErrorMessage, emailApi, merchandiseSubmissionsApi, orgsApi } from "@/lib/api";
-import { useRouter } from "next/navigation";
+import { apiErrorMessage, emailApi, merchandiseSubmissionsApi, orgsApi, projectsApi } from "@/lib/api";
+import { useRouter, useSearchParams } from "next/navigation";
 import { buildSurveyEmailDraft } from "@/app/(public)/surveys/[id]/surveyFollowUp";
 import { usePermissions } from "@/hooks/usePermissions";
 import {
@@ -39,6 +39,11 @@ import type {
 import { mergeFields, toIso, toLocal } from "@/lib/merchandise-submission-editor";
 
 export default function MerchandiseSubmissionsAdminPage() {
+  const searchParams = useSearchParams();
+  const projectId = searchParams.get("project_id") ?? "";
+  const projectTitle = searchParams.get("project_title")?.slice(0, 200) ?? "";
+  const projectStepId = searchParams.get("project_step_id") ?? "";
+  const isWinnerEmailAction = searchParams.get("project_action") === "winner_email";
   const { can, isReady: permissionsReady } = usePermissions();
   const canManageSubmissions =
     can("merchandise_submission:manage") || can("shop:manage");
@@ -62,7 +67,7 @@ export default function MerchandiseSubmissionsAdminPage() {
   const [reviewUserQuery, setReviewUserQuery] = useState("");
   const [reviewStatus, setReviewStatus] = useState<
     VotingSubmission["status"] | ""
-  >("");
+  >(() => isWinnerEmailAction ? "approved" : "");
   const [loading, setLoading] = useState(true);
   const [savingSettings, setSavingSettings] = useState(false);
   const load = useCallback(async ({ showLoading = true }: { showLoading?: boolean } = {}) => {
@@ -177,8 +182,23 @@ export default function MerchandiseSubmissionsAdminPage() {
         };
       }
       const message = await emailApi.createMessage(draft);
+      let projectLinkError = "";
+      if (projectId) {
+        try {
+          await projectsApi.addLink(projectId, { target_type: "email_message", target_id: message.id });
+          if (projectStepId) await projectsApi.setStepDone(projectId, projectStepId, true);
+        } catch (error) {
+          projectLinkError = apiErrorMessage(error, "無法連結活動");
+        }
+      }
       toast.success("寄信草稿已建立");
-      router.push(`/email?draft=${encodeURIComponent(message.id)}`);
+      if (projectLinkError) toast.error(`寄信草稿已建立，但${projectLinkError}`);
+      const params = new URLSearchParams({ draft: message.id });
+      if (projectId) {
+        params.set("from", `/projects/${encodeURIComponent(projectId)}`);
+        params.set("from_label", projectTitle || "活動");
+      }
+      router.push(`/email?${params.toString()}`);
     } catch (error) {
       toast.error(apiErrorMessage(error, "建立寄信草稿失敗"));
       setEmailing(false);
@@ -247,6 +267,12 @@ export default function MerchandiseSubmissionsAdminPage() {
     );
   return (
     <div className="mx-auto w-full min-w-0 max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:py-8">
+      {projectId && (
+        <p className="text-sm text-[var(--text-secondary)]" role="status">
+          {projectTitle ? `「${projectTitle}」活動的投稿通知；` : "此活動的投稿通知；"}
+          {isWinnerEmailAction ? "目前已篩選中選投稿，仍可調整名單。" : "建立草稿後會記錄到活動。"}
+        </p>
+      )}
       <header
         className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border)] pb-6"
       >
