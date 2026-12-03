@@ -546,6 +546,11 @@ services:
     restart: unless-stopped
     profiles: ["monitoring"]
     logging: *default-logging
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=16m
     command: --config=/etc/otelcol-contrib/config.yml
     ports:
       - "127.0.0.1:4317:4317"
@@ -561,6 +566,11 @@ services:
     restart: unless-stopped
     profiles: ["monitoring"]
     logging: *default-logging
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=16m
     command:
       - --path.procfs=/host/proc
       - --path.sysfs=/host/sys
@@ -589,6 +599,11 @@ services:
     mem_limit: 64m
     mem_reservation: 16m
     logging: *default-logging
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=16m
     environment:
       REDIS_ADDR: redis://redis:6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
@@ -602,6 +617,11 @@ services:
     mem_limit: 64m
     mem_reservation: 16m
     logging: *default-logging
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=16m
     environment:
       DATA_SOURCE_NAME: postgresql://${POSTGRES_USER:?set POSTGRES_USER}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:?set POSTGRES_DB}?sslmode=disable
     depends_on:
@@ -615,6 +635,11 @@ services:
     mem_limit: 64m
     mem_reservation: 16m
     logging: *default-logging
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=16m
     environment:
       PGBOUNCER_EXPORTER_CONNECTION_STRING: postgresql://${POSTGRES_USER:?set POSTGRES_USER}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@pgbouncer:6432/pgbouncer?sslmode=disable
     depends_on:

@@ -609,6 +609,11 @@ services:
     container_name: campus_otel_collector
     restart: unless-stopped
     profiles: ["observability"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=16m
     command: --config=/etc/otelcol-contrib/config.yml
     ports:
       - "127.0.0.1:4317:4317"
@@ -624,6 +629,11 @@ services:
     container_name: campus_node_exporter
     restart: unless-stopped
     profiles: ["observability"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=16m
     command:
       - --path.procfs=/host/proc
       - --path.sysfs=/host/sys
@@ -654,6 +664,11 @@ services:
     container_name: campus_postgres_exporter
     restart: unless-stopped
     profiles: ["observability"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=16m
     environment:
       DATA_SOURCE_NAME: >-
         postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-campus_platform}?sslmode=disable
@@ -668,6 +683,11 @@ services:
     container_name: campus_redis_exporter
     restart: unless-stopped
     profiles: ["observability"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=16m
     environment:
       REDIS_ADDR: redis://redis:6379
       REDIS_USER: default
