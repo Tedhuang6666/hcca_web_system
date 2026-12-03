@@ -13,8 +13,8 @@ type MergeUser = Pick<AdminUserDetail,
 >;
 
 const buttonClass = "min-h-11 rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]";
-const neutralStyle = { border: "1px solid var(--border)", color: "var(--text-primary)" };
-const warningStyle = { background: "var(--warning-dim)", color: "var(--warning)" };
+const neutralButtonClass = `${buttonClass} border border-[var(--border)] text-[var(--text-primary)]`;
+const warningButtonClass = `${buttonClass} bg-[var(--warning-dim)] text-[var(--warning)]`;
 
 export function AccountMergeSection({ user, users, onChanged }: {
   user: MergeUser;
@@ -132,77 +132,79 @@ export function AccountMergeSection({ user, users, onChanged }: {
   const close = () => { if (!pending.current) { setPhase("closed"); setError(""); } };
 
   return (
-    <section className="space-y-4 rounded-xl p-4 [&_p]:break-words" style={{ border: "1px solid var(--border)" }}>
+    <section className="space-y-4 rounded-xl border border-[var(--border)] p-4 sm:p-5 [&_p]:break-words">
       <div>
-        <h3 className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>帳號合併與歸戶</h3>
-        <p className="mt-1 text-sm leading-6" style={{ color: "var(--text-secondary)" }}>
+        <h3 className="text-sm font-semibold text-[var(--text-primary)]">帳號合併與歸戶</h3>
+        <p className="mt-1 text-sm leading-6 text-[var(--text-secondary)]">
           搜尋姓名、學號或電子郵件地址選擇帳號。主要帳號保留帳號資料，其他帳號的登入身分與歷史紀錄會併入。
         </p>
       </div>
-      <div className="space-y-2">
-        <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>主要帳號（合併後保留）</p>
-        <Combobox
-          value={primaryId}
-          options={options}
-          onSearch={setSearch}
-          ariaLabel="主要帳號（合併後保留）"
-          placeholder="搜尋姓名、學號或電子郵件地址"
-          disabled={busy}
-          inputStyle={{ minHeight: 44, fontSize: 16 }}
-          onChange={(next) => {
-            setPrimaryId(next);
-            setSourceIds((current) => current.filter((id) => id !== next));
-            setError("");
-          }}
-        />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2 [&_input]:min-h-11 [&_input]:text-base">
+          <p className="text-sm font-medium text-[var(--text-primary)]">主要帳號（合併後保留）</p>
+          <Combobox
+            value={primaryId}
+            options={options}
+            onSearch={setSearch}
+            ariaLabel="主要帳號（合併後保留）"
+            placeholder="搜尋姓名、學號或電子郵件地址"
+            disabled={busy}
+            className="[&_input]:min-h-11 [&_input]:text-base"
+            onChange={(next) => {
+              setPrimaryId(next);
+              setSourceIds((current) => current.filter((id) => id !== next));
+              setError("");
+            }}
+          />
+        </div>
+        <div className="space-y-2 [&_input]:min-h-11 [&_input]:text-base">
+          <p className="text-sm font-medium text-[var(--text-primary)]">次要帳號（可選多個）</p>
+          <MultiCombobox
+            selected={sourceOptions.filter((option) => sourceIds.includes(option.value))}
+            options={sourceOptions.filter((option) => `${option.label} ${option.description ?? ""} ${option.keywords}`.toLowerCase().includes(search.trim().toLowerCase()))}
+            onSearch={setSearch}
+            ariaLabel="次要帳號（可選多個）"
+            placeholder="搜尋並加入要合併的帳號"
+            disabled={busy}
+            emptyText="找不到其他帳號，請換個關鍵字搜尋"
+            onChange={(selected) => { setSourceIds(selected.map((option) => option.value)); setError(""); }}
+          />
+        </div>
       </div>
-      <div className="space-y-2 [&_input]:min-h-11 [&_input]:text-base">
-        <p className="text-sm font-medium" style={{ color: "var(--text-primary)" }}>次要帳號（可選多個）</p>
-        <MultiCombobox
-          selected={sourceOptions.filter((option) => sourceIds.includes(option.value))}
-          options={sourceOptions.filter((option) => `${option.label} ${option.description ?? ""} ${option.keywords}`.toLowerCase().includes(search.trim().toLowerCase()))}
-          onSearch={setSearch}
-          ariaLabel="次要帳號（可選多個）"
-          placeholder="搜尋並加入要合併的帳號"
-          disabled={busy}
-          emptyText="找不到其他帳號，請換個關鍵字搜尋"
-          onChange={(selected) => { setSourceIds(selected.map((option) => option.value)); setError(""); }}
-        />
-      </div>
-      {searchBusy && <p role="status" className="text-sm" style={{ color: "var(--text-secondary)" }}>搜尋帳號中…</p>}
-      {searchError && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{searchError}</p>}
-      <p className="text-sm leading-6" style={{ color: "var(--text-secondary)" }}>
+      {searchBusy && <p role="status" className="text-sm text-[var(--text-secondary)]">搜尋帳號中…</p>}
+      {searchError && <p role="alert" className="text-sm text-[var(--danger)]">{searchError}</p>}
+      <p className="text-sm leading-6 text-[var(--text-secondary)]">
         每次最多合併 20 個帳號。
       </p>
-      {sourceIds.length > 20 && <p role="alert" style={{ color: "var(--danger)" }}>請將次要帳號減少至 20 個以內。</p>}
-      {error && phase === "closed" && <p role="alert" className="text-sm" style={{ color: "var(--danger)" }}>{error}</p>}
-      <button type="button" className={buttonClass} style={warningStyle}
+      {sourceIds.length > 20 && <p role="alert" className="text-[var(--danger)]">請將次要帳號減少至 20 個以內。</p>}
+      {error && phase === "closed" && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
+      <button type="button" className={`${warningButtonClass} w-full sm:w-auto`}
         disabled={busy || !primary || !sources.length || sourceIds.length > 20} onClick={preview}>
         {busy ? "檢查資料中…" : `檢查衝突並合併${sources.length ? `（${sources.length}）` : ""}`}
       </button>
       {phase !== "closed" && (
         <Modal title={phase === "choices" ? "選擇要保留的資料" : "確認合併帳號"} onClose={close} size="2xl"
           footer={<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <button type="button" className={buttonClass} style={neutralStyle} disabled={busy} onClick={close}>取消</button>
+            <button type="button" className={neutralButtonClass} disabled={busy} onClick={close}>取消</button>
             {phase === "confirm" && conflicts.length > 0 && (
-              <button type="button" className={buttonClass} style={neutralStyle} disabled={busy} onClick={() => setPhase("choices")}>返回修改選擇</button>
+              <button type="button" className={neutralButtonClass} disabled={busy} onClick={() => setPhase("choices")}>返回修改選擇</button>
             )}
-            <button type="button" className={buttonClass} style={warningStyle}
+            <button type="button" className={warningButtonClass}
               disabled={busy || !allChosen} onClick={phase === "choices" ? () => { setError(""); setPhase("confirm"); } : merge}>
               {busy ? "合併中…" : phase === "choices" ? "確認選擇並繼續" : "確認合併帳號"}
             </button>
           </div>}>
-          <div className="space-y-4 text-sm leading-6" style={{ color: "var(--text-secondary)" }}>
-            {error && <p role="alert" style={{ color: "var(--danger)" }}>{error}</p>}
+          <div className="space-y-4 text-sm leading-6 text-[var(--text-secondary)]">
+            {error && <p role="alert" className="text-[var(--danger)]">{error}</p>}
             {phase === "choices" ? <>
               <p>以下資料合併後只能保留一筆。請逐項選擇，其餘獨立紀錄與可自動整理的資料會一併歸戶。</p>
               {conflicts.map((conflict) => (
-                <fieldset key={conflict.key} className="space-y-2 rounded-lg p-3" style={neutralStyle}>
+                <fieldset key={conflict.key} className="space-y-2 rounded-lg border border-[var(--border)] p-3 text-[var(--text-primary)]">
                   <legend className="px-1 font-semibold">{conflict.title}</legend>
                   <p>{conflict.message}</p>
                   {conflict.resolvable ? conflict.records.map((record) => (
-                    <label key={record.id} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg p-3"
-                      style={{ background: choices[conflict.key] === record.id ? "var(--primary-dim)" : "var(--bg-elevated)" }}>
+                    <label key={record.id}
+                      className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg p-3 ${choices[conflict.key] === record.id ? "bg-[var(--primary-dim)]" : "bg-[var(--bg-elevated)]"}`}>
                       <input type="radio" name={conflict.key} value={record.id}
                         checked={choices[conflict.key] === record.id}
                         onChange={() => setChoices((current) => ({ ...current, [conflict.key]: record.id }))}
@@ -212,11 +214,11 @@ export function AccountMergeSection({ user, users, onChanged }: {
                         <span className="mt-1 block">{record.label}</span>
                       </span>
                     </label>
-                  )) : <p style={{ color: "var(--warning)" }}>請先處理上述資料後再重新檢查。</p>}
+                  )) : <p className="text-[var(--warning)]">請先處理上述資料後再重新檢查。</p>}
                 </fieldset>
               ))}
             </> : <>
-              <p>將以下帳號合併至 <strong style={{ color: "var(--text-primary)" }}>{primary?.display_name} · {primary?.email}</strong>：</p>
+              <p>將以下帳號合併至 <strong className="text-[var(--text-primary)]">{primary?.display_name} · {primary?.email}</strong>：</p>
               <ul className="list-disc space-y-1 pl-5">{sources.map((source) => <li key={source.id} className="break-words">{source.display_name} · {source.email}</li>)}</ul>
               <p>主要帳號的名稱、學號、電子郵件地址與偏好設定會保留。次要帳號會停用，登入身分及歷史資料會歸戶；此操作無法復原。</p>
               {conflicts.length > 0 && <div className="space-y-2">
