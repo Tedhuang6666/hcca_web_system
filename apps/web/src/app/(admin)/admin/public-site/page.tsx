@@ -35,7 +35,9 @@ import {
   Handshake,
   Home,
   Info,
+  ImageOff,
   Link as LinkIcon,
+  Loader2,
   Mail,
   Pencil,
   Plus,
@@ -233,6 +235,12 @@ function ImageField({
   onChange: (url: string) => void;
 }) {
   const previewUrl = uploadUrl(value);
+  const [imageState, setImageState] = useState<{
+    src: string;
+    status: "loaded" | "error";
+  } | null>(null);
+  const imageStatus = imageState?.src === previewUrl ? imageState.status : "loading";
+  const imageUnavailable = imageStatus !== "loaded";
   const upload = (file: File, reportProgress: (progress: number) => void) =>
     siteApi.uploadImage(file, reportProgress);
   return (
@@ -252,18 +260,36 @@ function ImageField({
           />
         </div>
       </Field>
-      <div className="grid h-28 place-items-center rounded-lg" style={{ background: "var(--bg-elevated)", border: "1px solid var(--border)" }}>
+      <div
+        className="relative grid h-28 place-items-center overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)]"
+        aria-busy={Boolean(previewUrl) && imageStatus === "loading"}
+      >
         {previewUrl ? (
           <Image
+            key={previewUrl}
             src={previewUrl}
-            alt={alt || `${label}預覽`}
+            alt={imageUnavailable ? "" : alt || `${label}預覽`}
             width={192}
             height={96}
             unoptimized
-            className="max-h-24 max-w-full object-contain"
+            onLoad={() => setImageState({ src: previewUrl, status: "loaded" })}
+            onError={() => setImageState({ src: previewUrl, status: "error" })}
+            className={`max-h-24 max-w-full object-contain ${imageUnavailable ? "invisible" : ""}`}
           />
         ) : (
           <span className="text-xs text-[var(--text-muted)]">{label}預覽</span>
+        )}
+        {previewUrl && imageStatus === "loading" && (
+          <span role="status" className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 text-xs text-[var(--text-secondary)]">
+            <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+            預覽載入中
+          </span>
+        )}
+        {previewUrl && imageStatus === "error" && (
+          <span role="status" className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 px-2 text-center text-xs text-[var(--text-secondary)]">
+            <ImageOff size={16} className="shrink-0 text-[var(--danger)]" aria-hidden="true" />
+            預覽載入失敗
+          </span>
         )}
       </div>
     </div>
