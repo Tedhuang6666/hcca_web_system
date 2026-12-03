@@ -94,20 +94,20 @@ export default function OrgDetailPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5">
+    <div className="mx-auto w-full min-w-0 max-w-4xl space-y-5">
       {/* 頁首 */}
-      <div className="flex items-start gap-3">
+      <div className="flex flex-wrap items-start gap-3">
         <Link href="/orgs" className="topbar-icon-btn mt-0.5" aria-label="返回組織列表">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <polyline points="15 18 9 12 15 6" />
           </svg>
         </Link>
-        <div className="flex-1 min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             {parent && (
               <>
-                <Link href={`/orgs/${parent.id}`} className="text-sm hover:underline text-fg-muted!"
+                <Link href={`/orgs/${parent.id}`} className="break-words text-sm text-fg-muted! hover:underline"
                   >
                   {parent.name}
                 </Link>
@@ -117,37 +117,37 @@ export default function OrgDetailPage() {
                 </svg>
               </>
             )}
-            <h1 className="text-xl font-semibold text-fg-primary!" >{org.name}</h1>
+            <h1 className="min-w-0 break-words text-xl font-semibold text-fg-primary!">{org.name}</h1>
           </div>
           {org.description && (
-            <p className="text-sm mt-0.5 text-fg-muted!" >{org.description}</p>
+            <p className="mt-0.5 break-words text-sm text-fg-muted!">{org.description}</p>
           )}
-          <p className="text-xs mt-1 text-fg-disabled!" >
+          <p className="mt-1 text-xs text-fg-disabled!">
             {positions.length} 個職位 · {orgMembers.length} 位成員
           </p>
         </div>
-        <div className="flex flex-shrink-0 items-center gap-2">
-          {isAdmin && (
+        {isAdmin && (
+          <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
             <Link href="/admin/people?section=organization"
-              className="text-xs px-3 py-1.5 rounded-lg flex-shrink-0 transition-colors text-accent-text! border! border-border-strong!"
+              className="inline-flex min-h-11 w-full flex-shrink-0 items-center justify-center rounded-lg border! border-border-strong! px-3 py-2 text-xs text-accent-text! transition-colors sm:w-auto"
               >
               管理權限
             </Link>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5">
         {/* 左欄：職位 + 成員 */}
         <div className="lg:col-span-2 space-y-4">
 
           {/* 職位列表 */}
-          <div className="rounded-2xl overflow-hidden border! border-border!" >
-            <div className="flex items-center justify-between px-4 py-3 bg-elevated! border-b! border-b-border!"
+          <div className="overflow-hidden rounded-2xl border! border-border!">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b! border-b-border! bg-elevated! px-4 py-3"
               >
-              <h2 className="text-sm font-semibold text-fg-primary!" >
+              <h2 className="text-sm font-semibold text-fg-primary!">
                 職位列表
-                <span className="ml-2 text-xs font-normal text-fg-muted!" >
+                <span className="ml-2 text-xs font-normal text-fg-muted!">
                   ({positions.length})
                 </span>
               </h2>
@@ -158,19 +158,18 @@ export default function OrgDetailPage() {
               </div>
             ) : (
               <ul>
-                {positions.map((pos, idx) => {
+                {positions.map((pos) => {
                   const members = membersByPos[pos.id] ?? [];
                   return (
                     <li key={pos.id}
-                      className="px-4 py-3 space-y-2"
-                      style={idx < positions.length - 1 ? { borderBottom: "1px solid var(--border)" } : {}}>
-                      <div className="flex items-center gap-2">
+                      className="space-y-2 border-b border-[var(--border)] px-4 py-3 last:border-b-0">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <span className="w-1.5 h-1.5 rounded-full flex-shrink-0 bg-accent!"
-                           />
-                        <span className="text-sm font-medium text-fg-primary!" >
+                          />
+                        <span className="min-w-0 break-words text-sm font-medium text-fg-primary!">
                           {pos.name}
                         </span>
-                        <span className="text-xs px-1.5 py-0.5 rounded ml-auto bg-elevated! text-fg-muted!"
+                        <span className="ml-auto shrink-0 rounded bg-elevated! px-1.5 py-0.5 text-xs text-fg-muted!"
                           >
                           {members.length} 人
                         </span>
@@ -180,8 +179,7 @@ export default function OrgDetailPage() {
                         <div className="flex flex-wrap gap-1 ml-3.5">
                           {pos.permission_codes.map(code => (
                             <span key={code}
-                              className="text-xs px-1.5 py-0.5 rounded font-mono bg-accent-soft! text-accent-text!"
-                              style={{ border: "1px solid var(--primary-dim)" }}>
+                              className="break-all rounded border border-[var(--primary-dim)] bg-accent-soft! px-1.5 py-0.5 font-mono text-xs text-accent-text!">
                               {code}
                             </span>
                           ))}
@@ -215,34 +213,32 @@ export default function OrgDetailPage() {
 
           {/* 所有成員（去重） */}
           {orgMembers.length > 0 && (
-            <div className="rounded-2xl overflow-hidden border! border-border!" >
-              <div className="px-4 py-3 bg-elevated! border-b! border-b-border!" >
-                <h2 className="text-sm font-semibold text-fg-primary!" >
+            <div className="overflow-hidden rounded-2xl border! border-border!">
+              <div className="border-b! border-b-border! bg-elevated! px-4 py-3">
+                <h2 className="text-sm font-semibold text-fg-primary!">
                   成員名單
-                  <span className="ml-2 text-xs font-normal text-fg-muted!" >
+                  <span className="ml-2 text-xs font-normal text-fg-muted!">
                     ({orgMembers.length} 人)
                   </span>
                 </h2>
               </div>
               <ul>
-                {orgMembers.map((u, idx) => {
+                {orgMembers.map((u) => {
                   const myPositions = u.positions.filter(p => positions.some(pos => pos.id === p.id));
                   return (
                     <li key={u.id}
-                      className="flex items-center gap-3 px-4 py-3"
-                      style={idx < orgMembers.length - 1 ? { borderBottom: "1px solid var(--border)" } : {}}>
+                      className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-4 py-3 last:border-b-0 sm:flex-nowrap">
                       <div className="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold bg-accent-soft! text-accent-text!"
                         >
                         {u.display_name.charAt(0)}
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-sm font-medium text-fg-primary!" >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="break-words text-sm font-medium text-fg-primary!">
                             {u.display_name}
                           </span>
                           {!u.is_active && (
-                            <span className="text-xs px-1 py-0.5 rounded"
-                              style={{ color: "#f87171", background: "rgba(248,113,113,0.1)" }}>停用</span>
+                            <span className="rounded bg-[var(--danger-dim)] px-1 py-0.5 text-xs text-[var(--danger)]">停用</span>
                           )}
                         </div>
                         <div className="flex flex-wrap gap-1 mt-0.5">
@@ -269,7 +265,7 @@ export default function OrgDetailPage() {
         {/* 右欄：組織資訊 */}
         <div className="space-y-4">
           {/* 上下層組織 */}
-          <div className="rounded-2xl p-4 space-y-3 border! border-border!" >
+          <div className="space-y-3 rounded-2xl border! border-border! p-4">
             <h2 className="text-xs font-semibold uppercase tracking-widest text-fg-muted!"
               >組織架構</h2>
 
@@ -277,13 +273,13 @@ export default function OrgDetailPage() {
               <div>
                 <p className="text-xs mb-1 text-fg-disabled!" >上層組織</p>
                 <Link href={`/orgs/${parent.id}`}
-                  className="flex items-center gap-2 px-3 py-2 rounded-xl transition-colors hover:bg-white/5 border! border-border! no-underline!"
+                  className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl border! border-border! px-3 py-2 no-underline! transition-colors hover:bg-[var(--bg-elevated)]"
                   >
                   <div className="w-6 h-6 rounded-md flex items-center justify-center text-xs font-bold flex-shrink-0 bg-accent-soft! text-accent-text!"
                     >
                     {parent.name.charAt(0)}
                   </div>
-                  <span className="text-xs font-medium text-fg-secondary!" >{parent.name}</span>
+                  <span className="min-w-0 break-words text-xs font-medium text-fg-secondary!">{parent.name}</span>
                 </Link>
               </div>
             ) : (
@@ -298,13 +294,13 @@ export default function OrgDetailPage() {
                 <div className="space-y-1">
                   {children.map(c => (
                     <Link key={c.id} href={`/orgs/${c.id}`}
-                      className="flex items-center gap-2 px-3 py-1.5 rounded-xl transition-colors hover:bg-white/5 border! border-border! no-underline!"
+                      className="flex min-h-11 min-w-0 items-center gap-2 rounded-xl border! border-border! px-3 py-2 no-underline! transition-colors hover:bg-[var(--bg-elevated)]"
                       >
                       <div className="w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold flex-shrink-0 bg-elevated! text-fg-muted!"
                         >
                         {c.name.charAt(0)}
                       </div>
-                      <span className="text-xs text-fg-secondary!" >{c.name}</span>
+                      <span className="min-w-0 break-words text-xs text-fg-secondary!">{c.name}</span>
                     </Link>
                   ))}
                 </div>
@@ -313,7 +309,7 @@ export default function OrgDetailPage() {
           </div>
 
           {/* 統計 */}
-          <div className="rounded-2xl p-4 space-y-3 border! border-border!" >
+          <div className="space-y-3 rounded-2xl border! border-border! p-4">
             <h2 className="text-xs font-semibold uppercase tracking-widest text-fg-muted!"
               >統計</h2>
             {[
