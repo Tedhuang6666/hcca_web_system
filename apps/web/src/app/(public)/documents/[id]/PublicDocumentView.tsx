@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { Printer } from "lucide-react";
+import { ExternalLink, Printer } from "lucide-react";
 import { OfficialText } from "@/components/ui/OfficialText";
 import AnimatedDownloadButton from "@/components/ui/AnimatedDownloadButton";
 import { documentsApi } from "@/lib/api/documents";
@@ -214,7 +214,11 @@ export default function PublicDocumentView({ document, loading = false, loadErro
         <h2 id="public-document-attachments-title">附件（{document.attachments.length}）</h2>
         <ul>{document.attachments.map((attachment) => <li key={attachment.id}>
           <a href={attachment.link_url || documentsApi.attachmentDownloadUrl(document.id, attachment.id)}
-            target="_blank" rel="noreferrer">{attachment.display_name || attachment.filename}</a>
+            target="_blank" rel="noreferrer">
+            {attachment.display_name || attachment.filename}
+            <ExternalLink size={13} aria-hidden="true" className="ml-1 inline-block align-[-0.15em]" />
+            <span className="sr-only">（另開分頁）</span>
+          </a>
         </li>)}</ul>
       </section>}
       {document.regulation_id && <section className="administrative-document-supplement no-print">

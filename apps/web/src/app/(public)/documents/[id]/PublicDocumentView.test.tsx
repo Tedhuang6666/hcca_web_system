@@ -37,7 +37,7 @@ describe("公開正式公文閱讀", () => {
 
   it("上傳附件提供實際下載連結，長檔名不被截斷", () => {
     render(<PublicDocumentView document={{ ...baseDocument, attachments: [{ id: "attachment-1", filename: "正式附件.pdf", link_url: null, display_name: "核定附件完整名稱.pdf", file_size: 100, created_at: baseDocument.created_at, uploaded_by: "user-1", quantity: 1, url: "" }] }} />);
-    expect(screen.getByRole("link", { name: "核定附件完整名稱.pdf" })).toHaveAttribute("href", "/api/documents/document-1/attachments/attachment-1/download");
+    expect(screen.getByRole("link", { name: "核定附件完整名稱.pdf（另開分頁）" })).toHaveAttribute("href", "/api/documents/document-1/attachments/attachment-1/download");
   });
 
   it("載入失敗提供重試，查無文件提供返回查詢", () => {

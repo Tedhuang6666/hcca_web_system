@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import dynamic from "next/dynamic";
+import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { authFetch, documentsApi, usersApi, ApiError, apiErrorMessage } from "@/lib/api";
 import type { DocumentWithArchive, UserSummary } from "@/lib/api";
@@ -1049,6 +1050,8 @@ export default function DocumentDetailPageClient({
                               <a href={a.link_url!} target="_blank" rel="noopener noreferrer"
                                 className="truncate hover:underline text-accent-text!" >
                                 {a.display_name || a.filename}
+                                <ExternalLink size={13} aria-hidden="true" className="ml-1 inline-block align-[-0.15em]" />
+                                <span className="sr-only">（另開分頁）</span>
                               </a>
                             ) : (
                               <span className="truncate text-fg-primary!">{a.display_name || a.filename}</span>
@@ -1199,7 +1202,8 @@ export default function DocumentDetailPageClient({
                 <p className="mt-2 text-xs text-fg-muted!">
                   若預覽空白，請確認檔案分享權限為「知道連結的任何人可檢視」，或{" "}
                   <a href={p.sourceUrl} target="_blank" rel="noreferrer" className="underline text-accent-text!">
-                    在 Google Drive 開啟
+                    在 Google Drive 開啟 <ExternalLink size={13} aria-hidden="true" className="inline-block align-[-0.15em]" />
+                    <span className="sr-only">（另開分頁）</span>
                   </a>。
                 </p>
               </div>
