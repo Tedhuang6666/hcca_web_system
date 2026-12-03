@@ -451,6 +451,12 @@
 }
 
 /* Mobile navigation keeps search and account access visible while links scroll. */
+.public-site.public-mobile-dialog-layer {
+  display: contents;
+  min-height: 0;
+  background: transparent;
+}
+
 .public-site .public-mobile-backdrop {
   animation: public-index-backdrop-in 220ms ease-out both;
 }

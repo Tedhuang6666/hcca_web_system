@@ -2,6 +2,7 @@
 
 import Link from "@/components/ui/IntentLink";
 import { ChevronDown, LogIn, Menu, Moon, Search, Sun, X } from "lucide-react";
+import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -12,6 +13,7 @@ import ImportantAnnouncementBanner, {
 } from "@/components/site/ImportantAnnouncementBanner";
 import PublicEmblem from "@/components/site/PublicEmblem";
 import LocationMark, { useLocationMarkScope } from "@/components/ui/LocationMark";
+import { useDialogFocus } from "@/components/ui/useDialogFocus";
 import { BRANDING } from "@/lib/branding";
 import { coverRadius, MOTION_EASE_IN, MOTION_EASE_OUT, shouldReduceMotion } from "@/lib/motion";
 import {
@@ -76,6 +78,8 @@ function PublicSiteHeaderContent({
   const publicEmblemUrl = settings?.site_logo_url?.trim() || BRANDING.publicEmblemUrl;
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileNavRef = useRef<HTMLDivElement>(null);
+  const mobilePortalRef = useRef<HTMLDivElement>(null);
+  const mobileCloseButtonRef = useRef<HTMLButtonElement>(null);
   const mobileBackdropRef = useRef<HTMLButtonElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const moduleStatusReady = Object.keys(statuses).length > 0;
@@ -104,6 +108,14 @@ function PublicSiteHeaderContent({
     menu.animate({ clipPath: [...frames].reverse() }, timing).finished.then(finish, finish);
   }, []);
 
+  useDialogFocus({
+    active: open,
+    dialogRef: mobileNavRef,
+    portalRef: mobilePortalRef,
+    initialFocusRef: mobileCloseButtonRef,
+    onClose: closeMobileMenu,
+  });
+
   useLayoutEffect(() => {
     const menu = mobileNavRef.current;
     if (!open || !menu || shouldReduceMotion()) return;
@@ -130,7 +142,12 @@ function PublicSiteHeaderContent({
       const header = headerRef.current;
       const insideDropdown = (target as Element).closest?.("details.public-nav-dropdown") ?? undefined;
       closeDropdowns(header, insideDropdown);
-      if (header && !header.contains(target)) setOpen(false);
+      if (
+        header
+        && !header.contains(target)
+        && !mobileNavRef.current?.contains(target)
+        && !mobileBackdropRef.current?.contains(target)
+      ) setOpen(false);
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -150,54 +167,18 @@ function PublicSiteHeaderContent({
   useEffect(() => {
     if (!open) return;
 
-    const previousOverflow = document.body.style.overflow;
     const previousOverscrollBehavior = document.body.style.overscrollBehavior;
-    const focusFirstMenuControl = () => {
-      mobileNavRef.current
-        ?.querySelector<HTMLElement>("a[href], button:not([disabled]), input:not([disabled]), summary")
-        ?.focus();
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeMobileMenu();
-        return;
-      }
-      if (event.key !== "Tab") return;
-
-      const focusable = [...(mobileNavRef.current?.querySelectorAll<HTMLElement>(
-        "a[href], button:not([disabled]), input:not([disabled]), summary",
-      ) ?? [])].filter((element) => element.getClientRects().length > 0);
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable.at(-1);
-      if (!last) return;
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.body.style.overflow = "hidden";
     document.body.style.overscrollBehavior = "contain";
     const desktopMedia = window.matchMedia(DESKTOP_NAV_QUERY);
     const closeOnDesktop = () => {
       if (desktopMedia.matches) setOpen(false);
     };
     desktopMedia.addEventListener("change", closeOnDesktop);
-    const frame = window.requestAnimationFrame(focusFirstMenuControl);
-    document.addEventListener("keydown", handleKeyDown);
     return () => {
-      window.cancelAnimationFrame(frame);
-      document.body.style.overflow = previousOverflow;
       document.body.style.overscrollBehavior = previousOverscrollBehavior;
       desktopMedia.removeEventListener("change", closeOnDesktop);
-      document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [closeMobileMenu, open]);
+  }, [open]);
 
   const resolvedGroups = groupResolvedNav(
     resolvePublicNav(settings?.theme_config as Record<string, unknown> | undefined),
@@ -375,8 +356,8 @@ function PublicSiteHeaderContent({
           </button>
         </div>
       </div>
-      {open && (
-        <>
+      {open && typeof document !== "undefined" && createPortal(
+        <div ref={mobilePortalRef} className="public-site public-mobile-dialog-layer">
           <button
             ref={mobileBackdropRef}
             type="button"
@@ -394,6 +375,7 @@ function PublicSiteHeaderContent({
           >
             <div className="public-mobile-menu-header">
               <button
+                ref={mobileCloseButtonRef}
                 type="button"
                 className="public-icon-button public-mobile-menu-close"
                 aria-label="關閉導覽"
@@ -442,7 +424,8 @@ function PublicSiteHeaderContent({
               </Link>
             </div>
           </div>
-        </>
+        </div>,
+        document.body,
       )}
     </header>
   );
