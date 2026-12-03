@@ -218,10 +218,10 @@ export function RecipientSearch({
   };
 
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       {recents.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
+          <span className="text-xs font-semibold text-[var(--text-muted)]">
             最近使用：
           </span>
           {recents.map((r) => (
@@ -229,12 +229,7 @@ export function RecipientSearch({
               key={r.id}
               type="button"
               onClick={() => addRecent(r)}
-              className="text-xs px-2 py-0.5 rounded-full transition-opacity hover:opacity-80"
-              style={{
-                background: "var(--bg-surface)",
-                color: "var(--text-secondary)",
-                border: "1px solid var(--border)",
-              }}
+              className="min-h-11 max-w-full wrap-break-word rounded-full border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-left text-xs text-[var(--text-secondary)] transition-opacity hover:opacity-80"
               title={`新增收件者：${r.label}`}
             >
               {r.label}
@@ -244,11 +239,11 @@ export function RecipientSearch({
       )}
       {isMeetingNotice && (recipientLists.length > 0 || recipientListError) && (
         <div className="space-y-1.5">
-          <p className="text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
+          <p className="text-xs font-semibold text-[var(--text-muted)]">
             通知群組（加入全部出席者）
           </p>
           {recipientListError ? (
-            <p className="text-xs" style={{ color: "var(--danger)" }}>無法載入通知群組，請稍後再試。</p>
+            <p className="text-xs text-[var(--danger)]">無法載入通知群組，請稍後再試。</p>
           ) : (
             <div className="flex flex-wrap gap-1.5">
               {recipientLists.map((list) => (
@@ -256,12 +251,7 @@ export function RecipientSearch({
                   key={list.id}
                   type="button"
                   onClick={() => addRecipientList(list)}
-                  className="rounded-full border px-2.5 py-1 text-xs transition-opacity hover:opacity-80"
-                  style={{
-                    background: "var(--primary-dim)",
-                    borderColor: "var(--primary-dim)",
-                    color: "var(--primary-text)",
-                  }}
+                  className="min-h-11 max-w-full wrap-break-word rounded-full border border-[var(--primary-dim)] bg-[var(--primary-dim)] px-3 py-2 text-left text-xs text-[var(--primary-text)] transition-opacity hover:opacity-80"
                 >
                   {list.name} · {list.members.length} 人
                 </button>
@@ -270,11 +260,11 @@ export function RecipientSearch({
           )}
         </div>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex min-w-0 flex-wrap gap-2">
       <select
         value={type}
         onChange={(e) => setType(e.target.value as RecipientType)}
-        className="input w-28 shrink-0 cursor-pointer"
+        className="input min-h-11 w-28 shrink-0 cursor-pointer"
         aria-label="收件人類型"
       >
         {isNotice ? (
@@ -313,21 +303,19 @@ export function RecipientSearch({
           }}
           onFocus={() => setShowDropdown(true)}
           onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
-          className="input"
+          className="input min-h-11 w-full"
           aria-label="收件人姓名或單位"
           aria-autocomplete="list"
         />
         {showDropdown && (suggestions.length > 0 || orgSuggestions.length > 0 || classSuggestions.length > 0) && (
           <div
-            className="absolute z-20 left-0 right-0 top-full mt-1 rounded-xl overflow-hidden shadow-lg max-h-72 overflow-y-auto"
-            style={{ background: "var(--bg-elevated)", border: "1px solid var(--border)" }}
+            className="absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-y-auto overflow-x-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] shadow-lg"
             role="listbox"
           >
             {suggestions.length > 0 && (
               <>
                 <p
-                  className="px-3 py-1 text-xs font-semibold"
-                  style={{ color: "var(--text-muted)", background: "var(--bg-surface)" }}
+                  className="bg-[var(--bg-surface)] px-3 py-1 text-xs font-semibold text-[var(--text-muted)]"
                 >
                   使用者
                 </p>
@@ -336,21 +324,19 @@ export function RecipientSearch({
                     key={u.id}
                     type="button"
                     onMouseDown={() => selectUser(u)}
-                    className="flex items-center gap-2 w-full px-3 py-2 text-left text-xs hover:opacity-80"
+                    className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-xs hover:opacity-80"
                     role="option"
                     aria-selected="false"
                   >
                     <div
-                      className="w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold"
-                      style={{ background: "var(--primary-dim)", color: "var(--primary-text)" }}
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--primary-dim)] text-xs font-bold text-[var(--primary-text)]"
                     >
                       {u.display_name.charAt(0)}
                     </div>
-                    <div className="min-w-0">
-                      <p style={{ color: "var(--text-primary)" }}>{u.display_name}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="wrap-break-word text-[var(--text-primary)]">{u.display_name}</p>
                       <p
-                        className="truncate text-xs"
-                        style={{ color: "var(--text-muted)" }}
+                        className="break-all text-xs text-[var(--text-muted)]"
                       >
                         {u.email}
                       </p>
@@ -362,8 +348,7 @@ export function RecipientSearch({
             {orgSuggestions.length > 0 && (
               <>
                 <p
-                  className="px-3 py-1 text-xs font-semibold"
-                  style={{ color: "var(--text-muted)", background: "var(--bg-surface)" }}
+                  className="bg-[var(--bg-surface)] px-3 py-1 text-xs font-semibold text-[var(--text-muted)]"
                 >
                   組織單位（點選快速新增）
                 </p>
@@ -372,7 +357,7 @@ export function RecipientSearch({
                     key={o.id}
                     type="button"
                     onMouseDown={() => selectOrg(o)}
-                    className="flex items-center gap-2 w-full px-3 py-2 text-left text-xs hover:opacity-80"
+                    className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-xs hover:opacity-80"
                     role="option"
                     aria-selected="false"
                   >
@@ -385,14 +370,14 @@ export function RecipientSearch({
                       strokeWidth="2"
                       strokeLinecap="round"
                       aria-hidden="true"
-                      style={{ color: "var(--text-muted)" }}
+                      className="shrink-0 text-[var(--text-muted)]"
                     >
                       <path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4" />
                     </svg>
                     <div className="min-w-0 flex-1">
-                      <p style={{ color: "var(--text-primary)" }}>{o.name}</p>
+                      <p className="wrap-break-word text-[var(--text-primary)]">{o.name}</p>
                       {o.prefix && (
-                        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                        <p className="wrap-break-word text-xs text-[var(--text-muted)]">
                           前綴：{o.prefix}
                         </p>
                       )}
@@ -404,8 +389,7 @@ export function RecipientSearch({
             {classSuggestions.length > 0 && (
               <>
                 <p
-                  className="px-3 py-1 text-xs font-semibold"
-                  style={{ color: "var(--text-muted)", background: "var(--bg-surface)" }}
+                  className="bg-[var(--bg-surface)] px-3 py-1 text-xs font-semibold text-[var(--text-muted)]"
                 >
                   班級（點選快速新增）
                 </p>
@@ -416,13 +400,13 @@ export function RecipientSearch({
                       key={schoolClass.id}
                       type="button"
                       onMouseDown={() => selectClass(schoolClass)}
-                      className="flex items-center gap-2 w-full px-3 py-2 text-left text-xs hover:opacity-80"
+                      className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-xs hover:opacity-80"
                       role="option"
                       aria-selected="false"
                     >
                       <div className="min-w-0 flex-1">
-                        <p style={{ color: "var(--text-primary)" }}>{name}</p>
-                        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+                        <p className="wrap-break-word text-[var(--text-primary)]">{name}</p>
+                        <p className="text-xs text-[var(--text-muted)]">
                           班級受文者
                         </p>
                       </div>
@@ -442,10 +426,10 @@ export function RecipientSearch({
           if (e.key === "Enter") add();
         }}
         type="email"
-        className="input min-w-32 flex-1"
+        className="input min-h-11 min-w-32 flex-1"
         aria-label="收件人電子郵件地址"
       />
-      <button onClick={add} type="button" className="btn btn-ghost flex-shrink-0">
+      <button onClick={add} type="button" className="btn btn-ghost min-h-11 flex-shrink-0">
         <svg
           width="14"
           height="14"
