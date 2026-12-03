@@ -52,18 +52,17 @@ export default function AnnouncementEditor({
 
   return (
     <div className="card overflow-hidden">
-      <div className="flex items-center justify-between gap-3 px-4 py-3"
-        style={{ borderBottom: "1px solid var(--border)", background: "var(--bg-elevated)" }}>
-        <div className="flex gap-1">
+      <div className="flex flex-col gap-2 border-b border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex w-full min-w-0 gap-1 sm:w-auto">
           {(["write", "preview"] as const).map((key) => (
             <button
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className="btn btn-sm"
-              style={tab === key
-                ? { background: "var(--primary-dim)", color: "var(--primary-text)", borderColor: "var(--border-strong)" }
-                : undefined}>
+              aria-pressed={tab === key}
+              className={`btn btn-sm min-h-11 flex-1 sm:flex-none ${tab === key
+                ? "border-[var(--border-strong)] bg-[var(--primary-dim)] text-[var(--primary-text)]"
+                : ""}`}>
               {key === "write" ? "撰寫" : "預覽"}
             </button>
           ))}
@@ -71,44 +70,42 @@ export default function AnnouncementEditor({
         <button
           type="button"
           onClick={() => setShowImageTools(v => !v)}
-          className="btn btn-sm"
-          style={showImageTools
-            ? { background: "var(--primary-dim)", color: "var(--primary-text)", borderColor: "var(--border-strong)" }
-            : undefined}
+          className={`btn btn-sm min-h-11 w-full justify-center sm:w-auto ${showImageTools
+            ? "border-[var(--border-strong)] bg-[var(--primary-dim)] text-[var(--primary-text)]"
+            : ""}`}
         >
           {showImageTools ? "收合圖片" : "圖片"}
         </button>
       </div>
 
       {showImageTools && (
-        <div className="grid gap-3 p-4 md:grid-cols-[1fr_110px_auto]"
-          style={{ borderBottom: "1px solid var(--border)", background: "var(--bg-elevated)" }}>
+        <div className="grid gap-3 border-b border-[var(--border)] bg-[var(--bg-elevated)] p-4 sm:grid-cols-2 md:grid-cols-[minmax(0,1fr)_110px_auto]">
           <input
             value={imageUrl}
             onChange={(e) => setImageUrl(e.target.value)}
-            className="input"
+            className="input min-h-11 w-full"
             placeholder="圖片 URL"
             aria-label="圖片 URL"
           />
           <input
             value={imageWidth}
             onChange={(e) => setImageWidth(e.target.value)}
-            className="input"
+            className="input min-h-11 w-full"
             inputMode="numeric"
             placeholder="寬度"
             aria-label="圖片寬度"
           />
-          <button type="button" className="btn btn-secondary" onClick={() => insertImage(imageUrl)}>
+          <button type="button" className="btn btn-secondary min-h-11 w-full justify-center" onClick={() => insertImage(imageUrl)}>
             插入圖片
           </button>
           <input
             value={imageAlt}
             onChange={(e) => setImageAlt(e.target.value)}
-            className="input md:col-span-2"
+            className="input min-h-11 w-full sm:col-span-2 md:col-span-2"
             placeholder="圖片說明"
             aria-label="圖片說明"
           />
-          <div className="md:col-span-3">
+          <div className="min-w-0 sm:col-span-2 md:col-span-3">
             <AnimatedFileUpload
               accept="image/jpeg,image/png,image/gif,image/webp"
               label="拖曳圖片到這裡"
@@ -123,19 +120,18 @@ export default function AnnouncementEditor({
             />
           </div>
           {(!announcementId || !canManageMedia) && (
-            <p className="text-xs md:col-span-3" style={{ color: "var(--text-muted)" }}>
+            <p className="break-words text-xs text-[var(--text-muted)] sm:col-span-2 md:col-span-3">
               儲存公告草稿後，可從編輯頁使用本地上傳。
             </p>
           )}
           {media.length > 0 && (
-            <div className="flex gap-2 overflow-x-auto md:col-span-3">
+            <div className="flex min-w-0 gap-2 overflow-x-auto sm:col-span-2 md:col-span-3">
               {media.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => insertImage(item.url, item.filename)}
-                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs"
-                  style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}>
+                  className="min-h-11 max-w-full shrink-0 break-all rounded-md border border-[var(--border)] px-3 py-2 text-left text-xs text-[var(--text-secondary)]">
                   {item.filename}
                 </button>
               ))}
@@ -148,12 +144,11 @@ export default function AnnouncementEditor({
         <textarea
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="input min-h-[430px] rounded-none border-0 font-mono text-sm"
+          className="input min-h-[300px] resize-y rounded-none border-0 bg-[var(--bg-surface)] font-mono text-sm sm:min-h-[430px]"
           placeholder={"支援 Markdown，例如：\n\n## 標題\n\n公告內容...\n\n![圖片說明|w=640](圖片網址)"}
-          style={{ resize: "vertical", background: "var(--bg-surface)" }}
         />
       ) : (
-        <div className="min-h-[430px] p-5">
+        <div className="min-h-[300px] p-4 sm:min-h-[430px] sm:p-5">
           <AnnouncementMarkdown content={previewContent} />
         </div>
       )}
