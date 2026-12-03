@@ -90,7 +90,7 @@ function EditableField({
         </div>
       ) : (
         <div className="flex items-center gap-2 group">
-          <p className="text-sm flex-1" style={{ color: value ? "var(--text-primary)" : "var(--text-disabled)" }}>
+          <p className={`flex-1 text-sm ${value ? "text-[var(--text-primary)]" : "text-[var(--text-disabled)]"}`}>
             {value || placeholder || "—"}
           </p>
           <button
@@ -296,11 +296,11 @@ export default function ProfilePage() {
           {PROFILE_TABS.map((tab) => (
             <span
               key={tab.key}
-              className="flex-1 rounded-md px-3 py-2 text-center text-xs font-medium"
-              style={{
-                background: tab.key === "account" ? "var(--primary-dim)" : "transparent",
-                color: tab.key === "account" ? "var(--primary-text)" : "var(--text-muted)",
-              }}>
+              className={`flex min-h-11 flex-1 items-center justify-center rounded-md px-3 py-2 text-center text-xs font-medium ${
+                tab.key === "account"
+                  ? "bg-[var(--primary-dim)] text-[var(--primary-text)]"
+                  : "bg-transparent text-[var(--text-muted)]"
+              }`}>
               {tab.label}
             </span>
           ))}
@@ -355,11 +355,11 @@ export default function ProfilePage() {
               role="tab"
               aria-selected={active}
               onClick={() => setActiveTab(tab.key)}
-              className="flex-1 rounded-md px-3 py-2 text-xs font-medium transition-colors"
-              style={{
-                background: active ? "var(--primary-dim)" : "transparent",
-                color: active ? "var(--primary-text)" : "var(--text-muted)",
-              }}>
+              className={`min-h-11 flex-1 rounded-md px-3 py-2 text-xs font-medium transition-colors ${
+                active
+                  ? "bg-[var(--primary-dim)] text-[var(--primary-text)]"
+                  : "bg-transparent text-[var(--text-muted)]"
+              }`}>
               {tab.label}
             </button>
           );
@@ -523,8 +523,8 @@ export default function ProfilePage() {
           <div>
             <p className="text-xs font-medium mb-1 text-fg-muted!">帳號狀態</p>
             <div className="flex items-center gap-2">
-              <span className={`w-2 h-2 rounded-full`}
-                style={{ background: user?.is_active ? "var(--success)" : "var(--danger)" }}
+              <span
+                className={`h-2 w-2 rounded-full ${user?.is_active ? "bg-[var(--success)]" : "bg-[var(--danger)]"}`}
                 aria-hidden="true" />
               <span className="text-sm text-fg-primary!">
                 {user?.is_active ? "正常" : "已停用"}
@@ -572,12 +572,11 @@ export default function ProfilePage() {
                   {label as string}
                 </p>
                 <ul aria-label={`${label as string}列表`}>
-                  {(list as UserPositionRead[]).map((p, idx) => (
+                  {(list as UserPositionRead[]).map((p) => (
                     <li key={p.id}
-                      className="px-5 py-3.5 flex items-center justify-between gap-3"
-                      style={idx < (list as UserPositionRead[]).length - 1 ? { borderBottom: "1px solid var(--border)" } : {}}>
-                      <div>
-                        <p className="text-sm font-medium text-fg-primary!">
+                      className="flex min-w-0 flex-col items-start justify-between gap-2 border-b border-[var(--border)] px-4 py-3.5 last:border-b-0 sm:flex-row sm:items-center sm:gap-3 sm:px-5">
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-sm font-medium text-fg-primary!">
                           {p.position_name || p.position_id.slice(0, 8) + "…"}
                         </p>
                         {p.position_org_name && (
@@ -589,7 +588,7 @@ export default function ProfilePage() {
                           自 {p.start_date}{p.end_date ? ` 至 ${p.end_date}` : " 起（無限期）"}
                         </p>
                       </div>
-                      <span className="badge text-success! bg-success-soft! border-success!">
+                      <span className="badge shrink-0 text-success! bg-success-soft! border-success!">
                         在任中
                       </span>
                     </li>
@@ -642,12 +641,11 @@ export default function ProfilePage() {
             </h2>
           </div>
           <ul aria-label="歷史職位列表">
-            {pastPositions.map((p, idx) => (
+            {pastPositions.map((p) => (
               <li key={p.id}
-                className="px-5 py-3 flex items-center justify-between gap-3"
-                style={idx < pastPositions.length - 1 ? { borderBottom: "1px solid var(--border)" } : {}}>
-                <div>
-                  <p className="text-sm font-medium text-fg-secondary!">
+                className="flex min-w-0 flex-col items-start justify-between gap-2 border-b border-[var(--border)] px-4 py-3 sm:flex-row sm:items-center sm:gap-3 sm:px-5 last:border-b-0">
+                <div className="min-w-0 flex-1">
+                  <p className="break-words text-sm font-medium text-fg-secondary!">
                     {p.position_name || p.position_id.slice(0, 8) + "…"}
                   </p>
                   {p.position_org_name && (
@@ -657,7 +655,7 @@ export default function ProfilePage() {
                     {POSITION_CATEGORY_LABEL[p.position_category]} · {p.start_date} 至 {p.end_date}
                   </p>
                 </div>
-                <span className="badge text-fg-muted! bg-elevated! border-border!">
+                <span className="badge shrink-0 text-fg-muted! bg-elevated! border-border!">
                   已卸任
                 </span>
               </li>
