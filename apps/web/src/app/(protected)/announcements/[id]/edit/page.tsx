@@ -235,19 +235,19 @@ export default function EditAnnouncementPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-semibold">編輯公告</h1>
-          <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
+          <p className="mt-1 break-words text-sm text-fg-muted!">
             {item.is_published ? "已發布" : "草稿"} · 公告人：{item.author_name || "未命名"}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href={`/announcements/${item.id}`} className="btn btn-ghost">查看</Link>
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+          <Link href={`/announcements/${item.id}`} className="btn btn-ghost min-h-11 w-full justify-center sm:w-auto">查看</Link>
           {canPublish && (
-            <button type="button" className="btn btn-secondary" disabled={saving} onClick={togglePublish}>
+            <button type="button" className="btn btn-secondary min-h-11 w-full justify-center sm:w-auto" disabled={saving} onClick={togglePublish}>
               {item.is_published ? "取消發布" : "發布"}
             </button>
           )}
           {canEdit && (
-            <button type="button" className="btn btn-danger-ghost" disabled={saving} onClick={remove}>
+            <button type="button" className="btn btn-danger-ghost min-h-11 w-full justify-center sm:w-auto" disabled={saving} onClick={remove}>
               刪除
             </button>
           )}
@@ -257,7 +257,7 @@ export default function EditAnnouncementPage() {
       <input
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        className="input text-lg"
+        className="input min-h-11 w-full text-lg"
         placeholder="公告標題"
         maxLength={200}
         disabled={!canEdit}
@@ -266,8 +266,8 @@ export default function EditAnnouncementPage() {
       {canEdit && (
         <section className="card space-y-3 p-4">
           <h2 className="text-sm font-semibold">公告資訊</h2>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="space-y-1 text-sm">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="min-w-0 space-y-1 text-sm">
               <span>公告機關</span>
               <select value={orgId} onChange={(event) => setOrgId(event.target.value)} className="input w-full">
                 <option value="">全站公告</option>
@@ -277,7 +277,7 @@ export default function EditAnnouncementPage() {
                 {orgs.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}
               </select>
             </label>
-            <label className="space-y-1 text-sm">
+            <label className="min-w-0 space-y-1 text-sm">
               <span>公告時間</span>
               <input
                 type="datetime-local"
@@ -288,9 +288,9 @@ export default function EditAnnouncementPage() {
                 step={60}
                 disabled={!canEdit}
               />
-              <span className="block text-xs" style={{ color: "var(--text-muted)" }}>可回填之前公告的原始時間。</span>
+              <span className="block text-xs text-fg-muted!">可回填之前公告的原始時間。</span>
             </label>
-            <label className="space-y-1 text-sm">
+            <label className="min-w-0 space-y-1 text-sm">
               <span>公告截止時間（選填）</span>
               <input
                 type="datetime-local"
@@ -318,12 +318,12 @@ export default function EditAnnouncementPage() {
         <section className="card space-y-3 p-4">
           <div>
             <h2 className="text-sm font-semibold">行動連結</h2>
-            <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+            <p className="mt-1 break-words text-xs text-fg-muted!">
               支援站內路徑或完整 HTTP(S) 網址。
             </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
-            <label className="space-y-1 text-sm">
+            <label className="min-w-0 space-y-1 text-sm">
               <span>連結網址</span>
               <input
                 type="url"
@@ -334,7 +334,7 @@ export default function EditAnnouncementPage() {
                 maxLength={500}
               />
             </label>
-            <label className="space-y-1 text-sm">
+            <label className="min-w-0 space-y-1 text-sm">
               <span>按鈕文字</span>
               <input
                 value={linkLabel}
@@ -362,7 +362,7 @@ export default function EditAnnouncementPage() {
 
       {canUrgent && (
         <section className="card p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-sm">
               <input
                 type="checkbox"
@@ -371,7 +371,7 @@ export default function EditAnnouncementPage() {
               />
               設為重要公告
             </label>
-            <label className="space-y-1 text-sm">
+            <label className="min-w-0 space-y-1 text-sm">
               <span>重要公告彈窗截止時間</span>
               <input
                 type="datetime-local"
@@ -381,7 +381,7 @@ export default function EditAnnouncementPage() {
                 disabled={!isUrgent}
               />
             </label>
-            <button type="button" className="btn btn-secondary shrink-0" disabled={saving} onClick={saveUrgent}>
+            <button type="button" className="btn btn-secondary min-h-11 w-full shrink-0 justify-center lg:w-auto" disabled={saving} onClick={saveUrgent}>
               更新重要公告設定
             </button>
           </div>
@@ -397,8 +397,8 @@ export default function EditAnnouncementPage() {
         </section>
       )}
 
-      <div className="flex justify-end">
-        <button type="button" className="btn btn-primary" disabled={!canEdit || saving} onClick={saveContent}>
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button" className="btn btn-primary min-h-11 w-full justify-center sm:w-auto" disabled={!canEdit || saving} onClick={saveContent}>
           儲存內容
         </button>
       </div>
