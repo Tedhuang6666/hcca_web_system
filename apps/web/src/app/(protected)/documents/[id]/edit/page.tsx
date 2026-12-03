@@ -17,6 +17,7 @@ import { useOnlineAutosave } from "@/hooks/useOnlineAutosave";
 import AnimatedFileUpload from "@/components/ui/AnimatedFileUpload";
 import { OrganizationEmailRecipientSettings } from "@/components/documents/OrganizationEmailRecipientSettings";
 import { AttachmentNameEditor } from "@/components/documents/AttachmentNameEditor";
+import { LoadingState } from "@/components/ui/LoadingState";
 
 interface Recipient {
   id: string;
@@ -544,7 +545,13 @@ export default function EditDocumentPage() {
     }
   };
 
-  if (loading) return <div className="flex items-center justify-center h-64 ">載入中...</div>;
+  if (loading) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <LoadingState title="公文載入中" compact />
+      </div>
+    );
+  }
   if (!doc) return null;
 
   const selectedTemplate = templates.find(t => t.id === selectedTemplateId) ?? null;

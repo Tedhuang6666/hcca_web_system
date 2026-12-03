@@ -9,6 +9,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import DraftStatus from "@/components/ui/DraftStatus";
 import { useDraftAutosave } from "@/hooks/useDraftAutosave";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
+import { LoadingState } from "@/components/ui/LoadingState";
 
 type YearMode = "roc" | "ce";
 
@@ -358,7 +359,9 @@ export default function SerialTemplatesPage() {
 
       {/* 模板列表 */}
       {loading ? (
-        <div className="py-20 text-center ">載入中...</div>
+        <div className="flex justify-center py-20">
+          <LoadingState title="字號模板載入中" compact />
+        </div>
       ) : templates.length === 0 ? (
         <div className="card py-16 text-center">
           <p className=" text-sm">尚無字號模板</p>

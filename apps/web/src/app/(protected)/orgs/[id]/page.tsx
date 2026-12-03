@@ -3,11 +3,11 @@ import { useEffect, useState, useMemo } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
 import { authFetch, orgsApi, adminApi, withFallback, apiErrorMessage } from "@/lib/api";
 import { apiUrl } from "@/lib/config";
 import type { OrgRead } from "@/lib/api";
 import type { OrgWithPositions, AdminUserDetail } from "@/lib/types";
+import { LoadingState } from "@/components/ui/LoadingState";
 
 interface PositionBasic {
   id: string;
@@ -87,8 +87,8 @@ export default function OrgDetailPage() {
 
   if (loading || !org) {
     return (
-      <div className="flex items-center justify-center py-32">
-        <Loader2 size={32} className="animate-spin text-accent-text!"  aria-label="載入中" />
+      <div className="flex justify-center py-32">
+        <LoadingState title="組織載入中" compact />
       </div>
     );
   }
