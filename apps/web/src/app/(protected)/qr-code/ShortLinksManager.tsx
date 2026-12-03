@@ -157,7 +157,7 @@ export default function ShortLinksManager({
               <div className="short-link-field">
                 <span className="short-link-label">短網址路徑</span>
                 <div className="short-link-fixed-url"><span>https://{BRANDING.domain}/</span><strong>{editing.slug}</strong></div>
-                <small>路徑建立後固定，原有分享連結會持續有效。</small>
+                <small>路徑建立後無法修改。</small>
               </div>
             ) : (
               <label className="short-link-field" htmlFor="short-link-slug">

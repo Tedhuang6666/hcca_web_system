@@ -3,7 +3,6 @@
 import QRCode from "qrcode";
 import NextImage from "next/image";
 import {
-  Check,
   ChevronDown,
   CircleHelp,
   Link2,
@@ -63,10 +62,10 @@ const DEFAULT_SETTINGS: QrSettings = {
   logoDataUrl: DEFAULT_LOGO_PATH,
 };
 
-const MODULE_STYLES: Array<{ key: ModuleStyle; label: string; detail: string }> = [
-  { key: "dot", label: "圓點", detail: "接近海報風格" },
-  { key: "soft", label: "圓角", detail: "柔和但穩定" },
-  { key: "square", label: "方塊", detail: "最高辨識度" },
+const MODULE_STYLES: Array<{ key: ModuleStyle; label: string }> = [
+  { key: "dot", label: "圓點" },
+  { key: "soft", label: "圓角" },
+  { key: "square", label: "方塊" },
 ];
 
 const ERROR_LEVELS: Array<{ key: ErrorCorrection; label: string; detail: string }> = [
@@ -320,9 +319,6 @@ export default function QrCodeGenerator({ initialContent }: { initialContent?: s
 
   const hasPreview = Boolean(preview && !("error" in preview));
   const previewError = preview && "error" in preview ? preview.error : "";
-  const isDefaultLogo = settings.logoDataUrl === DEFAULT_LOGO_PATH
-    || (defaultLogoDataUrl !== "" && settings.logoDataUrl === defaultLogoDataUrl);
-
   return (
     <div className="qr-tool-page">
       <div className="qr-tool-shell">
@@ -351,7 +347,6 @@ export default function QrCodeGenerator({ initialContent }: { initialContent?: s
                 <div className="qr-preview-empty" role="status">
                   <QrCode size={48} strokeWidth={1.5} aria-hidden="true" />
                   <strong>{previewError || "輸入內容後開始預覽"}</strong>
-                  <span>網址、文字都可以</span>
                 </div>
               )}
             </div>
@@ -384,7 +379,7 @@ export default function QrCodeGenerator({ initialContent }: { initialContent?: s
           <section className="qr-settings-panel" aria-labelledby="qr-settings-title">
             <div className="qr-panel-heading">
               <div>
-                <h2 id="qr-settings-title">調整你的 QR Code</h2>
+                <h2 id="qr-settings-title">設定</h2>
               </div>
               <button type="button" className="qr-icon-button" onClick={reset} aria-label="恢復預設設定" title="恢復預設設定">
                 <RefreshCcw size={17} aria-hidden="true" />
@@ -415,7 +410,7 @@ export default function QrCodeGenerator({ initialContent }: { initialContent?: s
             </div>
 
             <div className="qr-setting-section">
-              <div className="qr-field-label"><span><Sparkles size={15} aria-hidden="true" />中央會徽</span><small>只在本機處理，不會上傳</small></div>
+              <div className="qr-field-label"><span><Sparkles size={15} aria-hidden="true" />中央會徽</span></div>
               <AnimatedFileUpload
                 accept="image/png,image/jpeg,image/webp,image/svg+xml"
                 maxFiles={1}
@@ -440,7 +435,6 @@ export default function QrCodeGenerator({ initialContent }: { initialContent?: s
                   >
                     <span className={`qr-style-swatch qr-style-swatch-${style.key}`} aria-hidden="true"><i /><i /><i /><i /></span>
                     <strong>{style.label}</strong>
-                    <small>{style.detail}</small>
                   </button>
                 ))}
               </div>
@@ -482,7 +476,7 @@ export default function QrCodeGenerator({ initialContent }: { initialContent?: s
             </div>
 
             <div className="qr-setting-section">
-              <div className="qr-field-label"><span><ShieldCheck size={15} aria-hidden="true" />容錯等級</span><small>中央標記建議使用 H</small></div>
+              <div className="qr-field-label"><span><ShieldCheck size={15} aria-hidden="true" />容錯等級</span></div>
               <div className="qr-level-row">
                 {ERROR_LEVELS.map((level) => (
                   <button key={level.key} type="button" className={`qr-level-button ${settings.errorCorrection === level.key ? "is-selected" : ""}`} aria-pressed={settings.errorCorrection === level.key} onClick={() => updateSetting("errorCorrection", level.key)}><strong>{level.label}</strong><small>{level.detail}</small></button>
