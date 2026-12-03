@@ -92,26 +92,27 @@ export default function BusinessAccountPanel({ businessId }: { businessId: strin
   const activeAccounts = accounts.filter((account) => selectedIds.includes(account.user_id));
 
   return (
-    <section className="card p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-            <ShieldCheck size={16} aria-hidden="true" />店家帳號權限
+    <section className="card min-w-0 p-4 sm:p-5">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <ShieldCheck className="shrink-0 text-[var(--primary-text)]" size={16} aria-hidden="true" />店家帳號權限
           </h2>
-          <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">
             指定帳號可由「我的店家」更新公開資料與營業時間。
           </p>
         </div>
-        <button type="button" className="topbar-icon-btn" onClick={() => void load()} aria-label="重新整理店家帳號">
+        <button type="button" className="topbar-icon-btn h-11 w-11 shrink-0 self-end sm:self-auto" onClick={() => void load()} aria-label="重新整理店家帳號">
           <RefreshCw size={15} aria-hidden="true" />
         </button>
       </div>
 
-      <div className="relative mt-4">
-        <label className="flex items-center gap-2 rounded-md border px-3 py-2" style={{ borderColor: "var(--border)" }}>
-          <Search size={15} aria-hidden="true" style={{ color: "var(--text-muted)" }} />
+      <div className="relative mt-4 min-w-0">
+        <label className="flex min-h-11 min-w-0 items-center gap-2 rounded-md border border-[var(--border)] px-3 focus-within:border-[var(--border-focus)] focus-within:ring-2 focus-within:ring-[var(--border-focus)]">
+          <span className="sr-only">搜尋可管理的店家帳號</span>
+          <Search className="shrink-0 text-[var(--text-muted)]" size={15} aria-hidden="true" />
           <input
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+            className="min-h-11 min-w-0 flex-1 bg-transparent text-sm outline-none"
             placeholder="搜尋姓名或電子郵件地址以新增帳號"
             value={search}
             onFocus={() => setOpen(true)}
@@ -119,12 +120,12 @@ export default function BusinessAccountPanel({ businessId }: { businessId: strin
           />
         </label>
         {open && options.length > 0 && (
-          <div className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-20 max-h-56 overflow-y-auto rounded-md border p-1" style={{ background: "var(--bg-surface)", borderColor: "var(--border-strong)" }}>
+          <div className="absolute left-0 right-0 top-[calc(100%+0.35rem)] z-20 max-h-56 overflow-y-auto rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] p-1">
             {options.map((user) => (
-              <button key={user.id} type="button" className="flex w-full items-center gap-2 rounded px-2 py-2 text-left hover:bg-[var(--bg-elevated)]" onClick={() => addUser(user)}>
-                <UserRound size={15} aria-hidden="true" style={{ color: "var(--primary-text)" }} />
-                <span className="min-w-0 flex-1"><span className="block truncate text-sm" style={{ color: "var(--text-primary)" }}>{user.display_name}</span><span className="block truncate text-xs" style={{ color: "var(--text-muted)" }}>{user.email}</span></span>
-                {selectedIds.includes(user.id) && <Check size={15} aria-hidden="true" style={{ color: "var(--primary-text)" }} />}
+              <button key={user.id} type="button" className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded px-2 py-2 text-left hover:bg-[var(--bg-elevated)]" onClick={() => addUser(user)}>
+                <UserRound className="shrink-0 text-[var(--primary-text)]" size={15} aria-hidden="true" />
+                <span className="min-w-0 flex-1"><span className="block break-words text-sm text-[var(--text-primary)]">{user.display_name}</span><span className="block break-all text-xs text-[var(--text-muted)]">{user.email}</span></span>
+                {selectedIds.includes(user.id) && <Check className="shrink-0 text-[var(--primary-text)]" size={15} aria-hidden="true" />}
               </button>
             ))}
           </div>
@@ -132,18 +133,18 @@ export default function BusinessAccountPanel({ businessId }: { businessId: strin
       </div>
 
       <div className="mt-3 space-y-2" aria-live="polite">
-        {loading ? <p className="text-xs" style={{ color: "var(--text-muted)" }}>載入帳號中…</p> : activeAccounts.length === 0 ? (
-          <p className="rounded-md border border-dashed p-3 text-xs" style={{ color: "var(--text-muted)", borderColor: "var(--border)" }}>尚未指定店家帳號。</p>
+        {loading ? <p className="text-xs text-[var(--text-muted)]">載入帳號中…</p> : activeAccounts.length === 0 ? (
+          <p className="rounded-md border border-dashed border-[var(--border)] p-3 text-xs text-[var(--text-muted)]">尚未指定店家帳號。</p>
         ) : activeAccounts.map((account) => (
-          <div key={account.user_id} className="flex items-center gap-2 rounded-md border px-3 py-2" style={{ borderColor: "var(--border)" }}>
-            <UserRound size={15} aria-hidden="true" style={{ color: "var(--primary-text)" }} />
-            <span className="min-w-0 flex-1"><span className="block truncate text-sm" style={{ color: "var(--text-primary)" }}>{account.display_name}</span><span className="block truncate text-xs" style={{ color: "var(--text-muted)" }}>{account.email}</span></span>
-            <button type="button" className="topbar-icon-btn" onClick={() => removeUser(account.user_id)} aria-label={`移除 ${account.display_name}`}><X size={14} /></button>
+          <div key={account.user_id} className="flex min-w-0 flex-col gap-2 rounded-md border border-[var(--border)] px-3 py-2 sm:flex-row sm:items-center">
+            <UserRound className="shrink-0 text-[var(--primary-text)]" size={15} aria-hidden="true" />
+            <span className="min-w-0 flex-1"><span className="block break-words text-sm text-[var(--text-primary)]">{account.display_name}</span><span className="block break-all text-xs text-[var(--text-muted)]">{account.email}</span></span>
+            <button type="button" className="topbar-icon-btn h-11 w-11 shrink-0 self-end sm:self-auto" onClick={() => removeUser(account.user_id)} aria-label={`移除 ${account.display_name}`}><X size={14} /></button>
           </div>
         ))}
       </div>
-      <div className="mt-4 flex justify-end">
-        <button type="button" className="btn btn-primary" disabled={saving || loading} onClick={() => void save()}>{saving ? "儲存中…" : "儲存帳號權限"}</button>
+      <div className="mt-4 flex flex-col sm:flex-row sm:justify-end">
+        <button type="button" className="btn btn-primary min-h-11 w-full sm:w-auto" disabled={saving || loading} onClick={() => void save()}>{saving ? "儲存中…" : "儲存帳號權限"}</button>
       </div>
     </section>
   );
