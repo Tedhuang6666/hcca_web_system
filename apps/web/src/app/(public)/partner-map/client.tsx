@@ -642,7 +642,7 @@ export default function PartnerMapClient({
             <div>
               <div className="flex items-center justify-between gap-2"><h1 className="text-xl font-semibold text-fg-primary!">店家地圖</h1>{myBusinesses.length > 0 && <Link href="/partner-map/my-businesses" className="text-xs font-medium hover:underline text-accent-text!">我的店家</Link>}</div>
             </div>
-            <label className="flex items-center gap-2 rounded-lg border px-3 py-2 border-border! bg-elevated!">
+            <label className="flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 border-border! bg-elevated!">
               <Search size={16} aria-hidden="true" />
                <input
                  value={keyword}
@@ -655,22 +655,17 @@ export default function PartnerMapClient({
             </label>
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
               <button
+                type="button"
                 onClick={() => setSelectedTagIds(new Set())}
-                className="flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs"
-                style={{
-                  borderColor: selectedTagIds.size === 0 ? "var(--primary)" : "var(--border)",
-                  color: selectedTagIds.size === 0 ? "var(--primary-text)" : "var(--text-secondary)",
-                  background: selectedTagIds.size === 0 ? "var(--primary-dim)" : "transparent",
-                }}>
+                aria-pressed={selectedTagIds.size === 0}
+                className="partner-map-filter-chip min-h-11 shrink-0 rounded-full border px-3 text-xs font-medium">
                 全部
               </button>
               <button
+                type="button"
                 onClick={() => setViewportOnly((value) => !value)}
-                className="flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs"
-                style={{
-                  borderColor: viewportOnly ? "var(--primary)" : "var(--border)",
-                  color: viewportOnly ? "var(--primary-text)" : "var(--text-secondary)",
-                }}>
+                aria-pressed={viewportOnly}
+                className="partner-map-filter-chip min-h-11 shrink-0 rounded-full border px-3 text-xs font-medium">
                 <LocateFixed size={13} aria-hidden="true" />
                 目前視野
               </button>
@@ -678,14 +673,12 @@ export default function PartnerMapClient({
                 const active = selectedTagIds.has(tag.id);
                 return (
                   <button
+                    type="button"
                     key={tag.id}
                     onClick={() => toggleTag(tag.id)}
-                    className="flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs"
-                    style={{
-                      borderColor: active ? tag.color || "var(--primary)" : "var(--border)",
-                      color: active ? "var(--primary-text)" : "var(--text-secondary)",
-                      background: active ? "var(--bg-elevated)" : "transparent",
-                    }}>
+                    aria-pressed={active}
+                    className="partner-map-filter-chip min-h-11 shrink-0 rounded-full border px-3 text-xs font-medium"
+                    style={{ ["--chip-border" as string]: active ? tag.color || "var(--primary)" : "var(--border-strong)" }}>
                     <span className="h-1.5 w-1.5 rounded-full" style={{ background: tag.color || "var(--text-muted)" }} aria-hidden="true" />
                     <Tag size={12} aria-hidden="true" />
                     {tag.name}
@@ -777,7 +770,7 @@ export default function PartnerMapClient({
                 </span>
                 <button
                   type="button"
-                  className="partner-map-control-toggle"
+                  className="partner-map-control-toggle min-h-11"
                   aria-expanded={mobileControlsOpen}
                   aria-controls="partner-map-mobile-filters"
                   onClick={() => setMobileControlsOpen((open) => !open)}>
@@ -788,7 +781,7 @@ export default function PartnerMapClient({
             </div>
             {mobileControlsOpen && (
               <div id="partner-map-mobile-filters" className="mt-2.5 space-y-2.5">
-                <label className="partner-map-mobile-search flex items-center gap-2 rounded-lg border px-3 py-2.5">
+                <label className="partner-map-mobile-search flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2.5">
                   <Search size={15} aria-hidden="true" />
                    <input
                      value={keyword}
@@ -801,13 +794,9 @@ export default function PartnerMapClient({
                 </label>
                 <div className="flex gap-2 overflow-x-auto pb-1">
                   <button
+                    type="button"
                     onClick={() => setSelectedTagIds(new Set())}
-                    className="partner-map-filter-chip shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium"
-                    style={{
-                      ["--chip-color" as string]: selectedTagIds.size === 0 ? "var(--primary-text)" : "var(--text-secondary)",
-                      ["--chip-border" as string]: selectedTagIds.size === 0 ? "var(--primary)" : "var(--border-strong)",
-                      ["--chip-bg" as string]: selectedTagIds.size === 0 ? "var(--primary-dim)" : "var(--bg-elevated)",
-                    }}
+                    className="partner-map-filter-chip min-h-11 shrink-0 rounded-full border px-3 text-xs font-medium"
                     aria-pressed={selectedTagIds.size === 0}>
                     全部
                   </button>
@@ -815,18 +804,15 @@ export default function PartnerMapClient({
                     const active = selectedTagIds.has(tag.id);
                     return (
                       <button
-                  key={tag.id}
-                  onClick={() => toggleTag(tag.id)}
-                        className="partner-map-filter-chip shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium"
-                        style={{
-                          ["--chip-color" as string]: active ? "var(--primary-text)" : "var(--text-secondary)",
-                          ["--chip-border" as string]: active ? tag.color || "var(--primary)" : "var(--border-strong)",
-                          ["--chip-bg" as string]: active ? "var(--bg-elevated)" : "var(--bg-elevated)",
-                    }}
-                    aria-pressed={active}>
-                    <span className="h-1.5 w-1.5 rounded-full" style={{ background: tag.color || "var(--text-muted)" }} aria-hidden="true" />
-                    {tag.name}
-                  </button>
+                        key={tag.id}
+                        type="button"
+                        onClick={() => toggleTag(tag.id)}
+                        className="partner-map-filter-chip min-h-11 shrink-0 rounded-full border px-3 text-xs font-medium"
+                        style={{ ["--chip-border" as string]: active ? tag.color || "var(--primary)" : "var(--border-strong)" }}
+                        aria-pressed={active}>
+                        <span className="h-1.5 w-1.5 rounded-full" style={{ background: tag.color || "var(--text-muted)" }} aria-hidden="true" />
+                        {tag.name}
+                      </button>
                     );
                   })}
                 </div>

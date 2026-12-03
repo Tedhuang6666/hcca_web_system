@@ -982,7 +982,7 @@
 
 .partner-map-control-toggle {
   display: inline-flex;
-  min-height: 2.25rem;
+  min-height: 2.75rem;
   align-items: center;
   gap: 0.25rem;
   border: 1px solid var(--border-strong);
@@ -1059,6 +1059,9 @@
 }
 
 .partner-map-filter-chip {
+  --chip-bg: var(--bg-elevated);
+  --chip-border: var(--border-strong);
+  --chip-color: var(--text-secondary);
   background: var(--chip-bg);
   border-color: var(--chip-border);
   color: var(--chip-color);
@@ -1066,6 +1069,9 @@
 }
 
 .partner-map-filter-chip[aria-pressed="true"] {
+  --chip-bg: var(--primary-dim);
+  --chip-border: var(--primary);
+  --chip-color: var(--primary-text);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--chip-border) 18%, transparent);
 }
 
