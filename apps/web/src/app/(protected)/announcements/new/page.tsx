@@ -215,19 +215,21 @@ export default function NewAnnouncementPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-semibold">新增公告</h1>
-        <Link href={projectId ? `/projects/${encodeURIComponent(projectId)}` : "/announcements"} className="btn btn-ghost">
+        <Link
+          href={projectId ? `/projects/${encodeURIComponent(projectId)}` : "/announcements"}
+          className="btn btn-ghost min-h-11 w-full justify-center sm:w-auto">
           {projectId ? "返回活動" : "取消"}
         </Link>
       </div>
       {projectId && (
-        <p className="text-sm text-fg-secondary!" role="status">
+        <p className="break-words text-sm text-fg-secondary!" role="status">
           {projectTitle ? `「${projectTitle}」活動的公告；` : "此活動的公告；"}儲存後會自動加入活動，發布仍由你決定。
         </p>
       )}
       {sourceCategoryName && (
-        <p className="text-sm text-fg-secondary!" role="status">
+        <p className="break-words text-sm text-fg-secondary!" role="status">
           已從「{sourceCategoryName}」帶入預購標題、訂購連結{hasFutureSourceExpiry ? "與截止時間" : ""}；檢查內容後再儲存草稿。
         </p>
       )}
@@ -235,22 +237,22 @@ export default function NewAnnouncementPage() {
       <input
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        className="input text-lg"
+        className="input min-h-11 w-full text-lg"
         placeholder="公告標題"
         maxLength={200}
       />
 
       <section className="card space-y-3 p-4">
         <h2 className="text-sm font-semibold">公告資訊</h2>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="space-y-1 text-sm">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="min-w-0 space-y-1 text-sm">
             <span>公告機關</span>
             <select value={orgId} onChange={(event) => setOrgId(event.target.value)} className="input w-full">
               <option value="">全站公告</option>
               {orgs.map((org) => <option key={org.id} value={org.id}>{org.name}</option>)}
             </select>
           </label>
-          <label className="space-y-1 text-sm">
+          <label className="min-w-0 space-y-1 text-sm">
             <span>公告時間</span>
             <input
               type="datetime-local"
@@ -260,9 +262,9 @@ export default function NewAnnouncementPage() {
               required
               step={60}
             />
-            <span className="block text-xs" style={{ color: "var(--text-muted)" }}>可回填之前公告的原始時間。</span>
+            <span className="block text-xs text-fg-muted!">可回填之前公告的原始時間。</span>
           </label>
-          <label className="space-y-1 text-sm">
+          <label className="min-w-0 space-y-1 text-sm">
             <span>公告截止時間（選填）</span>
             <input
               type="datetime-local"
@@ -287,12 +289,12 @@ export default function NewAnnouncementPage() {
       <section className="card space-y-3 p-4">
         <div>
           <h2 className="text-sm font-semibold">行動連結</h2>
-          <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+          <p className="mt-1 break-words text-xs text-fg-muted!">
             選填，支援站內路徑或完整 HTTP(S) 網址。
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
-          <label className="space-y-1 text-sm">
+          <label className="min-w-0 space-y-1 text-sm">
             <span>連結網址</span>
             <input
               type="url"
@@ -303,7 +305,7 @@ export default function NewAnnouncementPage() {
               maxLength={500}
             />
           </label>
-          <label className="space-y-1 text-sm">
+          <label className="min-w-0 space-y-1 text-sm">
             <span>按鈕文字</span>
             <input
               value={linkLabel}
@@ -329,7 +331,7 @@ export default function NewAnnouncementPage() {
               />
               設為重要公告
             </label>
-            <label className="space-y-1 text-sm">
+            <label className="min-w-0 space-y-1 text-sm">
               <span>重要公告彈窗截止時間</span>
               <input
                 type="datetime-local"
@@ -340,7 +342,7 @@ export default function NewAnnouncementPage() {
               />
             </label>
           </div>
-          <p className="mt-2 text-xs" style={{ color: "var(--text-muted)" }}>
+          <p className="mt-2 break-words text-xs text-fg-muted!">
             不設定截止時間時，重要公告會持續顯示到手動關閉。
           </p>
           <label className="mt-3 flex items-center gap-2 text-sm">
@@ -355,12 +357,12 @@ export default function NewAnnouncementPage() {
         </section>
       )}
 
-      <div className="flex justify-end gap-2">
-        <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => save(false)}>
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button" className="btn btn-secondary min-h-11 w-full justify-center sm:w-auto" disabled={saving} onClick={() => save(false)}>
           儲存草稿
         </button>
         {canPublish && (
-          <button type="button" className="btn btn-primary" disabled={saving} onClick={() => save(true)}>
+          <button type="button" className="btn btn-primary min-h-11 w-full justify-center sm:w-auto" disabled={saving} onClick={() => save(true)}>
             發布
           </button>
         )}
