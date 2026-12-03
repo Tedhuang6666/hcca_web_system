@@ -210,6 +210,7 @@ function ComposeInner() {
   const [sampleNames, setSampleNames] = useState<string[]>([]);
   const [previewHtml, setPreviewHtml] = useState("");
   const [previewError, setPreviewError] = useState("");
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [savedTemplates, setSavedTemplates] = useState<SavedTemplate[]>([]);
@@ -228,19 +229,6 @@ function ComposeInner() {
   const [trackOpens, setTrackOpens] = useState(true);
   const [trackClicks, setTrackClicks] = useState(true);
   const [preflightResult, setPreflightResult] = useState<EmailPreflightOut | null>(null);
-  const [sanitizedPreviewHtml, setSanitizedPreviewHtml] = useState("");
-  useEffect(() => {
-    if (!previewHtml || typeof window === "undefined") {
-      setSanitizedPreviewHtml("");
-      return;
-    }
-    let cancelled = false;
-    prepareEmailPreviewHtml(previewHtml)
-      .then((html) => { if (!cancelled) setSanitizedPreviewHtml(html); })
-      .catch(() => { if (!cancelled) setSanitizedPreviewHtml(""); });
-    return () => { cancelled = true; };
-  }, [previewHtml]);
-
   const loadPlatformResources = useCallback(() => {
     Promise.all([
       emailApi.listTemplates(),
@@ -566,19 +554,26 @@ function ComposeInner() {
     if (!subject.trim()) {
       setPreviewHtml("");
       setPreviewError("");
+      setPreviewLoading(false);
       return () => controller.abort();
     }
+    setPreviewLoading(true);
+    setPreviewError("");
     const t = setTimeout(() => {
       emailApi
         .preview(buildPayload(), controller.signal)
-        .then((r) => {
-          setPreviewHtml(r.html);
+        .then(async (r) => {
+          const safeHtml = await prepareEmailPreviewHtml(r.html);
+          if (controller.signal.aborted) return;
+          setPreviewHtml(safeHtml);
           setPreviewError("");
+          setPreviewLoading(false);
         })
         .catch((error) => {
           if (controller.signal.aborted) return;
           setPreviewHtml("");
           setPreviewError(error instanceof ApiError ? error.message : "預覽產生失敗");
+          setPreviewLoading(false);
         });
     }, 900);
     return () => {
@@ -2314,9 +2309,9 @@ function ComposeInner() {
             recipientRows={recipientRows}
             previewRecipientIndex={previewRecipientIndex}
             onPreviewRecipientChange={setPreviewRecipientIndex}
-            sanitizedPreviewHtml={sanitizedPreviewHtml}
             previewHtml={previewHtml}
             previewError={previewError}
+            previewLoading={previewLoading}
             subject={subject}
           />
 
