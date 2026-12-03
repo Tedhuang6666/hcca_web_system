@@ -16,6 +16,7 @@ import type {
   ShopPromotionOut,
 } from "@/lib/types";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
+import { LoadingState } from "@/components/ui/LoadingState";
 
 type PromotionForm = {
   target_category_ids: string[];
@@ -120,34 +121,27 @@ export default function ShopPromotionPanel() {
   useEffect(() => { void load(); }, [load]);
 
   const createPromotionEmailDraft = async (promotion: ShopPromotionOut, benefitLabel: string) => {
-    const variables = {
-      優惠名稱: promotion.name,
-      優惠內容: promotion.description?.trim() || benefitLabel,
-    };
-    const targetEmail = promotion.target_email?.trim().toLowerCase() ?? "";
-    const externalEmails = new Set<string>();
-    for (const target of promotion.target_users ?? []) {
-      const email = target.email?.trim();
-      if (!email || (promotion.target_user_id && email.toLowerCase() === targetEmail)) continue;
-      externalEmails.add(email);
-    }
-    if (!promotion.target_user_id && promotion.target_email?.trim()) {
-      externalEmails.add(promotion.target_email.trim());
-    }
-
-    const recipients = [
-      ...(promotion.target_user_id
-        ? [{ user_id: promotion.target_user_id, email: null, name: null, variables }]
-        : []),
-      ...[...externalEmails].map((email) => ({ user_id: null, email, name: null, variables })),
-    ];
-    if (recipients.length === 0) {
-      toast.error("這項優惠沒有可寄送的指定帳號或電子郵件");
-      return;
-    }
-
     setCreatingEmailForId(promotion.id);
     try {
+      const sourceRows = await emailApi.recipientSources("promotion_targets", {
+        promotion_id: promotion.id,
+      });
+      const recipients = sourceRows.map((recipient) => ({
+        ...recipient,
+        variables: {
+          ...recipient.variables,
+          優惠名稱: promotion.name,
+          優惠內容: promotion.description?.trim() || benefitLabel,
+        },
+      }));
+      if (recipients.length === 0) {
+        toast.error("這項優惠沒有可寄送的指定帳號或電子郵件");
+        return;
+      }
+      const userIds = recipients.flatMap((recipient) => recipient.user_id ? [recipient.user_id] : []);
+      const externalEmails = recipients.flatMap(
+        (recipient) => !recipient.user_id && recipient.email ? [recipient.email] : [],
+      );
       const message = await emailApi.createMessage(emailDraft({
         subject: `【${promotion.name}】優惠通知`,
         source_ref: { kind: "promotion_targets", id: promotion.id, label: promotion.name },
@@ -155,10 +149,10 @@ export default function ShopPromotionPanel() {
         preview_text: "您有一份指定優惠資訊。",
         body: "<p>您好：</p><p>您有一份指定優惠：{{ 優惠名稱 }}</p><p>{{ 優惠內容 }}</p>",
         recipients: {
-          user_ids: promotion.target_user_id ? [promotion.target_user_id] : [],
+          user_ids: userIds,
           position_ids: [],
           org_ids: [],
-          external_emails: [...externalEmails],
+          external_emails: externalEmails,
           include_all: false,
           include_school: false,
         },
@@ -605,7 +599,9 @@ export default function ShopPromotionPanel() {
           <h2 className="text-sm font-semibold text-fg-primary!" >優惠清單</h2>
         </div>
         {loading ? (
-          <p className="p-5 text-sm text-fg-muted!" >載入中…</p>
+          <div className="flex justify-center p-5">
+            <LoadingState title="正在載入優惠" compact plain />
+          </div>
         ) : loadError ? (
           <div role="alert" className="p-5 text-sm text-danger!" >
             <p>{loadError}</p><button type="button" className="btn btn-ghost min-h-11" onClick={() => void load()}>重新載入優惠</button>

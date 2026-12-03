@@ -120,31 +120,54 @@ export default function MerchandiseSubmissionsAdminPage() {
   const router = useRouter();
   const [emailing, setEmailing] = useState(false);
   const emailFilteredSubmitters = async () => {
-    const seen = new Set<string>();
-    const recipients = filteredSubmissions.flatMap((submission) => {
-      const email = submission.submitter_email.trim().toLowerCase();
-      if (!email || seen.has(email)) return [];
-      seen.add(email);
-      const sameSubmitter = filteredSubmissions.filter(
-        (item) => item.submitter_email.trim().toLowerCase() === email,
-      );
-      return [{
-        responseId: submission.id,
-        user_id: null,
-        email: submission.submitter_email,
-        name: submission.submitter_name,
-        variables: { 投稿品項: [...new Set(sameSubmitter.map((item) => item.item_name))].join("、") },
-      }];
-    });
     setEmailing(true);
     try {
+      const isWinnerList = reviewStatus === "approved";
+      const recipients = isWinnerList
+        ? await emailApi.recipientSources("merchandise_winners", {
+            item_id: reviewItemId || undefined,
+            search: reviewUserQuery.trim() || undefined,
+          })
+        : (() => {
+            const seen = new Set<string>();
+            return filteredSubmissions.flatMap((submission) => {
+              const email = submission.submitter_email.trim().toLowerCase();
+              if (!email || seen.has(email)) return [];
+              seen.add(email);
+              const sameSubmitter = filteredSubmissions.filter(
+                (item) => item.submitter_email.trim().toLowerCase() === email,
+              );
+              return [{
+                user_id: null,
+                email: submission.submitter_email,
+                name: submission.submitter_name,
+                variables: {
+                  投稿品項: [...new Set(sameSubmitter.map((item) => item.item_name))].join("、"),
+                },
+              }];
+            });
+          })();
+      if (recipients.length === 0) {
+        throw new Error(isWinnerList ? "目前篩選沒有可寄送的中選者。" : "目前篩選沒有可寄送的投稿者。");
+      }
+      const variableKey = isWinnerList ? "中選品項" : "投稿品項";
       const draft = buildSurveyEmailDraft(
         "校商投稿",
         recipients,
         [],
-        [{ key: "投稿品項", label: "投稿品項" }],
+        [{ key: variableKey, label: variableKey }],
         "感謝您參與校商投稿。",
       );
+      draft.recipients = {
+        user_ids: recipients.flatMap((recipient) => recipient.user_id ? [recipient.user_id] : []),
+        position_ids: [],
+        org_ids: [],
+        external_emails: recipients.flatMap(
+          (recipient) => !recipient.user_id && recipient.email ? [recipient.email] : [],
+        ),
+        include_all: false,
+        include_school: false,
+      };
       const sourceSubmission = filteredSubmissions[0];
       if (sourceSubmission) {
         draft.source_ref = {

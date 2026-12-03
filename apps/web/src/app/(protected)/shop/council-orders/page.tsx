@@ -40,6 +40,7 @@ import type {
   OrderQuantityRow,
   OrderSummaryOut,
   ShopClassRepresentativeRecipientOut,
+  ShopPromotionOut,
   SchoolClassListItem,
 } from "@/lib/types";
 
@@ -113,6 +114,7 @@ export default function CouncilOrdersPage() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [search, setSearch] = useState("");
+  const [reminderPromotionId, setReminderPromotionId] = useState("");
   const [collectionDateFrom, setCollectionDateFrom] = useState(() => taipeiDate(new Date()));
   const [collectionDateTo, setCollectionDateTo] = useState(() => taipeiDate(new Date()));
   const [collectionCategoryId, setCollectionCategoryId] = useState("");
@@ -121,6 +123,9 @@ export default function CouncilOrdersPage() {
 
   // 資料
   const [catalog, setCatalog] = useState<CatalogCategoryOut[]>([]);
+  const [promotions, setPromotions] = useState<ShopPromotionOut[]>([]);
+  const [promotionOptionsLoading, setPromotionOptionsLoading] = useState(false);
+  const [promotionOptionsError, setPromotionOptionsError] = useState(false);
   const [classes, setClasses] = useState<SchoolClassListItem[]>([]);
   const [summary, setSummary] = useState<OrderSummaryOut | null>(null);
   const [classPayments, setClassPayments] = useState<ClassPaymentReportItemOut[]>([]);
@@ -162,6 +167,7 @@ export default function CouncilOrdersPage() {
     let cancelled = false;
     setOptionsLoading(true);
     setOptionsError(false);
+    setPromotionOptionsError(false);
     Promise.all([
       shopApi.catalog(undefined, true),
       classApi.recipientOptions(),
@@ -171,8 +177,25 @@ export default function CouncilOrdersPage() {
       setClasses(nextClasses);
     }).catch(() => { if (!cancelled) setOptionsError(true); })
       .finally(() => { if (!cancelled) setOptionsLoading(false); });
+    if (canViewAdvancedStats) {
+      setPromotionOptionsLoading(true);
+      shopApi.listPromotions()
+        .then((rows) => { if (!cancelled) setPromotions(rows); })
+        .catch(() => {
+          if (!cancelled) {
+            setPromotions([]);
+            setReminderPromotionId("");
+            setPromotionOptionsError(true);
+          }
+        })
+        .finally(() => { if (!cancelled) setPromotionOptionsLoading(false); });
+    } else {
+      setPromotions([]);
+      setReminderPromotionId("");
+      setPromotionOptionsLoading(false);
+    }
     return () => { cancelled = true; };
-  }, [optionsRetry]);
+  }, [canViewAdvancedStats, optionsRetry]);
 
   const dateParams = useMemo(() => ({
     date_from: dateFrom ? new Date(`${dateFrom}T00:00:00+08:00`).toISOString() : undefined,
@@ -375,68 +398,17 @@ export default function CouncilOrdersPage() {
         if (classCollectedFilter === "true") {
           throw new Error("目前篩選只顯示班代已收款訂單，沒有適合寄給訂購人的提醒對象。");
         }
-        const params: Record<string, string> = {
-          my_only: "false",
-          limit: "500",
-          is_paid: "false",
-        };
-        if (grade) params.grade = grade;
-        if (classId) params.class_id = classId;
-        if (productId) params.product_id = productId;
-        if (categoryId) params.category_id = categoryId;
-        if (statusFilter === "pending" || statusFilter === "confirmed") params.status = statusFilter;
-        if (search.trim()) params.search = search.trim();
-        if (dateParams.date_from) params.date_from = dateParams.date_from;
-        if (dateParams.date_to) params.date_to = dateParams.date_to;
-
-        const rows: OrderListItem[] = [];
-        for (let offset = 0; ; offset += 500) {
-          const page = await shopApi.listOrders({ ...params, offset: String(offset) });
-          rows.push(...page);
-          if (page.length < 500) break;
-        }
-        const grouped = new Map<string, {
-          user_id: string;
-          name: string;
-          amount: number;
-          orderCount: number;
-          orderDetails: string[];
-        }>();
-        for (const order of rows) {
-          if (
-            !order.user_id
-            || order.assistance_scope === "sheet_import"
-            || order.is_paid
-            || order.is_class_collected
-            || order.test_product_id
-            || order.total_price <= 0
-            || (order.status !== "pending" && order.status !== "confirmed")
-          ) continue;
-          if (classCollectedFilter === "false" && order.is_class_collected) continue;
-          const recipient = grouped.get(order.user_id) ?? {
-            user_id: order.user_id,
-            name: order.user_name ?? "同學",
-            amount: 0,
-            orderCount: 0,
-            orderDetails: [],
-          };
-          const itemLabel = order.category_name ?? "商品訂單";
-          recipient.amount += order.total_price;
-          recipient.orderCount += 1;
-          recipient.orderDetails.push(
-            `${order.serial_number}（${itemLabel}，${money(order.total_price)}）`,
-          );
-          grouped.set(order.user_id, recipient);
-        }
-        recipients = Array.from(grouped.values()).map((recipient) => ({
-          user_id: recipient.user_id,
-          name: recipient.name,
-          variables: {
-            order_details: recipient.orderDetails.join("；"),
-            unpaid_total: money(recipient.amount),
-            order_count: String(recipient.orderCount),
-          },
-        }));
+        recipients = await emailApi.recipientSources("unpaid_orders", {
+          category_id: categoryId || undefined,
+          promotion_id: reminderPromotionId || undefined,
+          grade: grade ? Number(grade) : undefined,
+          class_id: classId || undefined,
+          product_id: productId || undefined,
+          status: statusFilter === "pending" || statusFilter === "confirmed" ? statusFilter : undefined,
+          search: search.trim() || undefined,
+          date_from: dateParams.date_from || undefined,
+          date_to: dateParams.date_to || undefined,
+        });
       } else {
         const params: Parameters<typeof shopApi.orderSummary>[0] = {
           group_by: "class",
@@ -449,10 +421,20 @@ export default function CouncilOrdersPage() {
         if (categoryId) params.category_id = categoryId;
         if (statusFilter === "pending" || statusFilter === "confirmed") params.status = statusFilter;
 
-        const [summaryResult, representativeTargets]: [
+        const [recipientsFromSource, summaryResult, representativeTargets]: [
+          EmailRecipientVariableInput[],
           OrderSummaryOut,
           ShopClassRepresentativeRecipientOut[],
         ] = await Promise.all([
+          emailApi.recipientSources("class_representatives", {
+            category_id: categoryId || undefined,
+            grade: grade ? Number(grade) : undefined,
+            class_id: classId || undefined,
+            product_id: productId || undefined,
+            status: statusFilter === "pending" || statusFilter === "confirmed" ? statusFilter : undefined,
+            date_from: dateParams.date_from || undefined,
+            date_to: dateParams.date_to || undefined,
+          }),
           shopApi.orderSummary(params),
           shopApi.classRepresentativeReminderTargets(),
         ]);
@@ -461,45 +443,15 @@ export default function CouncilOrdersPage() {
         );
         const unpaidByClass = new Map(unpaidClasses.map((row) => [row.key, row]));
         const representedClassIds = new Set<string>();
-        const grouped = new Map<string, {
-          user_id: string;
-          name: string;
-          total: number;
-          details: string[];
-          classIds: Set<string>;
-        }>();
         for (const target of representativeTargets) {
           const unpaidClass = unpaidByClass.get(target.class_id);
           if (!unpaidClass) continue;
           representedClassIds.add(target.class_id);
-          const recipient = grouped.get(target.user_id) ?? {
-            user_id: target.user_id,
-            name: target.user_name,
-            total: 0,
-            details: [],
-            classIds: new Set<string>(),
-          };
-          if (!recipient.classIds.has(target.class_id)) {
-            recipient.total += unpaidClass.unpaid_amount;
-            recipient.details.push(
-              `${unpaidClass.label}：${money(unpaidClass.unpaid_amount)}（${unpaidClass.order_count} 筆）`,
-            );
-            recipient.classIds.add(target.class_id);
-          }
-          grouped.set(target.user_id, recipient);
         }
         classesWithoutRepresentatives = unpaidClasses.filter(
           (row) => !representedClassIds.has(row.key),
         ).length;
-        recipients = Array.from(grouped.values()).map((recipient) => ({
-          user_id: recipient.user_id,
-          name: recipient.name,
-          variables: {
-            class_details: recipient.details.join("；"),
-            unpaid_total: money(recipient.total),
-            class_count: String(recipient.classIds.size),
-          },
-        }));
+        recipients = recipientsFromSource;
       }
 
       if (recipients.length === 0) {
@@ -1310,20 +1262,53 @@ export default function CouncilOrdersPage() {
           {quantityResult && <p role="status" className="mb-3 text-sm">{quantityResult}</p>}
           {canConfirmClassPayment && <OrderRecalcBar recalc={recalc} disabled={loading || mutationBusy} onDone={async () => { await Promise.all([loadOrders(), loadSummary()]); }} />}
           {canCreateBatchReminders && (
-            <div className="mb-3 flex flex-col gap-3 rounded-lg p-4 sm:flex-row sm:items-center sm:justify-between border! border-border! bg-card!"
-              >
-              <div>
-                <h2 className="text-base font-semibold text-fg-primary!">訂購人繳款提醒</h2>
+            <div className="mb-3 flex flex-col gap-3 rounded-lg p-4 border! border-border! bg-card!">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <h2 className="text-base font-semibold text-fg-primary!">訂購人繳款提醒</h2>
+                  <p className="mt-1 text-xs text-fg-muted!">
+                    {canViewAdvancedStats
+                      ? "沿用上方分類、日期等篩選；促銷範圍只影響提醒名單。"
+                      : "沿用上方篩選條件整理未繳訂單。"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary min-h-11 whitespace-nowrap"
+                  disabled={loading || mutationBusy || reminderBusy !== null || (canViewAdvancedStats && promotionOptionsLoading)}
+                  onClick={() => void createReminderDraft("orders")}
+                >
+                  <Mail size={16} aria-hidden="true" />
+                  {reminderBusy === "orders" ? "整理訂單名單中…" : "建立訂購人提醒草稿"}
+                </button>
               </div>
-              <button
-                type="button"
-                className="btn btn-primary min-h-11 whitespace-nowrap"
-                disabled={loading || mutationBusy || reminderBusy !== null}
-                onClick={() => void createReminderDraft("orders")}
-              >
-                <Mail size={16} aria-hidden="true" />
-                {reminderBusy === "orders" ? "整理訂單名單中…" : "建立訂購人提醒草稿"}
-              </button>
+              {canViewAdvancedStats && (
+                <label className="grid max-w-xl gap-1 text-sm text-fg-secondary!">
+                  <span>限定促銷</span>
+                  <select
+                    className="input min-h-11 w-full"
+                    value={reminderPromotionId}
+                    onChange={(event) => setReminderPromotionId(event.target.value)}
+                    disabled={promotionOptionsError || promotionOptionsLoading}
+                  >
+                    <option value="">全部訂單（不限促銷）</option>
+                    {promotions.map((promotion) => (
+                      <option key={promotion.id} value={promotion.id}>
+                        {promotion.name}{promotion.is_active ? "" : "（已停用）"}
+                      </option>
+                    ))}
+                  </select>
+                  {promotionOptionsLoading && <span role="status" className="text-xs text-fg-muted!">正在載入促銷選項…</span>}
+                  {promotionOptionsError && (
+                    <span role="alert" className="flex items-center gap-2 text-xs text-danger!">
+                      促銷選項載入失敗。
+                      <button type="button" className="btn btn-ghost min-h-8 px-2" onClick={() => setOptionsRetry((value) => value + 1)}>
+                        重新載入
+                      </button>
+                    </span>
+                  )}
+                </label>
+              )}
             </div>
           )}
           {(

@@ -1,5 +1,5 @@
 import type {
-  EmailAnalyticsOut, EmailAttachmentOut, EmailCampaignRecipientOut, EmailComposePayload, EmailMessageCreate, EmailMessageDetailOut, EmailMessageOut, EmailPosition, EmailPreflightOut, EmailRecipientListOut, EmailTemplateOut, RecipientPreviewOut, RecipientSelector, UploadedImageOut,
+  EmailAnalyticsOut, EmailAttachmentOut, EmailCampaignRecipientOut, EmailComposePayload, EmailMessageCreate, EmailMessageDetailOut, EmailMessageOut, EmailPosition, EmailPreflightOut, EmailRecipientListOut, EmailRecipientVariableInput, EmailTemplateOut, RecipientPreviewOut, RecipientSelector, UploadedImageOut,
 } from "../types";
 import {
   BASE,
@@ -17,7 +17,63 @@ import {
 
 // ── 電子郵件 ──────────────────────────────────────────────────────────────────
 
+export type EmailRecipientSourceKind =
+  | "survey_responses"
+  | "unpaid_orders"
+  | "class_representatives"
+  | "position_holders"
+  | "merchandise_winners"
+  | "promotion_targets";
+
+export type EmailRecipientSourceParams = {
+  survey_id?: string;
+  question_ids?: string[];
+  question_keys?: string[];
+  question_ranks?: Array<number | "">;
+  filter_question_id?: string;
+  filter_value?: string;
+  category_id?: string;
+  promotion_id?: string;
+  grade?: number;
+  class_id?: string;
+  product_id?: string;
+  search?: string;
+  status?: string;
+  date_from?: string;
+  date_to?: string;
+  org_id?: string;
+  position_ids?: string[];
+  item_id?: string;
+};
+
+async function listRecipientSources(
+  kind: EmailRecipientSourceKind,
+  params: EmailRecipientSourceParams,
+): Promise<EmailRecipientVariableInput[]> {
+  const recipients: EmailRecipientVariableInput[] = [];
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (value === undefined) continue;
+      if (Array.isArray(value)) {
+        value.forEach((item) => query.append(key, String(item)));
+      } else if (value !== "") {
+        query.set(key, String(value));
+      }
+    }
+    query.set("limit", String(pageSize));
+    query.set("offset", String(offset));
+    const page = await get<EmailRecipientVariableInput[]>(
+      `/email/recipient-sources/${kind}?${query.toString()}`,
+    );
+    recipients.push(...page);
+    if (page.length < pageSize) return recipients;
+  }
+}
+
 export const emailApi = {
+  recipientSources: listRecipientSources,
   previewRecipients: (sel: RecipientSelector) =>
     post<RecipientPreviewOut>("/email/preview-recipients", sel),
   preview: (body: EmailComposePayload, signal?: AbortSignal) =>

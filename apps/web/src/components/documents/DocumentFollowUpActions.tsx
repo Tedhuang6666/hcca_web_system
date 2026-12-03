@@ -109,14 +109,38 @@ export function DocumentFollowUpActions({ doc, canEmail, canCalendar }: Props) {
     try {
       const draft = buildDocumentEmailDraft(doc, documentUrl);
       draft.source_ref = { kind: "document", id: doc.id, label: doc.title };
-      draft.recipients = {
-        user_ids: [],
-        position_ids: selectedPositionIds,
-        org_ids: [],
-        external_emails: [],
-        include_all: false,
-        include_school: false,
-      };
+      if (selectedPositionIds.length > 0) {
+        if (!doc.org_id) throw new Error("公文未指定機關，無法取得職位成員。");
+        const recipients = await emailApi.recipientSources("position_holders", {
+          org_id: doc.org_id,
+          position_ids: selectedPositionIds,
+        });
+        if (recipients.length === 0) throw new Error("所選職位目前沒有可寄送的成員。");
+        draft.recipients = {
+          user_ids: recipients.flatMap(recipient => recipient.user_id ? [recipient.user_id] : []),
+          position_ids: [],
+          org_ids: [],
+          external_emails: [],
+          include_all: false,
+          include_school: false,
+        };
+        draft.variable_definitions = [
+          { key: "職位", label: "職位", required: false, default_value: "" },
+          { key: "部門", label: "部門", required: false, default_value: "" },
+        ];
+        draft.recipient_variables = recipients;
+        draft.preview_variables = recipients[0]?.variables ?? {};
+        draft.preview_recipient = recipients[0] ?? null;
+      } else {
+        draft.recipients = {
+          user_ids: [],
+          position_ids: [],
+          org_ids: [],
+          external_emails: [],
+          include_all: false,
+          include_school: false,
+        };
+      }
       const message = await emailApi.createMessage(draft);
       toast.success("寄信草稿已建立");
       router.push(`/email?draft=${encodeURIComponent(message.id)}`);

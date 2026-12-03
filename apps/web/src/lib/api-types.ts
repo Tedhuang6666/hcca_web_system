@@ -5112,6 +5112,23 @@ export interface paths {
         patch: operations["update_recipient_list_email_recipient_lists__list_id__patch"];
         trace?: never;
     };
+    "/email/recipient-sources/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 依來源模組取得可帶入信件草稿的名單 */
+        get: operations["list_email_recipient_sources_email_recipient_sources__kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/email/templates": {
         parameters: {
             query?: never;
@@ -44971,6 +44988,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmailRecipientListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_email_recipient_sources_email_recipient_sources__kind__get: {
+        parameters: {
+            query?: {
+                survey_id?: string | null;
+                question_ids?: string[];
+                question_keys?: string[];
+                question_ranks?: string[];
+                filter_question_id?: string | null;
+                filter_value?: string | null;
+                category_id?: string | null;
+                promotion_id?: string | null;
+                grade?: number | null;
+                class_id?: string | null;
+                product_id?: string | null;
+                search?: string | null;
+                status?: components["schemas"]["OrderStatus"] | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                org_id?: string | null;
+                position_ids?: string[];
+                item_id?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                kind: "survey_responses" | "unpaid_orders" | "class_representatives" | "position_holders" | "merchandise_winners" | "promotion_targets";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailRecipientVariableInput"][];
                 };
             };
             /** @description Validation Error */

@@ -145,7 +145,7 @@ export function buildFollowUpRecipients(
 
 export function buildSurveyEmailDraft(
   surveyTitle: string,
-  recipients: FollowUpRecipient[],
+  recipients: EmailRecipientVariableInput[],
   selected: SurveyVariable[],
   extraVariables: { key: string; label: string }[] = [],
   intro = `感謝您填寫「${surveyTitle}」。`,

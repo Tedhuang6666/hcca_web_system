@@ -14,6 +14,7 @@ import {
   answerableQuestions,
   buildFollowUpRecipients,
   buildSurveyEmailDraft,
+  plainText,
   suggestPositionAssignments,
   surveyVariables,
   type FollowUpRecipient,
@@ -127,6 +128,7 @@ export function SurveyEmailModal({ surveyId, surveyTitle, questions, responses, 
   const [templateReload, setTemplateReload] = useState(0);
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
   const [templateMapping, setTemplateMapping] = useState<Record<string, string>>({});
+  const [loadingRecipients, setLoadingRecipients] = useState(false);
   const { creating, create } = useCreateDraft({ onDraftCreated, returnTo });
 
   useEffect(() => {
@@ -197,39 +199,78 @@ export function SurveyEmailModal({ surveyId, surveyTitle, questions, responses, 
     })));
   };
 
-  const createSurveyDraft = () => {
-    const draft = buildSurveyEmailDraft(surveyTitle, recipients, selectedTemplate ? [] : selected);
-    draft.source_ref = { kind: "survey_responses", id: surveyId, label: surveyTitle };
-    if (selectedTemplate) {
-      const mappedRecipients = recipients.map(recipient => ({
-        user_id: recipient.user_id,
-        email: recipient.email,
-        name: recipient.name,
-        variables: Object.fromEntries(templateVariables.map(variable => [
-          variable.key,
-          templateMapping[variable.key]
-            ? recipient.variables?.[templateMapping[variable.key]] ?? ""
-            : variable.default_value ?? "",
-        ])),
+  const createSurveyDraft = async () => {
+    if (loadingRecipients || creating) return;
+    setLoadingRecipients(true);
+    try {
+      const sourceRows = await emailApi.recipientSources("survey_responses", {
+        survey_id: surveyId,
+        question_ids: sourceSelection.map(variable => variable.questionId),
+        question_keys: sourceSelection.map(variable => variable.key),
+        question_ranks: sourceSelection.map(variable => variable.rank ?? ""),
+        filter_question_id: filterValue ? filterQuestionId : undefined,
+        filter_value: filterValue || undefined,
+      });
+      const safeRows = sourceRows.map(row => ({
+        ...row,
+        variables: Object.fromEntries(
+          Object.entries(row.variables ?? {}).map(([key, value]) => [key, plainText(value)]),
+        ),
       }));
-      draft.subject = typeof templateContent?.subject === "string" ? templateContent.subject : draft.subject;
-      draft.heading = typeof templateContent?.heading === "string" ? templateContent.heading : surveyTitle;
-      draft.body = typeof templateContent?.body === "string" ? templateContent.body : draft.body;
-      draft.template_id = selectedTemplate.id;
-      draft.variable_definitions = templateVariables.map(variable => ({
-        key: variable.key,
-        label: variable.label || variable.key,
-        required: Boolean(variable.required),
-        default_value: variable.default_value ?? "",
-      }));
-      draft.default_variables = Object.fromEntries(templateVariables
-        .filter(variable => variable.default_value)
-        .map(variable => [variable.key, variable.default_value ?? ""]));
-      draft.recipient_variables = mappedRecipients;
-      draft.preview_variables = mappedRecipients[0]?.variables ?? {};
-      draft.preview_recipient = mappedRecipients[0] ?? null;
+      if (safeRows.length === 0) {
+        throw new Error("目前沒有可寄送的填答者。");
+      }
+
+      const draft = buildSurveyEmailDraft(surveyTitle, recipients, selectedTemplate ? [] : selected);
+      draft.source_ref = { kind: "survey_responses", id: surveyId, label: surveyTitle };
+      const recipientInputs = selectedTemplate
+        ? safeRows.map(recipient => ({
+            user_id: recipient.user_id,
+            email: recipient.email,
+            name: recipient.name,
+            variables: Object.fromEntries(templateVariables.map(variable => [
+              variable.key,
+              templateMapping[variable.key]
+                ? recipient.variables?.[templateMapping[variable.key]] ?? ""
+                : variable.default_value ?? "",
+            ])),
+          }))
+        : safeRows;
+
+      if (selectedTemplate) {
+        draft.subject = typeof templateContent?.subject === "string" ? templateContent.subject : draft.subject;
+        draft.heading = typeof templateContent?.heading === "string" ? templateContent.heading : surveyTitle;
+        draft.body = typeof templateContent?.body === "string" ? templateContent.body : draft.body;
+        draft.template_id = selectedTemplate.id;
+        draft.variable_definitions = templateVariables.map(variable => ({
+          key: variable.key,
+          label: variable.label || variable.key,
+          required: Boolean(variable.required),
+          default_value: variable.default_value ?? "",
+        }));
+        draft.default_variables = Object.fromEntries(templateVariables
+          .filter(variable => variable.default_value)
+          .map(variable => [variable.key, variable.default_value ?? ""]));
+      }
+      draft.recipients = {
+        user_ids: recipientInputs.flatMap(recipient => recipient.user_id ? [recipient.user_id] : []),
+        position_ids: [],
+        org_ids: [],
+        external_emails: recipientInputs.flatMap(
+          recipient => !recipient.user_id && recipient.email ? [recipient.email] : [],
+        ),
+        include_all: false,
+        include_school: false,
+      };
+      draft.recipient_variables = recipientInputs;
+      draft.preview_variables = recipientInputs[0]?.variables ?? {};
+      draft.preview_recipient = recipientInputs[0] ?? null;
+      await create(draft);
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "讀取問卷收件名單失敗"));
+    } finally {
+      setLoadingRecipients(false);
     }
-    void create(draft);
   };
 
   return (
@@ -246,10 +287,10 @@ export function SurveyEmailModal({ surveyId, surveyTitle, questions, responses, 
           <button
             type="button"
             className="btn btn-primary min-h-11"
-            disabled={creating || recipients.length === 0 || missingRequiredVariables.length > 0}
+            disabled={creating || loadingRecipients || recipients.length === 0 || missingRequiredVariables.length > 0}
             onClick={createSurveyDraft}
           >
-            {creating ? "建立中…" : "建立寄信草稿"}
+            {loadingRecipients ? "整理收件名單中…" : creating ? "建立中…" : "建立寄信草稿"}
           </button>
         </div>
       )}
