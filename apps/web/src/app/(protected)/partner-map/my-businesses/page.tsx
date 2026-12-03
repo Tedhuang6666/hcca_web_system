@@ -60,11 +60,34 @@ function formFromBusiness(business: ManagedBusiness): BusinessForm {
 }
 
 function Field({ label, value, onChange, type = "text" }: { label: string; value: string; onChange: (value: string) => void; type?: string }) {
-  return <label className="grid gap-1 text-sm"><span style={{ color: "var(--text-secondary)" }}>{label} <span className="font-normal" style={{ color: "var(--text-muted)" }}>選填</span></span><input className="input" type={type} value={value} onChange={(event) => onChange(event.target.value)} /></label>;
+  return (
+    <label className="grid min-w-0 gap-1 text-sm">
+      <span className="text-[var(--text-secondary)]">
+        {label} <span className="font-normal text-[var(--text-muted)]">選填</span>
+      </span>
+      <input
+        className="input min-h-11 w-full"
+        type={type}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
 }
 
 function TextArea({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return <label className="grid gap-1 text-sm md:col-span-2"><span style={{ color: "var(--text-secondary)" }}>{label} <span className="font-normal" style={{ color: "var(--text-muted)" }}>選填</span></span><textarea className="input min-h-24" value={value} onChange={(event) => onChange(event.target.value)} /></label>;
+  return (
+    <label className="grid min-w-0 gap-1 text-sm md:col-span-2">
+      <span className="text-[var(--text-secondary)]">
+        {label} <span className="font-normal text-[var(--text-muted)]">選填</span>
+      </span>
+      <textarea
+        className="input min-h-24 w-full"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
 }
 
 export default function MyBusinessesPage() {
@@ -140,10 +163,33 @@ export default function MyBusinessesPage() {
   const currentName = useMemo(() => business?.name || businesses.find((item) => item.id === selectedId)?.name || "我的店家", [business, businesses, selectedId]);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="mx-auto min-w-0 max-w-5xl space-y-5">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div><Link href="/partner-map" className="mb-2 inline-flex items-center gap-1 text-xs hover:underline" style={{ color: "var(--primary-text)" }}><ArrowLeft size={13} aria-hidden="true" />返回店家地圖</Link><h1 className="flex items-center gap-2 text-xl font-semibold" style={{ color: "var(--text-primary)" }}><Store size={20} aria-hidden="true" />我的店家</h1><p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>你可以更新公開店務資料；上架狀態與優惠審核仍由平台管理員維護。</p></div>
-        <button type="button" className="btn btn-primary" disabled={saving || !business} onClick={() => void save()}><Save size={15} aria-hidden="true" />{saving ? "儲存中…" : "儲存變更"}</button>
+        <div className="min-w-0">
+          <Link
+            href="/partner-map"
+            className="mb-2 inline-flex min-h-11 items-center gap-1 text-xs text-[var(--primary-text)] hover:underline"
+          >
+            <ArrowLeft size={13} aria-hidden="true" />
+            返回店家地圖
+          </Link>
+          <h1 className="flex items-center gap-2 text-xl font-semibold text-[var(--text-primary)]">
+            <Store size={20} aria-hidden="true" />
+            我的店家
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm text-[var(--text-muted)]">
+            你可以更新公開店務資料；上架狀態與優惠審核仍由平台管理員維護。
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary min-h-11 w-full justify-center sm:w-auto"
+          disabled={saving || !business}
+          onClick={() => void save()}
+        >
+          <Save size={15} aria-hidden="true" />
+          {saving ? "儲存中…" : "儲存變更"}
+        </button>
       </header>
 
       {loading ? (
@@ -151,13 +197,32 @@ export default function MyBusinessesPage() {
           <LoadingState title="正在載入我的店家" compact />
         </div>
       ) : businesses.length === 0 ? (
-        <section className="rounded-lg border border-dashed p-10 text-center" style={{ borderColor: "var(--border)" }}><Store className="mx-auto" size={28} style={{ color: "var(--text-muted)" }} /><p className="mt-3 text-sm font-medium" style={{ color: "var(--text-primary)" }}>目前沒有可管理的店家</p><p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>若你應代表店家維護資料，請聯絡平台管理員設定帳號權限。</p></section>
+        <section className="card min-w-0 border-dashed border-[var(--border)] p-6 text-center sm:p-10">
+          <Store className="mx-auto text-[var(--text-muted)]" size={28} />
+          <p className="mt-3 text-sm font-medium text-[var(--text-primary)]">目前沒有可管理的店家</p>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">
+            若你應代表店家維護資料，請聯絡平台管理員設定帳號權限。
+          </p>
+        </section>
       ) : (
         <>
-          <label className="grid max-w-md gap-1 text-sm"><span style={{ color: "var(--text-secondary)" }}>選擇店家</span><select className="input" value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>{businesses.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          <section className="rounded-lg border p-5" style={{ borderColor: "var(--border)" }}>
-            <div className="mb-4"><h2 className="text-base font-semibold" style={{ color: "var(--text-primary)" }}>{currentName}的公開資料</h2><p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>修改後會立即送回平台，管理員保留審核與上架控制權。</p></div>
-            <div className="grid gap-3 md:grid-cols-2">
+          <label className="grid w-full max-w-md gap-1 text-sm">
+            <span className="text-[var(--text-secondary)]">選擇店家</span>
+            <select
+              className="input min-h-11! w-full"
+              value={selectedId}
+              onChange={(event) => setSelectedId(event.target.value)}
+            >
+              {businesses.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+          <section className="card min-w-0 p-4 sm:p-5">
+            <div className="mb-4 min-w-0">
+              <h2 className="wrap-break-word text-base font-semibold text-[var(--text-primary)]">
+                {currentName}的公開資料
+              </h2>
+            </div>
+            <div className="grid min-w-0 gap-3 md:grid-cols-2">
               <Field label="店家名稱" value={form.name} onChange={(value) => setField("name", value)} />
               <Field label="分類" value={form.category} onChange={(value) => setField("category", value)} />
               <Field label="聯絡人" value={form.contact_name} onChange={(value) => setField("contact_name", value)} />
@@ -173,7 +238,17 @@ export default function MyBusinessesPage() {
               <TextArea label="其他聯絡方式" value={form.other_contact} onChange={(value) => setField("other_contact", value)} />
               <BusinessHoursEditor value={form.business_hours} onChange={(value) => setField("business_hours", value)} />
             </div>
-            <div className="mt-5 flex justify-end"><button type="button" className="btn btn-primary" disabled={saving || !business} onClick={() => void save()}><Save size={15} aria-hidden="true" />{saving ? "儲存中…" : "儲存變更"}</button></div>
+            <div className="mt-5 flex flex-col sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                className="btn btn-primary min-h-11 w-full justify-center sm:w-auto"
+                disabled={saving || !business}
+                onClick={() => void save()}
+              >
+                <Save size={15} aria-hidden="true" />
+                {saving ? "儲存中…" : "儲存變更"}
+              </button>
+            </div>
           </section>
         </>
       )}
