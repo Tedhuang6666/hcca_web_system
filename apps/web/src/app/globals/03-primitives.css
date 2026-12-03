@@ -1520,6 +1520,88 @@ input[type="radio"]:disabled { opacity: 0.5; cursor: not-allowed; }
   border-radius: 8px;
   transition: background 160ms ease, box-shadow 160ms ease;
 }
+.law-row-structural {
+  margin-top: 0.25rem;
+  padding: 0.55rem 0.75rem;
+}
+.law-row-article {
+  padding: 0.45rem 0.75rem;
+  line-height: 1.7;
+}
+.law-row-clause {
+  padding: 0.35rem 0.75rem;
+  line-height: 1.65;
+}
+.law-row-divider {
+  border-top: 1px solid var(--border);
+}
+.law-row.law-row-frozen {
+  background: rgba(251, 146, 60, 0.05);
+}
+.regulation-detail-page .legal-text-reader .law-row.law-row-frozen {
+  background: rgba(251, 146, 60, 0.05);
+}
+.law-row-selectable {
+  cursor: pointer;
+}
+.law-row-interactive {
+  cursor: default;
+}
+.law-row-deleted-content {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.law-row-title {
+  overflow-wrap: anywhere;
+}
+.law-row-title-preserve {
+  white-space: pre-wrap;
+}
+.law-row-title-primary {
+  color: var(--text-primary);
+}
+.law-row-title-secondary {
+  color: var(--text-secondary);
+}
+.law-row-subtitle {
+  color: var(--text-muted);
+}
+.law-row-badge-link {
+  color: inherit;
+}
+.law-row-deleted-status {
+  color: var(--danger);
+  background: rgba(220, 38, 38, 0.1);
+  text-decoration: none;
+}
+.law-row-frozen-status,
+.law-row-frozen-note {
+  color: #fb923c;
+}
+.law-row-frozen-status {
+  border: 1px solid rgba(251, 146, 60, 0.3);
+  background: rgba(251, 146, 60, 0.12);
+}
+.law-row-frozen-detail {
+  padding: 2px 6px;
+  border: 1px solid rgba(251, 146, 60, 0.25);
+  border-radius: 4px;
+  background: rgba(251, 146, 60, 0.08);
+}
+.law-row-copy-link {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+}
+.law-row-clear-highlight {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--primary-text);
+}
+.law-row-chapter-toggle {
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
 .law-row-actions {
   display: flex;
   flex-wrap: wrap;

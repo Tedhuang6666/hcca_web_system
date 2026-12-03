@@ -100,22 +100,15 @@ export function LawArticleRow({
     borderLeft: `${meta.borderWidth}px solid ${meta.borderColor}`,
   };
 
-  const frozenBg: CSSProperties = isFrozen
-    ? { background: "rgba(251,146,60,0.05)" }
-    : {};
-  const deletedStyle: CSSProperties = isDeleted
-    ? { opacity: 0.45, textDecoration: "line-through" }
-    : {};
-  const dividerStyle: CSSProperties = showTopDivider
-    ? { borderTop: "1px solid var(--border)" }
-    : {};
   // 到達高亮：套用全域 .article-arrive（亮起 + 跳一下 + 緩慢褪色），
   // 視覺由 CSS keyframes 控制，這裡不再寫 inline 背景樣式。
   const highlightClass = highlighted ? " article-arrive" : "";
-
-  const interactiveStyle: CSSProperties = interactive
-    ? { cursor: onSelect ? "pointer" : "default" }
-    : {};
+  const rowStateClass = [
+    showTopDivider ? "law-row-divider" : "",
+    isFrozen ? "law-row-frozen" : "",
+    interactive ? (onSelect ? "law-row-selectable" : "law-row-interactive") : "",
+  ].filter(Boolean).join(" ");
+  const contentStateClass = isDeleted ? "law-row-deleted-content" : "";
 
   // onCopyLink 存在才提供複製；按鈕本身完成複製並就地顯示結果，右鍵複製仍交給呼叫端提示。
   const copyButton = shareUrl && onCopyLink ? (
@@ -126,7 +119,6 @@ export function LawArticleRow({
       announcement={`${badge}連結已複製`}
       onClick={(event) => event.stopPropagation()}
       className="law-row-copy-link no-print inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-md transition-[color,background-color,border-color,opacity,transform]"
-      style={{ color: "var(--text-muted)", border: "1px solid var(--border)", background: "transparent" }}
       title="複製此條連結"
       aria-label={`複製${badge}連結`}
     />
@@ -139,8 +131,7 @@ export function LawArticleRow({
         event.stopPropagation();
         onClearHighlight();
       }}
-      className="no-print inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-md transition-opacity hover:opacity-80"
-      style={{ color: "var(--primary-text)", border: "1px solid var(--border-strong)", background: "var(--bg-surface)" }}
+      className="law-row-clear-highlight no-print inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-md transition-opacity hover:opacity-80"
       title="關閉高亮"
       aria-label="關閉高亮"
     >
@@ -166,7 +157,7 @@ export function LawArticleRow({
       }}
     >
       {shareUrl ? (
-        <a href={shareUrl} className="rounded-sm" style={{ color: "inherit" }} title={`${badge}連結`}>
+        <a href={shareUrl} className="law-row-badge-link rounded-sm" title={`${badge}連結`}>
           {badge}
         </a>
       ) : (
@@ -179,20 +170,14 @@ export function LawArticleRow({
     <>
       {isDeleted && (
         <span
-          className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-normal"
-          style={{ color: "var(--danger)", background: "rgba(220,38,38,0.1)", textDecoration: "none" }}
+          className="law-row-deleted-status inline-flex items-center px-1.5 py-0.5 rounded text-xs font-normal"
         >
           已刪除
         </span>
       )}
       {isFrozen && !isDeleted && (
         <span
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-normal"
-          style={{
-            color: "#fb923c",
-            background: "rgba(251,146,60,0.12)",
-            border: "1px solid rgba(251,146,60,0.3)",
-          }}
+          className="law-row-frozen-status inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-normal"
         >
           <AlertTriangle size={10} strokeWidth={2.2} aria-hidden="true" />
           凍結
@@ -210,36 +195,27 @@ export function LawArticleRow({
         onClick={onSelect}
         onKeyDown={onKeyDown}
         tabIndex={tabIndex}
-        className={`law-row law-row-structural scroll-mt-20 ${className}${highlightClass}`}
+        className={`law-row law-row-structural ${rowStateClass} scroll-mt-20 ${className}${highlightClass}`}
         style={{
-          ...dividerStyle,
-          ...frozenBg,
           ...borderStyle,
           ...indentStyle,
-          ...interactiveStyle,
-          marginTop: showTopDivider ? "0.25rem" : 0,
-          paddingTop: "0.55rem",
-          paddingRight: "0.75rem",
-          paddingBottom: "0.55rem",
           ...style,
         }}
         {...rowProps}
       >
         <div className="law-row-shell">
           {dragHandle && <div className="flex-shrink-0 pt-0.5">{dragHandle}</div>}
-          <div className="flex flex-1 min-w-0 flex-wrap items-center gap-2" style={deletedStyle}>
+          <div className={`flex flex-1 min-w-0 flex-wrap items-center gap-2 ${contentStateClass}`}>
             {badgeChip}
             <span
-              className={`${meta.textSize} ${meta.fontWeight}`}
-              style={{ color: "var(--text-primary)" }}
+              className={`law-row-title law-row-title-primary ${meta.textSize} ${meta.fontWeight}`}
             >
               <SmartLinkedText text={article.title || "（未命名章節）"} />
             </span>
             {statusChips}
             {isFrozen && !isDeleted && article.frozen_by && (
               <span
-                className="text-xs"
-                style={{ color: "#fb923c" }}
+                className="law-row-frozen-note text-xs"
                 title={`凍結原因：${article.frozen_by}`}
               >
                 {article.frozen_by}
@@ -254,8 +230,7 @@ export function LawArticleRow({
                   event.stopPropagation();
                   onToggleChapter();
                 }}
-                className="no-print text-xs px-2 py-0.5 rounded-full"
-                style={{ border: "1px solid var(--border)", color: "var(--text-muted)" }}
+                className="law-row-chapter-toggle no-print text-xs px-2 py-0.5 rounded-full"
               >
                 {chapterCollapsed ? "展開本章" : "收合本章"}
               </button>
@@ -276,28 +251,21 @@ export function LawArticleRow({
         onClick={onSelect}
         onKeyDown={onKeyDown}
         tabIndex={tabIndex}
-        className={`law-row law-row-article scroll-mt-20 ${className}${highlightClass}`}
+        className={`law-row law-row-article ${rowStateClass} scroll-mt-20 ${className}${highlightClass}`}
         style={{
-          ...dividerStyle,
-          ...frozenBg,
           ...borderStyle,
           ...indentStyle,
-          ...interactiveStyle,
-          paddingTop: "0.45rem",
-          paddingRight: "0.75rem",
-          paddingBottom: "0.45rem",
-          lineHeight: "1.7",
           ...style,
         }}
         {...rowProps}
       >
         <div className="law-row-shell">
           {dragHandle && <div className="flex-shrink-0 pt-0.5">{dragHandle}</div>}
-          <div className="flex flex-1 min-w-0 flex-col gap-1 sm:flex-row sm:gap-2" style={deletedStyle}>
+          <div className={`flex flex-1 min-w-0 flex-col gap-1 sm:flex-row sm:gap-2 ${contentStateClass}`}>
             <div className="flex flex-wrap items-center gap-1.5 sm:flex-shrink-0">
               {badgeChip}
               {article.subtitle && (
-                <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+                <span className="law-row-subtitle text-xs">
                   {article.subtitle}
                 </span>
               )}
@@ -307,21 +275,15 @@ export function LawArticleRow({
             </div>
             <div className="flex-1 min-w-0">
               <span
-                className={`${meta.textSize} ${meta.fontWeight}`}
-                style={{ color: "var(--text-primary)", whiteSpace: "pre-wrap" }}
+                className={`law-row-title law-row-title-preserve law-row-title-primary ${meta.textSize} ${meta.fontWeight}`}
               >
                 <SmartLinkedText text={article.title && !article.content ? article.title : (article.content ?? "")} />
               </span>
               {isFrozen && !isDeleted && article.frozen_by && (
-                <div className="mt-1 flex items-start gap-1 text-xs" style={{ color: "#fb923c" }}>
+                <div className="law-row-frozen-note mt-1 flex items-start gap-1 text-xs">
                   <AlertTriangle size={12} strokeWidth={2.2} className="mt-0.5 flex-shrink-0" aria-hidden="true" />
                   <span
-                    style={{
-                      background: "rgba(251,146,60,0.08)",
-                      padding: "2px 6px",
-                      borderRadius: "4px",
-                      border: "1px solid rgba(251,146,60,0.25)",
-                    }}
+                    className="law-row-frozen-detail"
                   >
                     凍結：{article.frozen_by}
                   </span>
@@ -343,24 +305,17 @@ export function LawArticleRow({
       onClick={onSelect}
       onKeyDown={onKeyDown}
       tabIndex={tabIndex}
-      className={`law-row law-row-clause scroll-mt-20 ${className}${highlightClass}`}
+      className={`law-row law-row-clause ${rowStateClass} scroll-mt-20 ${className}${highlightClass}`}
       style={{
-        ...dividerStyle,
-        ...frozenBg,
         ...borderStyle,
         ...indentStyle,
-        ...interactiveStyle,
-        paddingTop: "0.35rem",
-        paddingRight: "0.75rem",
-        paddingBottom: "0.35rem",
-        lineHeight: "1.65",
         ...style,
       }}
       {...rowProps}
     >
       <div className="law-row-shell">
         {dragHandle && <div className="flex-shrink-0 pt-0.5">{dragHandle}</div>}
-        <div className="flex flex-1 min-w-0 flex-col gap-1 sm:flex-row sm:gap-2" style={deletedStyle}>
+        <div className={`flex flex-1 min-w-0 flex-col gap-1 sm:flex-row sm:gap-2 ${contentStateClass}`}>
           <div className="flex flex-wrap items-center gap-1.5 sm:flex-shrink-0">
             {badgeChip}
             {statusChips}
@@ -368,8 +323,7 @@ export function LawArticleRow({
             {clearHighlightButton}
           </div>
           <span
-            className={`flex-1 min-w-0 ${meta.textSize} ${meta.fontWeight}`}
-            style={{ color: "var(--text-secondary)", whiteSpace: "pre-wrap" }}
+            className={`law-row-title law-row-title-preserve law-row-title-secondary flex-1 min-w-0 ${meta.textSize} ${meta.fontWeight}`}
           >
             {chapterCollapsed ? "" : <SmartLinkedText text={article.content ?? article.title ?? ""} />}
           </span>
