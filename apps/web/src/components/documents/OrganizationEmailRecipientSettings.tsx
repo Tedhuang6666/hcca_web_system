@@ -72,18 +72,18 @@ export function OrganizationEmailRecipientSettings({
   }, [organizationKey, organizationIds]);
 
   return (
-    <section className="border-t pt-4 space-y-3" style={{ borderColor: "var(--border)" }}>
+    <section className="space-y-3 border-t border-[var(--border)] pt-4">
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--text-muted)" }}>
+        <h3 className="text-xs font-semibold uppercase tracking-widest text-[var(--text-muted)]">
           機關電子郵件通知
         </h3>
-        <p className="mt-1 text-xs" style={{ color: "var(--text-secondary)" }}>
+        <p className="mt-1 text-xs text-[var(--text-secondary)]">
           核准或直接發文時，通知所選職位的現任人員。
         </p>
       </div>
 
       {!recipients.length ? (
-        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+        <p className="text-xs text-[var(--text-muted)]">
           先在上方新增機關受文者，再選擇通知職位。
         </p>
       ) : recipients.map((recipient) => {
@@ -96,25 +96,24 @@ export function OrganizationEmailRecipientSettings({
 
         return (
           <div key={recipient.id} className="space-y-2">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-medium" style={{ color: "var(--text-primary)" }}>
+            <div className="flex min-w-0 flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+              <span className="min-w-0 break-words text-xs font-medium text-[var(--text-primary)]">
                 {recipient.name}
               </span>
-              <span className="text-xs" style={{ color: "var(--text-muted)" }}>
+              <span className="text-xs text-[var(--text-muted)]">
                 {selected.size ? `已選 ${selected.size} 個職位` : "未設定通知職位"}
               </span>
             </div>
             {isLoading ? (
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>載入職位中…</p>
+              <p className="text-xs text-[var(--text-muted)]">載入職位中…</p>
             ) : hasFailed ? (
-              <p className="text-xs" style={{ color: "var(--danger)" }}>無法載入此機關職位，請稍後再試。</p>
+              <p className="text-sm text-[var(--danger)]">無法載入此機關職位，請稍後再試。</p>
             ) : positions.length ? (
               <div className="grid gap-1 sm:grid-cols-2">
                 {positions.map((position) => (
                   <label
                     key={position.id}
-                    className="flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-xs"
-                    style={{ background: "var(--bg-surface)", border: "1px solid var(--border)" }}
+                    className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-xs"
                   >
                     <input
                       type="checkbox"
@@ -125,14 +124,14 @@ export function OrganizationEmailRecipientSettings({
                         else next.delete(position.id);
                         onPositionsChange(recipient.id, [...next]);
                       }}
-                      className="h-4 w-4 accent-[var(--primary)]"
+                      className="h-4 w-4 shrink-0 accent-[var(--primary)]"
                     />
-                    <span style={{ color: "var(--text-primary)" }}>{position.name}</span>
+                    <span className="min-w-0 break-words text-[var(--text-primary)]">{position.name}</span>
                   </label>
                 ))}
               </div>
             ) : (
-              <p className="text-xs" style={{ color: "var(--text-muted)" }}>此機關目前沒有可通知的職位。</p>
+              <p className="text-xs text-[var(--text-muted)]">此機關目前沒有可通知的職位。</p>
             )}
           </div>
         );
