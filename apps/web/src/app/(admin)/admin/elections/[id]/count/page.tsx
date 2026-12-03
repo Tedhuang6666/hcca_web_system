@@ -24,11 +24,11 @@ const boxStatusLabel: Record<BallotBoxStatus, string> = {
   locked: "已鎖定",
 };
 
-const boxStatusTone: Record<BallotBoxStatus, string> = {
-  pending: "var(--text-muted)",
-  counting: "var(--success)",
-  paused: "var(--warning)",
-  locked: "var(--danger)",
+const boxStatusToneClass: Record<BallotBoxStatus, string> = {
+  pending: "bg-[var(--text-muted)]",
+  counting: "bg-[var(--success)]",
+  paused: "bg-[var(--warning)]",
+  locked: "bg-[var(--danger)]",
 };
 
 const electionStatusLabel: Record<ElectionStatus, string> = {
@@ -37,11 +37,17 @@ const electionStatusLabel: Record<ElectionStatus, string> = {
   paused: "暫停",
   closed: "已結束",
 };
-const electionStatusTone: Record<ElectionStatus, string> = {
-  draft: "var(--text-muted)",
-  live: "var(--success)",
-  paused: "var(--warning)",
-  closed: "var(--info)",
+const electionStatusTextClass: Record<ElectionStatus, string> = {
+  draft: "text-[var(--text-muted)]",
+  live: "text-[var(--success)]",
+  paused: "text-[var(--warning)]",
+  closed: "text-[var(--info)]",
+};
+const electionStatusDotClass: Record<ElectionStatus, string> = {
+  draft: "bg-[var(--text-muted)]",
+  live: "bg-[var(--success)]",
+  paused: "bg-[var(--warning)]",
+  closed: "bg-[var(--info)]",
 };
 
 export default function ElectionCountPage({ params }: { params: Promise<{ id: string }> }) {
@@ -215,8 +221,7 @@ export default function ElectionCountPage({ params }: { params: Promise<{ id: st
   const renderManual = (manualKey: string, candidateId: string | null, kind: VoteEventKind) =>
     manualFor !== manualKey ? null : (
       <div
-        className="absolute inset-0 z-10 flex flex-col gap-2 rounded-[inherit] border p-3"
-        style={{ background: "var(--bg-elevated)", borderColor: "var(--border)" }}
+        className="absolute inset-0 z-10 flex flex-col gap-2 rounded-[inherit] border border-[var(--border)] bg-[var(--bg-elevated)] p-3"
       >
         <div className="flex items-center justify-between">
           <strong className="text-sm">手動記錄票數</strong>
@@ -250,18 +255,17 @@ export default function ElectionCountPage({ params }: { params: Promise<{ id: st
           <div className="flex items-center gap-2">
             <h1 className="truncate text-lg font-bold sm:text-xl">{election.title}</h1>
             <span
-              className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold"
-              style={{ color: electionStatusTone[election.status], background: "var(--bg-hover)" }}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--bg-hover)] px-2 py-0.5 text-xs font-semibold ${electionStatusTextClass[election.status]}`}
             >
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: electionStatusTone[election.status] }} />
+              <span className={`h-1.5 w-1.5 rounded-full ${electionStatusDotClass[election.status]}`} />
               {electionStatusLabel[election.status]}
             </span>
           </div>
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1" role="group" aria-label="計票摘要">
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:flex xl:flex-wrap xl:gap-x-4 xl:gap-y-1" role="group" aria-label="計票摘要">
             {summaryMetrics.map((metric) => (
-              <span key={metric.label} className="inline-flex items-baseline gap-1 text-xs" style={{ color: "var(--text-muted)" }}>
+              <span key={metric.label} className="flex min-w-0 items-baseline justify-between gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2 py-1.5 text-xs text-[var(--text-muted)] xl:border-0 xl:bg-transparent xl:px-0 xl:py-0">
                 {metric.label}
-                <strong className="text-sm tabular-nums" style={{ color: "var(--text-primary)" }}>
+                <strong className="shrink-0 text-sm tabular-nums text-[var(--text-primary)]">
                   {metric.value}{metric.unit}
                 </strong>
               </span>
@@ -311,15 +315,11 @@ export default function ElectionCountPage({ params }: { params: Promise<{ id: st
                 key={box.id}
                 onClick={() => setBoxId(box.id)}
                 aria-pressed={active}
-                className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm transition-colors"
-                style={{
-                  borderColor: active ? "var(--primary)" : "var(--border)",
-                  background: active ? "var(--primary-dim)" : "var(--bg-elevated)",
-                }}
+                className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm transition-colors ${active ? "border-[var(--primary)] bg-[var(--primary-dim)]" : "border-[var(--border)] bg-[var(--bg-elevated)]"}`}
               >
-                <span className="h-2 w-2 rounded-full" style={{ background: boxStatusTone[box.status] }} />
+                <span className={`h-2 w-2 rounded-full ${boxStatusToneClass[box.status]}`} />
                 <span className="font-medium">{box.name}</span>
-                <span className="text-xs" style={{ color: "var(--text-muted)" }}>{boxStatusLabel[box.status]}</span>
+                <span className="text-xs text-[var(--text-muted)]">{boxStatusLabel[box.status]}</span>
               </button>
             );
           })}
@@ -344,15 +344,14 @@ export default function ElectionCountPage({ params }: { params: Promise<{ id: st
         {!canCount && (
           <div className="lock-guard-veil">
             <div className="max-w-sm">
-              <Lock className="mx-auto mb-2" size={26} style={{ color: "var(--danger)" }} />
-              <p className="font-semibold" style={{ color: "var(--danger)" }}>目前無法記票</p>
-              <p className="mt-1 text-sm" style={{ color: "var(--text-secondary)" }}>{lockReason}</p>
+              <Lock className="mx-auto mb-2 text-[var(--danger)]" size={26} />
+              <p className="font-semibold text-[var(--danger)]">目前無法記票</p>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">{lockReason}</p>
             </div>
           </div>
         )}
         <div
-          className={`lock-guard-content grid min-h-full gap-3 ${colClass}`}
-          style={{ gridAutoRows: "minmax(9.5rem, 1fr)" }}
+          className={`lock-guard-content grid min-h-full auto-rows-[minmax(9.5rem,1fr)] gap-3 ${colClass}`}
         >
           {election.candidates.map((candidate) => {
             const tally = summary.candidates.find((item) => item.candidate_id === candidate.id);
@@ -368,8 +367,7 @@ export default function ElectionCountPage({ params }: { params: Promise<{ id: st
                         key={member.id}
                         src={uploadUrl(member.photo_url)}
                         alt={member.name}
-                        className="h-7 w-7 shrink-0 rounded-full object-cover"
-                        style={{ border: "1px solid var(--border)" }}
+                        className="h-7 w-7 shrink-0 rounded-full border border-[var(--border)] object-cover"
                       />
                     ))}
                     <p className="min-w-0 flex-1 truncate text-sm font-medium leading-tight">
@@ -408,7 +406,7 @@ export default function ElectionCountPage({ params }: { params: Promise<{ id: st
             aria-label="關閉紀錄"
             onClick={() => setLogOpen(false)}
           />
-          <aside className="fixed inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col border-l p-4 shadow-2xl" style={{ background: "var(--bg-surface)", borderColor: "var(--border)" }}>
+          <aside className="fixed inset-y-0 right-0 z-50 flex w-full max-w-sm flex-col border-l border-[var(--border)] bg-[var(--bg-surface)] p-4 shadow-2xl">
             <div className="flex shrink-0 items-center justify-between">
               <h2 className="font-semibold">最近操作紀錄</h2>
               <button className="btn btn-ghost btn-sm" aria-label="關閉" onClick={() => setLogOpen(false)}>
@@ -416,23 +414,23 @@ export default function ElectionCountPage({ params }: { params: Promise<{ id: st
               </button>
             </div>
             <div className="mt-3 min-h-0 flex-1 space-y-3 overflow-auto">
-              {events.length === 0 && <p className="text-sm" style={{ color: "var(--text-muted)" }}>尚無操作紀錄</p>}
+              {events.length === 0 && <p className="text-sm text-[var(--text-muted)]">尚無操作紀錄</p>}
               {events.map((event) => (
-                <div key={event.id} className="border-b pb-3" style={{ borderColor: "var(--border)" }}>
+                <div key={event.id} className="border-b border-[var(--border)] pb-3">
                   <div className="flex justify-between gap-3">
-                    <span className="font-medium">
+                    <span className="min-w-0 flex-1 break-words font-medium">
                       {event.candidate_name ?? "廢票"}{" "}
-                      <span style={{ color: event.delta > 0 ? "var(--success)" : "var(--danger)" }}>
+                      <span className={event.delta > 0 ? "text-[var(--success)]" : "text-[var(--danger)]"}>
                         {event.delta > 0 ? "+" : ""}{event.delta}
                       </span>
                     </span>
                     {!event.reverses_event_id && (
-                      <button className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded px-2 text-xs underline" disabled={busy} onClick={() => void reverseEvent(event)}>
+                      <button className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded px-2 text-xs underline" disabled={busy} onClick={() => void reverseEvent(event)}>
                         <Undo2 size={12} /> 撤銷
                       </button>
                     )}
                   </div>
-                  <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+                  <p className="mt-1 break-words text-xs text-[var(--text-muted)]">
                     {event.ballot_box_name} · {event.operator_name} · {new Date(event.created_at).toLocaleTimeString("zh-TW")}
                   </p>
                 </div>
