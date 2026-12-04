@@ -15,6 +15,7 @@
 | 修改內容 | 至少執行 | 另需確認 |
 | --- | --- | --- |
 | 規範／工具／文件 | `bash scripts/check.sh docs`；本次工具實跑 | 新入口已 stage／追蹤、連結可用；設定在新 session 是否生效 |
+| 安全敏感變更 | `bash scripts/check.sh security-review`；CI 會產生變更路徑覆核清單 | 清單是提醒而非安全結論；仍需跑對應安全回歸測試並核對 RBAC、資料範圍、機敏資料與輸入邊界 |
 | API／shared Python | `bash scripts/check.sh api`；`api-test` 指定相關測試 | 改動測試檔另跑 Ruff；失敗案例能捕捉原問題 |
 | 權限／身份／資料範圍 | 上列 + 相關 RBAC／IDOR 測試 | 未登入、無權限、跨使用者／組織、有效期；不得只驗成功 |
 | ORM／DB schema | 上列 + migration upgrade + `alembic check` | PostgreSQL 真實環境、回填／索引／鎖定風險、只有一個 head |

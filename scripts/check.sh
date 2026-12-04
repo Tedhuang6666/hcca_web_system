@@ -38,6 +38,9 @@ case "$mode" in
     run python3 scripts/check-technical-debt.py
     run python3 -m unittest discover -s scripts/tests -p 'test_technical_debt.py'
     ;;
+  security-review)
+    run python3 scripts/security-review.py "$@"
+    ;;
   api-test)
     # conftest 會 CREATE/DROP 測試 schema；不要誤用應用資料庫。
     if [[ -n "${CI:-}" && -z "${TEST_REDIS_URL:-}" && -n "${REDIS_URL:-}" ]]; then
@@ -87,12 +90,13 @@ case "$mode" in
     ;;
   help|-h|--help)
     printf '%s\n' \
-      '用法：bash scripts/check.sh <doctor|docs|api|api-test|debt|web|contract|graph>' \
+      '用法：bash scripts/check.sh <doctor|docs|api|api-test|debt|security-review|web|contract|graph>' \
       'doctor：本機工具與索引診斷（不啟動服務）' \
       'docs：維護入口、文件連結、設定與腳本回歸' \
       'api：後端靜態檢查（不包含 DB 測試）' \
       'api-test [pytest 參數]：自動啟動隔離測試服務，缺省使用本機 PostgreSQL *_test 與 Redis' \
       'test-services <up|check|status|down>：管理隔離的 API 測試 PostgreSQL／Redis' \
+      'security-review [--staged|--base <sha> --head <sha>]：列出安全覆核提示，不代表安全結論' \
       'web：lint、模組對照、型別、Vitest coverage、build' \
       'contract：在暫存目錄重建 OpenAPI 型別並比較，不改工作樹' \
       'graph：提交前圖譜分析，需人工確認完整性'
