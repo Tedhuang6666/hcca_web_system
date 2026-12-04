@@ -35,6 +35,7 @@ export default function SecuritySettingsPage() {
   const [passkeyName, setPasskeyName] = useState("");
   const [passkeyCode, setPasskeyCode] = useState("");
   const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const [qrStatus, setQrStatus] = useState<"idle" | "generating" | "loading" | "loaded" | "error">("idle");
 
   const loadStatus = () => {
     setLoading(true);
@@ -109,19 +110,28 @@ export default function SecuritySettingsPage() {
   useEffect(() => {
     if (!setup?.qr_uri) {
       setQrDataUrl("");
+      setQrStatus("idle");
       return;
     }
     let cancelled = false;
+    setQrDataUrl("");
+    setQrStatus("generating");
     QRCode.toDataURL(setup.qr_uri, {
       width: 220,
       margin: 2,
       color: { dark: "#111827", light: "#ffffff" },
     })
       .then((url) => {
-        if (!cancelled) setQrDataUrl(url);
+        if (!cancelled) {
+          setQrDataUrl(url);
+          setQrStatus("loading");
+        }
       })
       .catch(() => {
-        if (!cancelled) setQrDataUrl("");
+        if (!cancelled) {
+          setQrDataUrl("");
+          setQrStatus("error");
+        }
       });
     return () => {
       cancelled = true;
@@ -332,13 +342,27 @@ export default function SecuritySettingsPage() {
                 <div className="rounded-lg bg-hover! p-4">
                   <p className="text-xs font-medium text-fg-muted!">掃描 QRCode</p>
                   <div
-                    className="mt-3 flex min-h-[220px] items-center justify-center rounded-lg border bg-white p-2 border-border!">
-                    {qrDataUrl ? (
+                    className="mt-3 flex min-h-[220px] items-center justify-center rounded-lg border bg-white p-2 border-border!"
+                    aria-busy={qrStatus === "generating" || qrStatus === "loading"}
+                  >
+                    {qrStatus === "error" ? (
+                      <span className="max-w-48 text-center text-xs text-danger!" role="alert">
+                        QRCode 無法顯示，請使用下方 URI 手動設定。
+                      </span>
+                    ) : qrDataUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={qrDataUrl} alt="2FA TOTP QRCode" width={220} height={220}
-                        className="h-[220px] w-[220px]" />
+                      <img
+                        key={qrDataUrl}
+                        src={qrDataUrl}
+                        alt={qrStatus === "loaded" ? "2FA TOTP QRCode" : ""}
+                        width={220}
+                        height={220}
+                        className="h-[220px] w-[220px]"
+                        onLoad={() => setQrStatus("loaded")}
+                        onError={() => setQrStatus("error")}
+                      />
                     ) : (
-                      <span className="text-xs text-fg-muted!">產生中</span>
+                      <span className="text-xs text-fg-muted!" role="status">產生中</span>
                     )}
                   </div>
                 </div>
