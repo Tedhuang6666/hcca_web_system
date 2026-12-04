@@ -1,6 +1,18 @@
 "use client";
 
-import { BarChart3, Bold, Eye, Heading2, ImagePlus, List, Pencil, Table2, X } from "lucide-react";
+import {
+  BarChart3,
+  Bold,
+  Eye,
+  Heading2,
+  ImageOff,
+  ImagePlus,
+  List,
+  Loader2,
+  Pencil,
+  Table2,
+  X,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -24,6 +36,48 @@ type GalleryUploadProgress = {
   completedBytes: number;
   activeUploads: Array<{ filename: string; fileSize: number; progress: number }>;
 };
+
+function ArticleGalleryPhotoPreview({ src }: { src: string }) {
+  const [imageState, setImageState] = useState<{
+    src: string;
+    status: "loaded" | "error";
+  } | null>(null);
+  const status = !src ? "error" : imageState?.src === src ? imageState.status : "loading";
+
+  return (
+    <span
+      className="article-editor-gallery-photo-preview"
+      aria-busy={status === "loading"}
+    >
+      {src && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setImageState({ src, status: "loaded" })}
+          onError={() => setImageState({ src, status: "error" })}
+        />
+      )}
+      {status !== "loaded" && (
+        <span
+          className="article-editor-gallery-photo-preview-state"
+          role={status === "loading" ? "status" : "alert"}
+        >
+          {status === "loading" ? (
+            <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+          ) : (
+            <ImageOff size={14} aria-hidden="true" />
+          )}
+          <span className={status === "loading" ? "sr-only" : undefined}>
+            {status === "loading" ? "圖片載入中" : "無法載入"}
+          </span>
+        </span>
+      )}
+    </span>
+  );
+}
 
 const GALLERY_UPLOAD_CONCURRENCY = 3;
 
@@ -464,8 +518,10 @@ export default function ArticleMarkdownEditor({
             <ul className="article-editor-gallery-photos" aria-label="圖片集照片順序與描述">
               {galleryPhotos.map((photo, index) => (
                 <li className="article-editor-gallery-photo" key={`${photo.url}-${index}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={uploadUrl(photo.url)} alt="" />
+                  <ArticleGalleryPhotoPreview
+                    key={uploadUrl(photo.url)}
+                    src={uploadUrl(photo.url)}
+                  />
                   <div className="min-w-0">
                     <p className="truncate text-xs text-[var(--text-muted)]" title={photo.filename}>{photo.filename}</p>
                     <label className="mt-1 block text-xs text-[var(--text-secondary)]">

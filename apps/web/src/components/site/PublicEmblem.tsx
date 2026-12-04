@@ -1,4 +1,4 @@
-import Image from "next/image";
+import PublicEmblemImage from "./PublicEmblemImage";
 
 const OPTIMIZABLE_HOSTS = new Set(["hcca.buckets.hct.works"]);
 
@@ -76,33 +76,15 @@ export default function PublicEmblem({
     );
   }
 
-  if (canOptimize(resolvedSrc)) {
-    return (
-      <Image
-        src={resolvedSrc}
-        alt={alt}
-        width={sourceSize}
-        height={sourceSize}
-        sizes={sizes}
-        priority={priority}
-        fetchPriority={priority ? "high" : "auto"}
-        className={className}
-      />
-    );
-  }
-
-  // 後台允許貼上任意圖片網址；未列入 Next Image 白名單時仍維持相容性。
-  // 明確尺寸可避免載入後版面位移，fetchPriority 讓首屏自訂會徽保持可見優先級。
   return (
-    /* eslint-disable-next-line @next/next/no-img-element */
-    <img
+    <PublicEmblemImage
       src={resolvedSrc}
       alt={alt}
       width={sourceSize}
       height={sourceSize}
-      loading={priority ? "eager" : "lazy"}
-      decoding="async"
-      fetchPriority={priority ? "high" : "auto"}
+      sizes={sizes}
+      priority={priority}
+      optimized={canOptimize(resolvedSrc)}
       className={className}
     />
   );

@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { toast } from "sonner";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, LoaderCircle } from "lucide-react";
 import AnimatedDownloadButton from "@/components/ui/AnimatedDownloadButton";
 import CopyButton from "@/components/ui/CopyButton";
 import Modal from "@/components/ui/Modal";
@@ -818,18 +818,39 @@ function ShareModal({ surveyId, title, onClose }: {
   onClose: () => void;
 }) {
   const [qr, setQr] = useState("");
+  const [qrStatus, setQrStatus] = useState<"idle" | "generating" | "loading" | "loaded" | "error">("idle");
   const shareUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}/surveys/${encodeURIComponent(surveyId)}`
       : "";
 
   useEffect(() => {
-    if (!shareUrl) return;
+    if (!shareUrl) {
+      setQr("");
+      setQrStatus("idle");
+      return;
+    }
+    let cancelled = false;
+    setQr("");
+    setQrStatus("generating");
     import("qrcode").then(({ default: QRCode }) =>
       QRCode.toDataURL(shareUrl, { width: 240, margin: 1 }),
     )
-      .then(setQr)
-      .catch(() => setQr(""));
+      .then((url) => {
+        if (!cancelled) {
+          setQr(url);
+          setQrStatus("loading");
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setQr("");
+          setQrStatus("error");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [shareUrl]);
 
   return (
@@ -838,11 +859,34 @@ function ShareModal({ surveyId, title, onClose }: {
         <p className="text-xs text-fg-muted!">
           掃描 QR code 或複製連結，邀請他人填答此問卷。
         </p>
-        {qr && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={qr} alt="問卷 QR code" className="mx-auto h-[200px] w-[200px] rounded-lg"
-            width={200}
-            height={200} />
+        {qrStatus !== "idle" && (
+          <div
+            className="flex min-h-[200px] items-center justify-center"
+            aria-busy={qrStatus === "generating" || qrStatus === "loading"}
+          >
+            {qrStatus === "error" ? (
+              <p className="max-w-56 text-center text-sm text-danger!" role="alert">
+                QR code 無法顯示，仍可複製填答連結。
+              </p>
+            ) : qr ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={qr}
+                src={qr}
+                alt={qrStatus === "loaded" ? "問卷 QR code" : ""}
+                className="mx-auto h-[200px] w-[200px] rounded-lg"
+                width={200}
+                height={200}
+                onLoad={() => setQrStatus("loaded")}
+                onError={() => setQrStatus("error")}
+              />
+            ) : (
+              <p className="flex items-center gap-2 text-sm text-fg-muted!" role="status">
+                <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
+                QR code 產生中
+              </p>
+            )}
+          </div>
         )}
         <div className="flex flex-col gap-2 sm:flex-row">
           <input readOnly value={shareUrl} className="input min-h-11 min-w-0 flex-1 text-xs"

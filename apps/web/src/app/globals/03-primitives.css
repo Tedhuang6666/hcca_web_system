@@ -753,13 +753,35 @@ select.input-field {
   background: var(--bg-surface);
 }
 
-.article-editor-gallery-photo > img {
+.article-editor-gallery-photo-preview {
+  position: relative;
   display: block;
   width: 4.5rem;
   height: 3.5rem;
+  overflow: hidden;
   border-radius: 0.35rem;
   background: var(--bg-elevated);
+}
+.article-editor-gallery-photo-preview > img {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
+}
+.article-editor-gallery-photo-preview-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: 0.1rem;
+  background: var(--bg-elevated);
+  color: var(--danger);
+  font-size: 0.5625rem;
+  line-height: 1.1;
+  text-align: center;
 }
 
 .article-editor-gallery-remove,
@@ -901,7 +923,7 @@ select.input-field {
     gap: 0.55rem;
   }
 
-  .article-editor-gallery-photo > img {
+  .article-editor-gallery-photo-preview {
     width: 3.5rem;
     height: 3rem;
   }
