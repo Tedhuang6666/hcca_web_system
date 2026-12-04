@@ -93,6 +93,60 @@ function formatDeadline(value: string | null) {
   }).format(date);
 }
 
+function SubmissionImagePreview({
+  src,
+  alt,
+  frameClassName,
+  imageClassName,
+  loading,
+}: {
+  src: string;
+  alt: string;
+  frameClassName: string;
+  imageClassName: string;
+  loading?: "lazy" | "eager";
+}) {
+  const [result, setResult] = useState<"loaded" | "error" | null>(null);
+  const status = result ?? "loading";
+  return (
+    <span
+      className={`relative block overflow-hidden ${frameClassName}`}
+      aria-busy={status === "loading"}
+    >
+      {/* Uploaded files use runtime storage URLs, so Next image optimization cannot be applied. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={status === "loaded" ? alt : ""}
+        loading={loading}
+        decoding="async"
+        onLoad={() => setResult("loaded")}
+        onError={() => setResult("error")}
+        className={imageClassName}
+      />
+      {status === "loading" && (
+        <span
+          className="pointer-events-none absolute inset-0 z-[1] flex flex-col items-center justify-center gap-1 bg-elevated! text-fg-muted!"
+          role="status"
+        >
+          <LoaderCircle className="animate-spin" size={18} aria-hidden="true" />
+          <span className="sr-only">圖片載入中：{alt}</span>
+        </span>
+      )}
+      {status === "error" && (
+        <span
+          className="pointer-events-none absolute inset-0 z-[1] flex flex-col items-center justify-center gap-1 bg-danger-soft! text-danger!"
+          role="alert"
+        >
+          <X size={18} aria-hidden="true" />
+          <span className="text-center text-[10px] font-medium leading-tight">無法載入</span>
+          <span className="sr-only">圖片無法載入：{alt}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
 function UploadBox({
   item,
   files,
@@ -142,17 +196,17 @@ function UploadBox({
                   className="relative shrink-0 overflow-hidden rounded border border-border!"
                   aria-label={`預覽 ${file.filename}（另開分頁）`}
                 >
-                  {/* Uploaded files use runtime storage URLs, so Next image optimization cannot be applied. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <SubmissionImagePreview
+                    key={uploadUrl(file.url)}
                     src={uploadUrl(file.url)}
                     alt={`${file.filename} 預覽`}
-                    className="h-14 w-14 object-cover"
+                    frameClassName="h-14 w-14 bg-elevated!"
+                    imageClassName="h-full w-full object-cover"
                   />
                   <ExternalLink
                     aria-hidden="true"
                     size={14}
-                    className="absolute right-1 top-1 rounded bg-elevated! p-0.5 text-fg-primary!"
+                    className="absolute right-1 top-1 z-10 rounded bg-elevated! p-0.5 text-fg-primary!"
                   />
                 </a>
               ) : (
@@ -222,18 +276,18 @@ function TemplateGallery({
             rel="noreferrer"
             className="group relative overflow-hidden rounded-lg border p-3 border-border!"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <SubmissionImagePreview
+              key={uploadUrl(template.url)}
               src={uploadUrl(template.url)}
               alt={`${template.label} 範本`}
               loading="lazy"
-              decoding="async"
-              className="max-h-[34rem] w-full object-contain bg-elevated!"
+              frameClassName="grid min-h-56 w-full place-items-center bg-elevated!"
+              imageClassName="max-h-[34rem] w-full object-contain"
             />
             <ExternalLink
               aria-hidden="true"
               size={15}
-              className="absolute right-5 top-5 rounded bg-elevated! p-0.5 text-fg-primary!"
+              className="absolute right-5 top-5 z-10 rounded bg-elevated! p-0.5 text-fg-primary!"
             />
             <span className="mt-3 flex items-center justify-between gap-2 text-sm font-semibold">
               {template.label}
@@ -563,11 +617,12 @@ export default function MerchandiseSubmissionsPageClient({
                       className="relative overflow-hidden rounded-lg border p-2 text-xs border-border!"
                     >
                       {isPreviewableImage(file) ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
+                        <SubmissionImagePreview
+                          key={uploadUrl(file.url)}
                           src={uploadUrl(file.url)}
                           alt={`${file.filename} 預覽`}
-                          className="aspect-square w-full rounded object-cover"
+                          frameClassName="aspect-square w-full rounded bg-elevated!"
+                          imageClassName="aspect-square w-full object-cover"
                         />
                       ) : (
                         <div
@@ -579,7 +634,7 @@ export default function MerchandiseSubmissionsPageClient({
                       <ExternalLink
                         aria-hidden="true"
                         size={14}
-                        className="absolute right-3 top-3 rounded bg-elevated! p-0.5 text-fg-primary!"
+                        className="absolute right-3 top-3 z-10 rounded bg-elevated! p-0.5 text-fg-primary!"
                       />
                       <span className="mt-2 block truncate font-medium">
                         {file.filename}
