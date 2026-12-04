@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ExternalLink, FileText, Image as ImageIcon, Link2, MapPin, Menu, Phone, Search, ShieldCheck, Store, X } from "lucide-react";
+import { ExternalLink, FileText, Image as ImageIcon, ImageOff, Link2, LoaderCircle, MapPin, Menu, Phone, Search, ShieldCheck, Store, X } from "lucide-react";
 import { toast } from "sonner";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { recommendedVendorsApi, ApiError } from "@/lib/api";
@@ -34,6 +34,43 @@ function FilePreviewIcon({ kind }: { kind: "link" | "image" | "pdf" }) {
 
 function menuHref(url: string | null): string {
   return url?.startsWith("/") ? apiUrl(url) : url || "";
+}
+
+function VendorMenuImage({ src, title }: { src: string; title: string }) {
+  const [imageState, setImageState] = useState<{ src: string; status: "loaded" | "error" } | null>(null);
+  const status = imageState?.src === src ? imageState.status : "loading";
+
+  return (
+    <div className="relative aspect-[4/3] w-full bg-elevated!" aria-busy={status === "loading"}>
+      {/* Uploaded public vendor menus are optimized by Cloudflare Polish at the edge. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={title}
+        width={640}
+        height={480}
+        loading="lazy"
+        decoding="async"
+        onLoad={() => setImageState({ src, status: "loaded" })}
+        onError={() => setImageState({ src, status: "error" })}
+        className={`h-full w-full object-cover transition-transform group-hover:scale-[1.02] ${status === "error" ? "hidden" : ""}`}
+      />
+      {status !== "loaded" && (
+        <span
+          role="status"
+          aria-live="polite"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center text-fg-muted!"
+        >
+          {status === "loading"
+            ? <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />
+            : <ImageOff size={20} aria-hidden="true" />}
+          <span className="text-xs">
+            {status === "loading" ? "菜單圖片載入中" : "圖片無法載入，點擊開啟原檔"}
+          </span>
+        </span>
+      )}
+    </div>
+  );
 }
 
 function VendorDetail({ vendor, onClose }: { vendor: VendorDetail; onClose: () => void }) {
@@ -78,17 +115,7 @@ function VendorDetail({ vendor, onClose }: { vendor: VendorDetail; onClose: () =
                   rel="noreferrer"
                 >
                   {menu.kind === "image" && menu.url ? (
-                    // Uploaded public vendor menus are optimized by Cloudflare Polish at the edge.
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={menuHref(menu.url)}
-                      alt={menu.title}
-                      width={640}
-                      height={480}
-                      loading="lazy"
-                      decoding="async"
-                      className="aspect-[4/3] w-full object-cover transition-transform group-hover:scale-[1.02]"
-                    />
+                    <VendorMenuImage src={menuHref(menu.url)} title={menu.title} />
                   ) : (
                     <div className="flex min-h-24 items-center gap-3 p-4 bg-page!">
                       <FilePreviewIcon kind={menu.kind} />
