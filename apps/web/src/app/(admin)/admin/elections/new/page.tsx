@@ -6,8 +6,8 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { X } from "lucide-react";
+import ElectionMemberPhoto from "@/components/elections/ElectionMemberPhoto";
 import { electionsApi } from "@/lib/api";
-import { uploadUrl } from "@/lib/config";
 import DraftStatus from "@/components/ui/DraftStatus";
 import { useDraftAutosave } from "@/hooks/useDraftAutosave";
 import AnimatedFileUpload from "@/components/ui/AnimatedFileUpload";
@@ -224,8 +224,12 @@ export default function NewElectionPage() {
                   <div className="min-w-0">
                     {member.photo_url && (
                       <div className="mb-1 flex items-center gap-2">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={uploadUrl(member.photo_url)} alt={member.name || "候選人照片"} className="h-10 w-10 rounded-full object-cover" />
+                        <ElectionMemberPhoto
+                          src={member.photo_url}
+                          name={member.name || "候選人"}
+                          className="h-10 w-10"
+                          iconSize={16}
+                        />
                         <button type="button" aria-label="移除照片" className="text-xs" style={{ color: "var(--danger)" }} onClick={() => patchMember(index, memberIndex, { photo_url: null })}>
                           <X size={13} />
                         </button>

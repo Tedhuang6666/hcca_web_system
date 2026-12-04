@@ -6,8 +6,8 @@ import { ExternalLink, History, Lock, Monitor, Smartphone, Undo2, X } from "luci
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import CopyButton from "@/components/ui/CopyButton";
+import ElectionMemberPhoto from "@/components/elections/ElectionMemberPhoto";
 import { electionsApi } from "@/lib/api";
-import { uploadUrl } from "@/lib/config";
 import type {
   BallotBoxStatus,
   ElectionLiveSummary,
@@ -362,12 +362,12 @@ export default function ElectionCountPage({ params }: { params: Promise<{ id: st
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg font-bold text-white" style={{ background: candidate.color }}>{candidate.number}</span>
                   <div className="flex min-w-0 flex-1 items-center gap-1.5">
                     {candidate.members.filter((member) => member.photo_url).slice(0, 3).map((member) => (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <ElectionMemberPhoto
                         key={member.id}
-                        src={uploadUrl(member.photo_url)}
-                        alt={member.name}
-                        className="h-7 w-7 shrink-0 rounded-full border border-[var(--border)] object-cover"
+                        src={member.photo_url!}
+                        name={member.name}
+                        className="h-7 w-7"
+                        iconSize={12}
                       />
                     ))}
                     <p className="min-w-0 flex-1 truncate text-sm font-medium leading-tight">
