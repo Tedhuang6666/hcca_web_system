@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
 import type { PetitionAttachmentOut } from "@/lib/types";
 import { ApiError, authFetch, petitionsApi } from "@/lib/api";
 import AnimatedDownloadButton from "@/components/ui/AnimatedDownloadButton";
@@ -26,6 +27,7 @@ function PetitionAttachmentRow({
   const [previewType, setPreviewType] = useState("");
   const [previewError, setPreviewError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [imageStatus, setImageStatus] = useState<"loading" | "loaded" | "error">("loading");
   const filename = attachment.display_name || attachment.filename;
   const isImage = attachment.content_type?.startsWith("image/") ?? false;
 
@@ -36,6 +38,7 @@ function PetitionAttachmentRow({
     setLoading(true);
     setPreviewError("");
     setPreviewUrl(null);
+    setImageStatus("loading");
 
     authFetch(petitionsApi.attachmentPreviewUrl(caseId, attachment.id), {
       credentials: "include",
@@ -108,12 +111,35 @@ function PetitionAttachmentRow({
             <p className="p-4 text-sm" role="alert" style={{ color: "var(--danger)" }}>{previewError}</p>
           ) : previewUrl && isImage && previewType.startsWith("image/") ? (
             // The API only serves raster formats accepted by the attachment whitelist.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={previewUrl}
-              alt={filename}
-              className="mx-auto max-h-[70vh] max-w-full rounded object-contain"
-            />
+            <div
+              className="relative mx-auto grid min-h-40 max-w-full place-items-center"
+              aria-busy={imageStatus === "loading"}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                key={previewUrl}
+                src={previewUrl}
+                alt={imageStatus === "loaded" ? filename : ""}
+                className="mx-auto max-h-[70vh] max-w-full rounded object-contain"
+                onLoad={() => setImageStatus("loaded")}
+                onError={() => setImageStatus("error")}
+              />
+              {imageStatus !== "loaded" && (
+                <span
+                  className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded bg-elevated! p-4 text-center text-sm text-fg-secondary!"
+                  role={imageStatus === "loading" ? "status" : "alert"}
+                >
+                  {imageStatus === "loading" && (
+                    <Loader2 className="animate-spin" size={18} aria-hidden="true" />
+                  )}
+                  <span>
+                    {imageStatus === "loading"
+                      ? "圖片載入中"
+                      : "附件圖片無法顯示，請下載原始檔。"}
+                  </span>
+                </span>
+              )}
+            </div>
           ) : previewUrl ? (
             <iframe
               src={previewUrl}

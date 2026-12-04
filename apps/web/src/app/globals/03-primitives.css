@@ -506,6 +506,42 @@ select.input-field {
   border: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
 }
+.announcement-markdown-image {
+  position: relative;
+  display: grid;
+  width: fit-content;
+  min-width: min(12rem, 100%);
+  max-width: 100%;
+  min-height: 6rem;
+  margin: 1.25rem auto;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+.announcement-markdown-image > img {
+  grid-area: 1 / 1;
+  margin: 0;
+  border: 0;
+  border-radius: inherit;
+  box-shadow: none;
+}
+.announcement-markdown-image-state {
+  z-index: 1;
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 6rem;
+  width: 100%;
+  max-width: 100%;
+  padding: 0.75rem;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
 .announcement-markdown table {
   width: 100%;
   border-collapse: collapse;
