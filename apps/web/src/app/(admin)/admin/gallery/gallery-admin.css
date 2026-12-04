@@ -15,7 +15,12 @@
 .gallery-admin-event-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
 .gallery-admin-wide { grid-column: 1 / -1; }
 .gallery-admin-poster { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2rem; }
-.gallery-admin-poster > img { max-width: 240px; height: auto; max-height: 320px; object-fit: contain; }
+.gallery-admin-poster-preview { position: relative; display: grid; place-items: center; width: min(100%, 240px); min-height: 160px; background: var(--bg-surface); }
+.gallery-admin-poster-preview > img { display: block; width: auto; height: auto; max-width: 240px; max-height: 320px; object-fit: contain; }
+.gallery-admin-thumb > img { display: block; width: 100%; height: 180px; object-fit: contain; background: var(--bg-surface); }
+.gallery-admin-image--hidden { visibility: hidden; }
+.gallery-admin-image-status { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.75rem; color: var(--text-secondary); background: var(--bg-surface); text-align: center; pointer-events: none; }
+.gallery-admin-image-status.is-error { color: var(--danger); }
 .gallery-admin-poster > div > label:not(.btn) { margin-block: 1rem; }
 .gallery-admin label.gallery-admin-file { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; overflow: hidden; cursor: pointer; }
 .gallery-admin-file input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
@@ -30,8 +35,7 @@
 .gallery-admin-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
 .gallery-admin-photo { min-width: 0; display: grid; align-content: start; gap: 0.75rem; }
 .gallery-admin-thumb { position: relative; }
-.gallery-admin-thumb > img { display: block; width: 100%; height: 180px; object-fit: contain; background: var(--bg-surface); }
-.gallery-admin-thumb > label { position: absolute; top: 0.5rem; left: 0.5rem; padding: 0.5rem; background: var(--bg-surface); }
+.gallery-admin-thumb > label { position: absolute; z-index: 2; top: 0.5rem; left: 0.5rem; padding: 0.5rem; background: var(--bg-surface); }
 .gallery-admin-photo-actions { display: flex; gap: 0.5rem; align-items: center; }
 .gallery-admin-photo-actions > label { display: flex; align-items: center; gap: 0.5rem; margin-right: auto; min-height: 44px; }
 .gallery-admin-photo-actions > button { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 8px; color: var(--text-primary); background: var(--bg-surface); }

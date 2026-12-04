@@ -3,7 +3,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ExternalLink, ImagePlus, Plus, Save, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ExternalLink,
+  ImageOff,
+  ImagePlus,
+  LoaderCircle,
+  Plus,
+  Save,
+  Trash2,
+} from "lucide-react";
 import { siteApi } from "@/lib/api";
 import { usePermissions } from "@/hooks/usePermissions";
 import { uploadUrl } from "@/lib/config";
@@ -24,6 +34,7 @@ export default function GalleryAdminPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [imageStates, setImageStates] = useState<Partial<Record<string, "loaded" | "error">>>({});
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -33,6 +44,9 @@ export default function GalleryAdminPage() {
   const photographers = [...new Set(events.flatMap((event) => [
     event.photographer, ...event.photos.map((photo) => photo.photographer),
   ]).filter((value): value is string => Boolean(value)))];
+  const setImageStatus = (src: string, status: "loaded" | "error") => {
+    setImageStates((current) => ({ ...current, [src]: status }));
+  };
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -180,7 +194,36 @@ export default function GalleryAdminPage() {
               ...item, keyVisual: item.keyVisual ? { ...item.keyVisual, photographer: event.target.value || undefined } : undefined,
             }))} /></label><button type="button" className="btn btn-ghost" onClick={() => updateEvent(activeId, (item) => ({ ...item, keyVisual: undefined }))}>移除主視覺</button></>}
           </div>
-          {active.keyVisual && <Image src={uploadUrl(active.keyVisual.src)} alt={active.keyVisual.alt} width={active.keyVisual.width} height={active.keyVisual.height} sizes="240px" />}
+          {active.keyVisual && (() => {
+            const src = uploadUrl(active.keyVisual.src);
+            const imageStatus = src ? imageStates[src] ?? "loading" : "error";
+            return (
+              <div className="gallery-admin-poster-preview" aria-busy={imageStatus === "loading"}>
+                <Image
+                  src={src}
+                  alt={imageStatus === "loaded" ? active.keyVisual.alt : ""}
+                  width={active.keyVisual.width}
+                  height={active.keyVisual.height}
+                  sizes="240px"
+                  className={imageStatus === "loaded" ? "" : "gallery-admin-image--hidden"}
+                  onLoad={() => setImageStatus(src, "loaded")}
+                  onError={() => setImageStatus(src, "error")}
+                />
+                {imageStatus !== "loaded" && (
+                  <span
+                    role="status"
+                    aria-live="polite"
+                    className={`gallery-admin-image-status${imageStatus === "error" ? " is-error" : ""}`}
+                  >
+                    {imageStatus === "loading"
+                      ? <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />
+                      : <ImageOff size={20} aria-hidden="true" />}
+                    <span>{imageStatus === "loading" ? "正在載入圖片" : "圖片無法載入"}</span>
+                  </span>
+                )}
+              </div>
+            );
+          })()}
         </section>
         <section aria-labelledby="gallery-photos-title">
           <div className="gallery-admin-photo-heading"><h2 id="gallery-photos-title">活動照片 <span>{active.photos.length}</span></h2>
@@ -199,24 +242,52 @@ export default function GalleryAdminPage() {
           {active.photographer && <p className="gallery-admin-default-credit">活動預設攝影師：{active.photographer}</p>}
           {active.photos.length > 0 && <label className="gallery-admin-select-all"><input type="checkbox" checked={selected.size === active.photos.length} onChange={(event) => setSelected(event.target.checked ? new Set(active.photos.map((photo) => photo.id)) : new Set())} />全選照片</label>}
           <div className="gallery-admin-photos">
-            {active.photos.map((photo, index) => <article key={photo.id} className="gallery-admin-photo">
-              <div className="gallery-admin-thumb"><Image src={uploadUrl(photo.src)} alt={photo.alt || active.title + "活動照片"} width={photo.width} height={photo.height} sizes="(max-width: 767px) 90vw, 300px" />
-                <label><input type="checkbox" aria-label={"選取照片 " + (index + 1)} checked={selected.has(photo.id)} onChange={(event) => setSelected((current) => {
-                  const next = new Set(current); if (event.target.checked) next.add(photo.id); else next.delete(photo.id); return next;
-                })} /></label>
-              </div>
-              <label>照片說明<input value={photo.caption} maxLength={500} onChange={(event) => updatePhoto(photo.id, { caption: event.target.value, alt: event.target.value || active.title + "活動照片" })} /></label>
-              <label>攝影師<input list="gallery-photographers" value={photo.photographer ?? ""} placeholder={active.photographer || "未署名"} onChange={(event) => updatePhoto(photo.id, { photographer: event.target.value || undefined })} /></label>
-              <div className="gallery-admin-photo-actions">
-                <label><input type="checkbox" checked={photo.featured} onChange={(event) => updatePhoto(photo.id, { featured: event.target.checked })} />精選</label>
-                <button type="button" aria-label={"照片 " + (index + 1) + "往前"} disabled={index === 0} onClick={() => movePhoto(index, -1)}><ArrowUp size={17} /></button>
-                <button type="button" aria-label={"照片 " + (index + 1) + "往後"} disabled={index === active.photos.length - 1} onClick={() => movePhoto(index, 1)}><ArrowDown size={17} /></button>
-                <button type="button" aria-label={"移除照片 " + (index + 1)} onClick={() => {
-                  updateEvent(activeId, (event) => ({ ...event, photos: event.photos.filter((item) => item.id !== photo.id) }));
-                  setSelected((current) => { const next = new Set(current); next.delete(photo.id); return next; });
-                }}><Trash2 size={17} /></button>
-              </div>
-            </article>)}
+            {active.photos.map((photo, index) => {
+              const src = uploadUrl(photo.src);
+              const imageStatus = src ? imageStates[src] ?? "loading" : "error";
+              return (
+                <article key={photo.id} className="gallery-admin-photo">
+                  <div className="gallery-admin-thumb" aria-busy={imageStatus === "loading"}>
+                    <Image
+                      src={src}
+                      alt={imageStatus === "loaded" ? photo.alt || active.title + "活動照片" : ""}
+                      width={photo.width}
+                      height={photo.height}
+                      sizes="(max-width: 767px) 90vw, 300px"
+                      className={imageStatus === "loaded" ? "" : "gallery-admin-image--hidden"}
+                      onLoad={() => setImageStatus(src, "loaded")}
+                      onError={() => setImageStatus(src, "error")}
+                    />
+                    {imageStatus !== "loaded" && (
+                      <span
+                        role="status"
+                        aria-live="polite"
+                        className={`gallery-admin-image-status${imageStatus === "error" ? " is-error" : ""}`}
+                      >
+                        {imageStatus === "loading"
+                          ? <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />
+                          : <ImageOff size={20} aria-hidden="true" />}
+                        <span>{imageStatus === "loading" ? "正在載入圖片" : "圖片無法載入"}</span>
+                      </span>
+                    )}
+                    <label><input type="checkbox" aria-label={"選取照片 " + (index + 1)} checked={selected.has(photo.id)} onChange={(event) => setSelected((current) => {
+                      const next = new Set(current); if (event.target.checked) next.add(photo.id); else next.delete(photo.id); return next;
+                    })} /></label>
+                  </div>
+                  <label>照片說明<input value={photo.caption} maxLength={500} onChange={(event) => updatePhoto(photo.id, { caption: event.target.value, alt: event.target.value || active.title + "活動照片" })} /></label>
+                  <label>攝影師<input list="gallery-photographers" value={photo.photographer ?? ""} placeholder={active.photographer || "未署名"} onChange={(event) => updatePhoto(photo.id, { photographer: event.target.value || undefined })} /></label>
+                  <div className="gallery-admin-photo-actions">
+                    <label><input type="checkbox" checked={photo.featured} onChange={(event) => updatePhoto(photo.id, { featured: event.target.checked })} />精選</label>
+                    <button type="button" aria-label={"照片 " + (index + 1) + "往前"} disabled={index === 0} onClick={() => movePhoto(index, -1)}><ArrowUp size={17} /></button>
+                    <button type="button" aria-label={"照片 " + (index + 1) + "往後"} disabled={index === active.photos.length - 1} onClick={() => movePhoto(index, 1)}><ArrowDown size={17} /></button>
+                    <button type="button" aria-label={"移除照片 " + (index + 1)} onClick={() => {
+                      updateEvent(activeId, (event) => ({ ...event, photos: event.photos.filter((item) => item.id !== photo.id) }));
+                      setSelected((current) => { const next = new Set(current); next.delete(photo.id); return next; });
+                    }}><Trash2 size={17} /></button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
           {active.photos.length === 0 && <p>尚未加入照片。</p>}
         </section>
