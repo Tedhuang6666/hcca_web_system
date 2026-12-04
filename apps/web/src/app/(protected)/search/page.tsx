@@ -12,10 +12,30 @@ import TabBar from "@/components/ui/TabBar";
 
 type Kind = "all" | "document" | "regulation" | "announcement";
 
-const KIND_META: Record<Exclude<Kind, "all">, { label: string; Icon: React.ComponentType<{ size: number; "aria-hidden"?: boolean }>; color: string }> = {
-  document:     { label: "公文", Icon: FileText,  color: "var(--primary-text)" },
-  regulation:   { label: "法規", Icon: Scale,     color: "var(--warning)" },
-  announcement: { label: "公告", Icon: Megaphone, color: "var(--info, var(--primary))" },
+const KIND_META: Record<Exclude<Kind, "all">, {
+  label: string;
+  Icon: React.ComponentType<{ size: number; "aria-hidden"?: boolean }>;
+  iconClass: string;
+  badgeClass: string;
+}> = {
+  document: {
+    label: "公文",
+    Icon: FileText,
+    iconClass: "text-[var(--primary-text)]",
+    badgeClass: "border-[var(--border)] bg-[var(--primary-dim)] text-[var(--primary-text)]",
+  },
+  regulation: {
+    label: "法規",
+    Icon: Scale,
+    iconClass: "text-[var(--warning)]",
+    badgeClass: "border-[var(--warning-border)] bg-[var(--warning-dim)] text-[var(--warning)]",
+  },
+  announcement: {
+    label: "公告",
+    Icon: Megaphone,
+    iconClass: "text-[var(--info)]",
+    badgeClass: "border-[var(--info-border)] bg-[var(--info-dim)] text-[var(--info)]",
+  },
 };
 
 const TABS: { key: Kind; label: string }[] = [
@@ -74,11 +94,14 @@ function SearchInner() {
   }, [results]);
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold" style={{ color: "var(--text-primary)" }}>
+    <div className="mx-auto w-full max-w-5xl space-y-6">
+      <div className="space-y-2">
+        <h1 className="text-2xl font-semibold tracking-tight text-fg-primary sm:text-3xl">
           全域搜尋
         </h1>
+        <p className="max-w-2xl text-sm leading-6 text-fg-muted">
+          一次搜尋公文、法規與公告，選擇分類可快速縮小結果範圍。
+        </p>
       </div>
 
       <form
@@ -86,19 +109,29 @@ function SearchInner() {
           e.preventDefault();
           setActiveQ(q);
         }}
-        className="card p-3 flex gap-2 items-center"
+        className="card flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:p-4"
       >
-        <SearchIcon size={16} aria-hidden style={{ color: "var(--text-muted)" }} />
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="輸入關鍵字…例如「會議紀錄」「人事 2026」"
-          className="input flex-1"
-          aria-label="全域搜尋"
-          autoFocus
-        />
-        <button type="submit" className="btn btn-primary" disabled={!q.trim() || loading}>
+        <div className="relative min-w-0 flex-1">
+          <SearchIcon
+            size={18}
+            aria-hidden
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-muted"
+          />
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="輸入關鍵字…例如「會議紀錄」「人事 2026」"
+            className="input min-h-11 w-full pl-10"
+            aria-label="全域搜尋"
+            autoFocus
+          />
+        </div>
+        <button
+          type="submit"
+          className="btn btn-primary min-h-11 w-full px-5 sm:w-auto"
+          disabled={!q.trim() || loading}
+        >
           {loading ? "搜尋中…" : "搜尋"}
         </button>
       </form>
@@ -123,9 +156,14 @@ function SearchInner() {
         {loading ? (
           <ListPageSkeleton rows={5} showHeader={false} showFilters={false} />
         ) : !searched ? (
-          <div className="py-16 text-center" style={{ color: "var(--text-muted)" }}>
-            <SearchIcon size={36} aria-hidden style={{ color: "var(--text-disabled)" }} className="mx-auto mb-3" />
-            <p className="text-sm">輸入關鍵字開始搜尋</p>
+          <div className="card flex flex-col items-center gap-3 px-4 py-12 text-center sm:py-16">
+            <span className="grid size-12 place-items-center rounded-full bg-[var(--bg-hover)]">
+              <SearchIcon size={22} aria-hidden className="text-fg-disabled" />
+            </span>
+            <div className="space-y-1">
+              <h2 className="text-base font-semibold text-fg-primary">準備好開始搜尋了嗎？</h2>
+              <p className="text-sm text-fg-muted">輸入關鍵字，即可查找校內公文、法規與公告。</p>
+            </div>
           </div>
         ) : filtered.length === 0 ? (
           <SmartEmptyState
@@ -139,41 +177,32 @@ function SearchInner() {
             {filtered.map((r) => {
               const meta = KIND_META[r.kind as Exclude<Kind, "all">];
               const Icon = meta?.Icon ?? FileText;
-              const color = meta?.color ?? "var(--text-muted)";
               return (
                 <li key={`${r.kind}-${r.id}`}>
                   <Link
                     href={r.href}
-                    className="card card-hover flex items-start gap-3 p-4"
-                    style={{ textDecoration: "none" }}
+                    className="card card-hover group flex items-start gap-3 p-3 text-inherit no-underline sm:gap-4 sm:p-4"
                   >
                     <span
-                      className="flex-shrink-0 rounded-lg p-2"
-                      style={{ background: "var(--bg-elevated)", color }}
+                      className={`grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--bg-hover)] ${meta?.iconClass ?? "text-fg-muted"}`}
                     >
                       <Icon size={16} aria-hidden />
                     </span>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-sm font-semibold truncate" style={{ color: "var(--text-primary)" }}>
+                    <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="break-words text-sm font-semibold text-fg-primary group-hover:text-accent-text">
                           {r.title}
                         </h3>
-                        {meta && (
-                          <span
-                            className="text-xs font-medium px-1.5 py-0.5 rounded"
-                            style={{ color, background: `color-mix(in srgb, ${color} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 20%, transparent)` }}
-                          >
-                            {meta.label}
-                          </span>
+                        {r.summary && (
+                          <p className="mt-1 line-clamp-2 break-words text-xs leading-5 text-fg-muted">
+                            {r.summary}
+                          </p>
                         )}
                       </div>
-                      {r.summary && (
-                        <p
-                          className="text-xs mt-1 line-clamp-2"
-                          style={{ color: "var(--text-muted)" }}
-                        >
-                          {r.summary}
-                        </p>
+                      {meta && (
+                        <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-medium ${meta.badgeClass}`}>
+                          {meta.label}
+                        </span>
                       )}
                     </div>
                   </Link>
