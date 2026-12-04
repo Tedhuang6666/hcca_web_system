@@ -74,9 +74,9 @@
   --success:        #20724d; /* 與登入區一致；作為狀態文字在淺底達 AA */
   --success-dim:    #f0faf5;
   --success-border: #a7d4bb;
-  --warning:        #856518; /* 金色 #c9a84c 作狀態文字僅約 2.1:1 */
-  --warning-dim:    #faf4e4;
-  --warning-border: #e8d49c;
+  --warning:        var(--semantic-warning-light-text); /* 金色 #c9a84c 作狀態文字僅約 2.1:1 */
+  --warning-dim:    var(--semantic-warning-light-bg);
+  --warning-border: var(--semantic-warning-light-border);
   --danger:         #b83a30; /* WCAG AA：作為文字色於 --bg-base 上達 5.4:1，白字於按鈕上 5.7:1 */
   --danger-dim:     #fef2f2;
   --danger-border:  #f5b8b4;
@@ -168,9 +168,9 @@
   --success:        #5aad7f;
   --success-dim:    rgba(90,173,127,0.10);
   --success-border: rgba(90,173,127,0.25);
-  --warning:        #c9a84c;
-  --warning-dim:    rgba(201,168,76,0.10);
-  --warning-border: rgba(201,168,76,0.28);
+  --warning:        var(--semantic-warning-public-dark-text);
+  --warning-dim:    var(--semantic-warning-dark-bg);
+  --warning-border: var(--semantic-warning-dark-border);
   --danger:         #e06460;
   --danger-dim:     rgba(224,100,96,0.10);
   --danger-border:  rgba(224,100,96,0.28);

@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./globals/01-prelude.css";
+@import "./globals/00-semantic-tokens.css";
 @import "./globals/02-theme-public.css";
 @import "./globals/03-primitives.css";
 @import "./globals/04-motion.css";

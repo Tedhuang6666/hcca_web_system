@@ -1,0 +1,10 @@
+:root {
+  --semantic-warning-light-text: #856518;
+  --semantic-warning-light-bg: #faf4e4;
+  --semantic-warning-light-border: #e8d49c;
+
+  --semantic-warning-public-dark-text: #c9a84c;
+  --semantic-warning-protected-dark-text: #d4b45e;
+  --semantic-warning-dark-bg: rgba(201, 168, 76, 0.1);
+  --semantic-warning-dark-border: rgba(201, 168, 76, 0.28);
+}

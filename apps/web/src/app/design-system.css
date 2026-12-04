@@ -37,9 +37,9 @@
   --success: #20724d;
   --success-dim: #e9f5ef;
   --success-border: #acd3bd;
-  --warning: #856518;
-  --warning-dim: #faf4e4;
-  --warning-border: #e8d49c;
+  --warning: var(--semantic-warning-light-text);
+  --warning-dim: var(--semantic-warning-light-bg);
+  --warning-border: var(--semantic-warning-light-border);
   --danger: #b83a30;
   --danger-dim: #fef2f2;
   --danger-border: #f5b8b4;
@@ -101,9 +101,9 @@
   --success: #72bd91;
   --success-dim: #1d362a;
   --success-border: #38654c;
-  --warning: #d4b45e;
-  --warning-dim: rgba(201, 168, 76, 0.1);
-  --warning-border: rgba(201, 168, 76, 0.28);
+  --warning: var(--semantic-warning-protected-dark-text);
+  --warning-dim: var(--semantic-warning-dark-bg);
+  --warning-border: var(--semantic-warning-dark-border);
   --danger: #e06460;
   --danger-dim: rgba(224, 100, 96, 0.1);
   --danger-border: rgba(224, 100, 96, 0.28);
