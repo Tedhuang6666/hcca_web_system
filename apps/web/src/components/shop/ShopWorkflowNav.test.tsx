@@ -7,7 +7,7 @@ describe("ShopWorkflowNav", () => {
   it("只列出權限允許的步驟", () => {
     const viewer = { manage: false, confirm: false, report: false };
     expect(shopWorkflowSteps("council", viewer).map((step) => step.key))
-      .toEqual(["orders", "summary", "quantities", "distribution", "analytics"]);
+      .toEqual(["orders", "summary", "quantities", "analytics"]);
     expect(shopWorkflowSteps("admin", viewer)).toEqual([]);
     expect(shopWorkflowSteps("council", { ...viewer, report: true }).map((step) => step.key)).toContain("daily");
   });

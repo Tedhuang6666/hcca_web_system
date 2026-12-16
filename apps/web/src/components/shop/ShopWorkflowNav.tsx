@@ -38,7 +38,6 @@ export const SHOP_WORKFLOW_STAGES: { label: string; steps: Step[] }[] = [
     label: "總額與報表",
     steps: [
       { page: "council", key: "quantities", label: "商品總量", need: "view" },
-      { page: "council", key: "distribution", label: "分貨統計", need: "view" },
       { page: "council", key: "analytics", label: "銷售分析", need: "view" },
       { page: "council", key: "profit", label: "盈利與備貨", need: "manage" },
       { page: "admin", key: "stats", label: "進階訂購統計", need: "manage" },

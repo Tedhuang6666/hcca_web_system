@@ -26,11 +26,19 @@ type OrderQuantityFilters = {
   class_id?: string;
   category_id?: string;
   product_id?: string;
+  product_ids?: string[];
   is_paid?: string;
   status?: string;
   date_from?: string;
   date_to?: string;
 };
+
+function appendQueryFilters(query: URLSearchParams, filters: object) {
+  Object.entries(filters).forEach(([key, value]) => {
+    if (Array.isArray(value)) value.forEach((item) => query.append(key, item));
+    else if (typeof value === "string" && value) query.set(key, value);
+  });
+}
 
 // ── 商店 ──────────────────────────────────────────────────────────────────────
 
@@ -170,6 +178,7 @@ export const shopApi = {
   orderSummary: (params: {
     group_by: "class" | "grade" | "user";
     product_id?: string;
+    product_ids?: string[];
     category_id?: string;
     grade?: string;
     class_id?: string;
@@ -180,16 +189,12 @@ export const shopApi = {
     date_to?: string;
   }) => {
     const p = new URLSearchParams();
-    Object.entries(params).forEach(([key, value]) => {
-      if (value) p.set(key, value);
-    });
+    appendQueryFilters(p, params);
     return get<OrderSummaryOut>(`/shop/orders/summary?${p.toString()}`);
   },
   purchaseDetails: (params?: OrderQuantityFilters & { user_id?: string }) => {
     const query = new URLSearchParams();
-    Object.entries(params ?? {}).forEach(([key, value]) => {
-      if (value) query.set(key, value);
-    });
+    appendQueryFilters(query, params ?? {});
     const qs = query.toString();
     return get<OrderPurchaseDetailRow[]>(`/shop/orders/purchase-details${qs ? `?${qs}` : ""}`);
   },
@@ -343,9 +348,7 @@ export const shopApi = {
   // 班聯數量彙總
   orderQuantities: (params?: OrderQuantityFilters & { user_id?: string }) => {
     const query = new URLSearchParams();
-    Object.entries(params ?? {}).forEach(([key, value]) => {
-      if (value) query.set(key, value);
-    });
+    appendQueryFilters(query, params ?? {});
     const qs = query.toString();
     return get<OrderQuantityRow[]>(`/shop/orders/quantities${qs ? `?${qs}` : ""}`);
   },
@@ -359,9 +362,7 @@ export const shopApi = {
   },
   downloadOrderQuantities: async (params?: OrderQuantityFilters) => {
     const query = new URLSearchParams();
-    Object.entries(params ?? {}).forEach(([key, value]) => {
-      if (value) query.set(key, value);
-    });
+    appendQueryFilters(query, params ?? {});
     const qs = query.toString();
     const response = await authFetch(`${BASE}/shop/orders/quantities.xlsx${qs ? `?${qs}` : ""}`, {
       credentials: "include",
@@ -375,9 +376,7 @@ export const shopApi = {
     scope = "全部主題",
   ) => {
     const query = new URLSearchParams({ report_type: reportType, scope });
-    Object.entries(filters ?? {}).forEach(([key, value]) => {
-      if (value) query.set(key, value);
-    });
+    appendQueryFilters(query, filters ?? {});
     const response = await authFetch(
       `${BASE}/shop/orders/print-report.pdf?${query.toString()}`,
       { credentials: "include" },

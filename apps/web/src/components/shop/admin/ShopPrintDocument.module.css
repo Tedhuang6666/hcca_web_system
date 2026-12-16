@@ -106,15 +106,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.distributionTable th,
-.distributionTable td {
-  text-align: left !important;
-}
-
-.distributionTable td:last-child {
-  text-align: right !important;
-}
-
 .classSheet + .classSheet {
   margin-top: 2rem;
 }

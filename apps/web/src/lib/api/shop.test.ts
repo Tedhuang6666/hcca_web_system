@@ -32,6 +32,18 @@ describe("shop quantity API", () => {
     expect(url.searchParams.get("user_id")).toBe("user-1");
   });
 
+  it("passes multiple selected products as repeated report filters", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("[]", {
+      headers: { "Content-Type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await shopApi.purchaseDetails({ product_ids: ["backpack", "badge"] });
+
+    const url = new URL(String(fetchMock.mock.calls[0][0]), "http://localhost");
+    expect(url.searchParams.getAll("product_ids")).toEqual(["backpack", "badge"]);
+  });
+
   it("總數確認單傳遞所選班級或全部班級，並保留後端錯誤", async () => {
     const fetchMock = vi.fn().mockImplementation(async () => new Response("pdf"));
     vi.stubGlobal("fetch", fetchMock);

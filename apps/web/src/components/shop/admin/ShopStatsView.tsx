@@ -23,7 +23,7 @@ export default function StatsView() {
   const [products, setProducts] = useState<ProductOut[]>([]);
   const [classes, setClasses] = useState<SchoolClassListItem[]>([]);
   const [userOptions, setUserOptions] = useState<{ id: string; label: string }[]>([]);
-  const [productId, setProductId] = useState("");
+  const [productIds, setProductIds] = useState<string[]>([]);
   const [grade, setGrade] = useState("");
   const [classId, setClassId] = useState("");
   const [userId, setUserId] = useState("");
@@ -69,7 +69,7 @@ export default function StatsView() {
     shopApi.orderSummary({
       group_by: groupBy,
       category_id: categoryId,
-      product_id: productId,
+      product_ids: productIds,
       grade,
       class_id: classId,
       user_id: userId.trim(),
@@ -86,7 +86,7 @@ export default function StatsView() {
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [categoryId, classId, dateFrom, dateTo, grade, groupBy, paid, productId, statusFilter, userId, retryKey]);
+  }, [categoryId, classId, dateFrom, dateTo, grade, groupBy, paid, productIds, statusFilter, userId, retryKey]);
 
   const groupOptions = [
     ["class", "依班級"],
@@ -101,7 +101,7 @@ export default function StatsView() {
   );
   const resetFilters = () => {
     setCategoryId("");
-    setProductId("");
+    setProductIds([]);
     setGrade("");
     setClassId("");
     setUserId("");
@@ -111,11 +111,13 @@ export default function StatsView() {
     setDateTo("");
   };
   const hasAdvancedFilters = Boolean(
-    categoryId || productId || grade || classId || userId || paid || statusFilter || dateFrom || dateTo
+    categoryId || productIds.length || grade || classId || userId || paid || statusFilter || dateFrom || dateTo
   );
   const scopeLabels = [
     categories.find((category) => category.id === categoryId)?.name || "全部主題",
-    products.find((product) => product.id === productId)?.name,
+    productIds.length === 0 ? "全部商品" : products
+      .filter((product) => productIds.includes(product.id))
+      .map((product) => product.name).join("、"),
     grade && `${grade} 年級`,
     classes.find((schoolClass) => schoolClass.id === classId)?.label,
     userOptions.find((user) => user.id === userId)?.label,
@@ -125,7 +127,7 @@ export default function StatsView() {
   ].filter(Boolean);
   const printFilters = useMemo<ShopPurchaseReportFilters>(() => ({
     category_id: categoryId || undefined,
-    product_id: productId || undefined,
+    product_ids: productIds.length ? productIds : undefined,
     grade: grade || undefined,
     class_id: classId || undefined,
     user_id: userId.trim() || undefined,
@@ -133,14 +135,14 @@ export default function StatsView() {
     is_paid: paid || undefined,
     date_from: dateFrom ? new Date(`${dateFrom}T00:00:00+08:00`).toISOString() : undefined,
     date_to: dateTo ? new Date(`${dateTo}T23:59:59+08:00`).toISOString() : undefined,
-  }), [categoryId, classId, dateFrom, dateTo, grade, paid, productId, statusFilter, userId]);
+  }), [categoryId, classId, dateFrom, dateTo, grade, paid, productIds, statusFilter, userId]);
 
   return (
     <div className="space-y-4">
       <div className="card p-4 space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="商品主題">
-            <select className="input min-h-11 w-full min-w-0" value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setProductId(""); }}>
+            <select className="input min-h-11 w-full min-w-0" value={categoryId} onChange={(event) => { setCategoryId(event.target.value); setProductIds([]); }}>
               <option value="">全部主題</option>
               {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
             </select>
@@ -168,15 +170,27 @@ export default function StatsView() {
         </div>}
         {advancedOpen && (
           <div id="shop-stats-filters" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Field label="商品">
-              <select value={productId} onChange={(e) => setProductId(e.target.value)} className="input min-h-11 w-full min-w-0">
-                <option value="">全部商品</option>
+            <fieldset className="min-w-0 space-y-2">
+              <legend className="mb-1 text-sm font-medium text-fg-primary!">商品</legend>
+              <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
                 {products.filter((product) => {
                   const productCategoryId = product.category_id ?? series.find((item) => item.id === product.series_id)?.category_id;
                   return !categoryId || productCategoryId === categoryId;
-                }).map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
-              </select>
-            </Field>
+                }).map((product) => (
+                  <label key={product.id} className="flex min-h-10 items-center gap-2 text-sm text-fg-primary!">
+                    <input
+                      type="checkbox"
+                      checked={productIds.includes(product.id)}
+                      onChange={(event) => setProductIds((current) => event.target.checked
+                        ? [...current, product.id]
+                        : current.filter((id) => id !== product.id))}
+                    />
+                    <span>{product.name}</span>
+                  </label>
+                ))}
+              </div>
+              {productIds.length > 0 && <MiniBtn onClick={() => setProductIds([])}>清除商品</MiniBtn>}
+            </fieldset>
             <Field label="年級">
               <select value={grade} onChange={(e) => { setGrade(e.target.value); setClassId(""); }} className="input min-h-11 w-full min-w-0">
                 <option value="">全部年級</option>

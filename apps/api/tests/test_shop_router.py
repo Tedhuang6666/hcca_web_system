@@ -3721,6 +3721,54 @@ async def test_order_summary_with_permission_groups_by_class(
     assert resp.json()["total_amount"] == 300
 
 
+async def test_order_reports_filter_one_or_multiple_products(
+    db_session, member_user, authed_client_factory
+) -> None:
+    await _grant_permission(db_session, member_user, "shop:view_all")
+    selected_product = await _make_active_product(db_session, member_user, price=10)
+    second_product = await _make_active_product(db_session, member_user, price=5)
+    omitted_product = await _make_active_product(db_session, member_user, price=2)
+    buyer = await _bare_user(db_session)
+    order = await _seed_order(db_session, buyer, total_price=17)
+    db_session.add_all(
+        [
+            OrderItem(order_id=order.id, product_id=selected_product.id, quantity=2, unit_price=10),
+            OrderItem(order_id=order.id, product_id=second_product.id, quantity=1, unit_price=5),
+            OrderItem(order_id=order.id, product_id=omitted_product.id, quantity=1, unit_price=2),
+        ]
+    )
+    await db_session.flush()
+    client = authed_client_factory(member_user)
+    selected_ids = [str(selected_product.id), str(second_product.id)]
+
+    summary = await client.get(
+        "/shop/orders/summary",
+        params=[("group_by", "class"), *(("product_ids", item) for item in selected_ids)],
+    )
+    assert summary.status_code == 200
+    assert summary.json()["rows"][0]["item_count"] == 3
+    assert summary.json()["total_amount"] == 25
+
+    details = await client.get(
+        "/shop/orders/purchase-details", params=[("product_ids", item) for item in selected_ids]
+    )
+    assert details.status_code == 200
+    assert {row["product_id"] for row in details.json()} == set(selected_ids)
+
+    quantities = await client.get(
+        "/shop/orders/quantities", params=[("product_ids", item) for item in selected_ids]
+    )
+    assert quantities.status_code == 200
+    assert {row["product_id"] for row in quantities.json()} == set(selected_ids)
+
+    single = await client.get(
+        "/shop/orders/print-report.pdf",
+        params={"report_type": "class-sheet", "product_ids": str(selected_product.id)},
+    )
+    assert single.status_code == 200
+    assert single.content.startswith(b"%PDF-")
+
+
 @pytest.mark.parametrize(
     "report_type", ["classes", "people", "class-sheet", "class-totals", "council"]
 )

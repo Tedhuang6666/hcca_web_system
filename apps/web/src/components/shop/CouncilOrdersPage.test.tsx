@@ -101,13 +101,6 @@ it("依商品總量目前篩選下載統計詳情，下載失敗可重試", asyn
   await waitFor(() => expect(api.downloadOrderQuantities).toHaveBeenCalledTimes(2));
 });
 
-it("班聯工作區可開啟分貨統計頁籤", async () => {
-  await openPage();
-  switchTask("分貨統計");
-  expect(await screen.findByText("目前沒有符合篩選的訂購數量。" )).toBeVisible();
-  expect(api.orderDistribution).toHaveBeenCalledWith({});
-});
-
 it("只有商品管理者能看到包含成本的 Excel 下載", async () => {
   access.isAdmin = false;
   access.permissions = new Set(["shop:view_all"]);

@@ -191,6 +191,7 @@ async def export_quantity_excel(
     class_id: uuid.UUID | None = None,
     category_id: uuid.UUID | None = None,
     product_id: uuid.UUID | None = None,
+    product_ids: list[uuid.UUID] | None = None,
     is_paid: bool | None = None,
     status: OrderStatus | None = None,
     date_from: datetime | None = None,
@@ -202,6 +203,7 @@ async def export_quantity_excel(
         class_id=class_id,
         category_id=category_id,
         product_id=product_id,
+        product_ids=product_ids,
         is_paid=is_paid,
         status=status,
         date_from=date_from,
@@ -211,7 +213,10 @@ async def export_quantity_excel(
         item.product_id
         for order in orders
         for item in order.items
-        if (product_id is None or item.product_id == product_id)
+        if (
+            (not product_ids and (product_id is None or item.product_id == product_id))
+            or (product_ids and item.product_id in product_ids)
+        )
         and (
             category_id is None
             or category_id
@@ -235,7 +240,9 @@ async def export_quantity_excel(
             )
         )
     )
-    if product_id is not None:
+    if product_ids:
+        query = query.where(Product.id.in_(product_ids))
+    elif product_id is not None:
         query = query.where(Product.id == product_id)
     if category_id is not None:
         query = query.where(_product_category_filter(category_id))

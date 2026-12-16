@@ -57724,6 +57724,7 @@ export interface operations {
                 scope?: string;
                 category_id?: string | null;
                 product_id?: string | null;
+                product_ids?: string[] | null;
                 grade?: number | null;
                 class_id?: string | null;
                 user_id?: string | null;
@@ -57763,6 +57764,7 @@ export interface operations {
             query?: {
                 category_id?: string | null;
                 product_id?: string | null;
+                product_ids?: string[] | null;
                 grade?: number | null;
                 class_id?: string | null;
                 user_id?: string | null;
@@ -57804,6 +57806,7 @@ export interface operations {
                 class_id?: string | null;
                 category_id?: string | null;
                 product_id?: string | null;
+                product_ids?: string[] | null;
                 user_id?: string | null;
                 is_paid?: boolean | null;
                 status?: components["schemas"]["OrderStatus"] | null;
@@ -57843,6 +57846,7 @@ export interface operations {
                 class_id?: string | null;
                 category_id?: string | null;
                 product_id?: string | null;
+                product_ids?: string[] | null;
                 is_paid?: boolean | null;
                 status?: components["schemas"]["OrderStatus"] | null;
                 date_from?: string | null;
@@ -57996,6 +58000,7 @@ export interface operations {
             query?: {
                 group_by?: string;
                 product_id?: string | null;
+                product_ids?: string[] | null;
                 category_id?: string | null;
                 grade?: number | null;
                 class_id?: string | null;

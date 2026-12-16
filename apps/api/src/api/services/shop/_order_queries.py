@@ -233,6 +233,7 @@ async def order_summary(
     *,
     group_by: str,
     product_id: uuid.UUID | None = None,
+    product_ids: list[uuid.UUID] | None = None,
     category_id: uuid.UUID | None = None,
     grade: int | None = None,
     class_id: uuid.UUID | None = None,
@@ -256,7 +257,9 @@ async def order_summary(
         q = q.where(Order.status == status)
     else:
         q = q.where(Order.status.notin_([OrderStatus.CANCELLED, OrderStatus.REFUNDED]))
-    if product_id:
+    if product_ids:
+        q = q.where(Order.items.any(OrderItem.product_id.in_(product_ids)))
+    elif product_id:
         q = q.where(Order.items.any(OrderItem.product_id == product_id))
     if category_id:
         q = q.where(Order.items.any(OrderItem.product.has(_product_category_filter(category_id))))
@@ -309,7 +312,10 @@ async def order_summary(
         matched_items = [
             item
             for item in order.items
-            if (product_id is None or item.product_id == product_id)
+            if (
+                (not product_ids and (product_id is None or item.product_id == product_id))
+                or (product_ids and item.product_id in product_ids)
+            )
             and (
                 category_id is None
                 or (
@@ -324,10 +330,10 @@ async def order_summary(
                 )
             )
         ]
-        if not matched_items and (product_id is not None or category_id is not None):
+        if not matched_items and (product_id is not None or product_ids or category_id is not None):
             continue
         item_count = sum(item.quantity for item in matched_items)
-        if product_id is None and category_id is None:
+        if product_id is None and not product_ids and category_id is None:
             amount = order.total_price
         else:
             gross = sum(item.quantity * item.unit_price for item in matched_items)
@@ -484,6 +490,7 @@ async def load_quantity_orders(
     class_id: uuid.UUID | None = None,
     category_id: uuid.UUID | None = None,
     product_id: uuid.UUID | None = None,
+    product_ids: list[uuid.UUID] | None = None,
     user_id: uuid.UUID | None = None,
     is_paid: bool | None = None,
     status: OrderStatus | None = None,
@@ -523,7 +530,9 @@ async def load_quantity_orders(
         q = q.where(Order.created_at >= date_from)
     if date_to:
         q = q.where(Order.created_at <= date_to)
-    if product_id:
+    if product_ids:
+        q = q.where(Order.items.any(OrderItem.product_id.in_(product_ids)))
+    elif product_id:
         q = q.where(Order.items.any(OrderItem.product_id == product_id))
     if category_id:
         q = q.where(Order.items.any(OrderItem.product.has(_product_category_filter(category_id))))
@@ -537,6 +546,7 @@ async def order_quantities(
     class_id: uuid.UUID | None = None,
     category_id: uuid.UUID | None = None,
     product_id: uuid.UUID | None = None,
+    product_ids: list[uuid.UUID] | None = None,
     user_id: uuid.UUID | None = None,
     is_paid: bool | None = None,
     status: OrderStatus | None = None,
@@ -550,6 +560,7 @@ async def order_quantities(
         class_id=class_id,
         category_id=category_id,
         product_id=product_id,
+        product_ids=product_ids,
         user_id=user_id,
         is_paid=is_paid,
         status=status,
@@ -561,7 +572,9 @@ async def order_quantities(
     tally: dict[tuple, dict] = {}
     for order in orders:
         for item in order.items:
-            if product_id and item.product_id != product_id:
+            if product_ids and item.product_id not in product_ids:
+                continue
+            if not product_ids and product_id and item.product_id != product_id:
                 continue
             p = item.product
             if p is None:

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import ShopWorkflowNav, { shopWorkflowSteps } from "@/components/shop/ShopWorkflowNav";
 import ProductQuantitySummary from "@/components/shop/ProductQuantitySummary";
-import ShopDistributionView from "@/components/shop/ShopDistributionView";
 import ShopSalesAnalytics from "@/components/shop/ShopSalesAnalytics";
 import ShopProfitAnalysis from "@/components/shop/ShopProfitAnalysis";
 import AdminAssistedOrder from "@/components/shop/AdminAssistedOrder";
@@ -46,7 +45,7 @@ import type {
 } from "@/lib/types";
 
 type Tab = "summary" | "assisted" | "supplements" | "daily" | "receipts"
-  | "quantities" | "distribution" | "orders" | "analytics" | "profit" | "closure";
+  | "quantities" | "orders" | "analytics" | "profit" | "closure";
 type LoadSummaryOptions = StatusRefreshOptions;
 
 const CLOSE_STATUS_CACHE_TTL_MS = 30_000;
@@ -635,7 +634,7 @@ export default function CouncilOrdersPage() {
             else if (tab === "supplements") setSupplementRefresh((value) => value + 1);
             else if (tab === "quantities") void loadQuantities();
             else if (tab === "orders") void loadOrders();
-            else if (tab === "analytics" || tab === "profit" || tab === "distribution") setAnalyticsRefresh((value) => value + 1);
+            else if (tab === "analytics" || tab === "profit") setAnalyticsRefresh((value) => value + 1);
             else setOptionsRetry((value) => value + 1);
           }}
             disabled={(hasOrderFilters && tab !== "analytics" && loading) || mutationBusy} className="btn btn-ghost" aria-label="重新整理">
@@ -812,7 +811,6 @@ export default function CouncilOrdersPage() {
       {reminderStatus && <p role="status" className="text-sm text-success!">{reminderStatus}</p>}
 
       {tab === "profit" && <ShopProfitAnalysis refresh={analyticsRefresh} />}
-      {tab === "distribution" && <ShopDistributionView refreshKey={analyticsRefresh} />}
       {tab === "analytics" && analyticsCategory && <ShopSalesAnalytics key={analyticsCategory.id} refresh={analyticsRefresh} live={canViewAdvancedStats} scope={scopeLabels.join(" · ")} filters={{
         ...(grade ? { grade } : {}), ...(classId ? { class_id: classId } : {}),
         category_id: analyticsCategory.id, ...(analyticsProductId ? { product_id: analyticsProductId } : {}),

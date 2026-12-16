@@ -94,6 +94,7 @@ class _ClassTotalsGroup:
 class _PurchaseFilters(TypedDict):
     category_id: uuid.UUID | None
     product_id: uuid.UUID | None
+    product_ids: list[uuid.UUID] | None
     grade: int | None
     class_id: uuid.UUID | None
     user_id: uuid.UUID | None
@@ -109,6 +110,7 @@ def _purchase_order_query(
 ) -> Select[tuple[Order]]:
     category_id = filters["category_id"]
     product_id = filters["product_id"]
+    product_ids = filters["product_ids"]
     grade = filters["grade"]
     class_id = filters["class_id"]
     user_id = filters["user_id"]
@@ -142,7 +144,9 @@ def _purchase_order_query(
                 )
             )
         )
-    if product_id is not None:
+    if product_ids:
+        statement = statement.where(Order.items.any(OrderItem.product_id.in_(product_ids)))
+    elif product_id is not None:
         statement = statement.where(Order.items.any(OrderItem.product_id == product_id))
     if grade is not None:
         statement = statement.where(Order.school_class.has(grade=grade))
@@ -172,9 +176,14 @@ def _item_matches_scope(
     *,
     category_id: uuid.UUID | None,
     product_id: uuid.UUID | None,
+    product_ids: list[uuid.UUID] | None,
 ) -> bool:
     product = item.product
-    if product is None or (product_id is not None and item.product_id != product_id):
+    if (
+        product is None
+        or (product_ids and item.product_id not in product_ids)
+        or (not product_ids and product_id is not None and item.product_id != product_id)
+    ):
         return False
     return (
         category_id is None
@@ -256,6 +265,7 @@ async def class_sheet_report(
     *,
     category_id: uuid.UUID | None = None,
     product_id: uuid.UUID | None = None,
+    product_ids: list[uuid.UUID] | None = None,
     grade: int | None = None,
     class_id: uuid.UUID | None = None,
     user_id: uuid.UUID | None = None,
@@ -268,6 +278,7 @@ async def class_sheet_report(
         session,
         category_id=category_id,
         product_id=product_id,
+        product_ids=product_ids,
         grade=grade,
         class_id=class_id,
         user_id=user_id,
@@ -302,7 +313,9 @@ async def class_sheet_report(
         matching_items = [
             item
             for item in order.items
-            if _item_matches_scope(item, category_id=category_id, product_id=product_id)
+            if _item_matches_scope(
+                item, category_id=category_id, product_id=product_id, product_ids=product_ids
+            )
         ]
         if not matching_items:
             continue
@@ -385,6 +398,7 @@ async def class_totals_report(
     *,
     category_id: uuid.UUID | None = None,
     product_id: uuid.UUID | None = None,
+    product_ids: list[uuid.UUID] | None = None,
     grade: int | None = None,
     class_id: uuid.UUID | None = None,
     user_id: uuid.UUID | None = None,
@@ -397,6 +411,7 @@ async def class_totals_report(
         session,
         category_id=category_id,
         product_id=product_id,
+        product_ids=product_ids,
         grade=grade,
         class_id=class_id,
         user_id=user_id,
@@ -410,7 +425,9 @@ async def class_totals_report(
     for order in orders:
         school_class = order.school_class
         for item in order.items:
-            if not _item_matches_scope(item, category_id=category_id, product_id=product_id):
+            if not _item_matches_scope(
+                item, category_id=category_id, product_id=product_id, product_ids=product_ids
+            ):
                 continue
             product = item.product
             if product is None:
@@ -480,6 +497,7 @@ async def purchase_details_report(
     *,
     category_id: uuid.UUID | None = None,
     product_id: uuid.UUID | None = None,
+    product_ids: list[uuid.UUID] | None = None,
     grade: int | None = None,
     class_id: uuid.UUID | None = None,
     user_id: uuid.UUID | None = None,
@@ -492,6 +510,7 @@ async def purchase_details_report(
         session,
         category_id=category_id,
         product_id=product_id,
+        product_ids=product_ids,
         grade=grade,
         class_id=class_id,
         user_id=user_id,
@@ -530,7 +549,9 @@ async def purchase_details_report(
             product = item.product
             if product is None:
                 continue
-            if product_id is not None and item.product_id != product_id:
+            if product_ids and item.product_id not in product_ids:
+                continue
+            if not product_ids and product_id is not None and item.product_id != product_id:
                 continue
             if category_id is not None and not (
                 product.category_id == category_id
