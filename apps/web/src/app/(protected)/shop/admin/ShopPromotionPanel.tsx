@@ -8,77 +8,16 @@ import { apiErrorMessage, emailApi, shopApi } from "@/lib/api";
 import ShopTargetPicker, { targetIdentifiers } from "@/components/shop/ShopTargetPicker";
 import { usePermissions } from "@/hooks/usePermissions";
 import { emailDraft } from "@/lib/email-drafts";
-import type {
-  ProductOut,
-  ProductCategoryOut,
-  ProductSeriesOut,
-  ShopDiscountType,
-  ShopPromotionOut,
-} from "@/lib/types";
+import type { ProductOut, ProductCategoryOut, ProductSeriesOut, ShopPromotionOut } from "@/lib/types";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
 import { LoadingState } from "@/components/ui/LoadingState";
-
-type PromotionForm = {
-  target_category_ids: string[];
-  name: string;
-  target_identifiers: string;
-  target_product_ids: string[];
-  product_prices: Record<string, string>;
-  code: string;
-  discount_type: ShopDiscountType | "gift" | "category_free";
-  discount_value: string;
-  gift_quantity: string;
-  min_order_price: string;
-  min_quantity: string;
-  max_uses: string;
-  description: string;
-  is_public: boolean;
-};
-
-const emptyForm: PromotionForm = {
-  target_category_ids: [],
-  name: "",
-  target_identifiers: "",
-  target_product_ids: [],
-  product_prices: {},
-  code: "",
-  discount_type: "percentage",
-  discount_value: "10",
-  gift_quantity: "1",
-  min_order_price: "0",
-  min_quantity: "1",
-  max_uses: "",
-  description: "",
-  is_public: true,
-};
-
-const PRODUCT_STATUS_LABEL: Record<ProductOut["status"], string> = {
-  draft: "尚未上架",
-  testing: "測試中",
-  active: "上架中",
-  sold_out: "售罄",
-  cancelled: "已下架",
-};
-
-async function listAllProducts() {
-  const products: ProductOut[] = [];
-  let offset = 0;
-  while (true) {
-    const page = await shopApi.listProducts({ limit: "100", offset: String(offset) });
-    products.push(...page);
-    if (page.length < 100) return products;
-    offset += page.length;
-  }
-}
-
-function isCategoryFreePromotion(promotion: ShopPromotionOut) {
-  return promotion.discount_type === "percentage" && promotion.discount_value === 100
-    && (promotion.target_products?.length ?? 0) === 0
-    && (promotion.target_category_ids?.length ?? 0) > 0
-    && (promotion.target_users?.length ?? 0) > 0
-    && promotion.code === null && promotion.max_uses === null
-    && promotion.min_order_price === 0 && promotion.min_quantity === 1;
-}
+import {
+  emptyPromotionForm,
+  isCategoryFreePromotion,
+  listAllPromotionProducts,
+  PRODUCT_STATUS_LABEL,
+  type PromotionForm,
+} from "./shopPromotionConfig";
 
 export default function ShopPromotionPanel() {
   const router = useRouter();
@@ -87,7 +26,7 @@ export default function ShopPromotionPanel() {
   const [products, setProducts] = useState<ProductOut[]>([]);
   const [categories, setCategories] = useState<ProductCategoryOut[]>([]);
   const [series, setSeries] = useState<ProductSeriesOut[]>([]);
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(emptyPromotionForm);
   const [editingPromotionId, setEditingPromotionId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -103,7 +42,7 @@ export default function ShopPromotionPanel() {
     try {
       const [promotionRows, productRows, categoryRows, seriesRows] = await Promise.all([
         shopApi.listPromotions(),
-        listAllProducts(),
+        listAllPromotionProducts(),
         shopApi.listCategories(),
         shopApi.listSeries(),
       ]);
@@ -265,7 +204,7 @@ export default function ShopPromotionPanel() {
         toast.success("優惠已建立");
       }
       setEditingPromotionId(null);
-      setForm(emptyForm);
+      setForm(emptyPromotionForm);
       await load();
     } catch (error) {
       toast.error(apiErrorMessage(error, editingPromotionId ? "更新優惠失敗" : "建立優惠失敗"));
@@ -311,7 +250,7 @@ export default function ShopPromotionPanel() {
 
   const cancelEditing = () => {
     setEditingPromotionId(null);
-    setForm(emptyForm);
+    setForm(emptyPromotionForm);
   };
 
   const deactivate = async (promotion: ShopPromotionOut) => {

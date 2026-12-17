@@ -31,39 +31,11 @@ import { EntityModal, NewSeriesModal, ProductFormModal } from "@/components/shop
 import { VariantManager } from "@/components/shop/admin/ShopAdminVariantManager";
 import ShopAdminSortableList from "@/components/shop/admin/ShopAdminSortableList";
 import {
+  createClearAllOrdersAction,
   createShopAdminCatalogActions,
   listAllProducts,
 } from "@/components/shop/admin/ShopAdminCatalogActions";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-const STATUS_LABEL: Record<string, string> = {
-  draft: "草稿", testing: "測試中", active: "上架中", sold_out: "售罄", cancelled: "已下架",
-};
+import { STATUS_LABEL } from "@/components/shop/admin/ShopAdminLabels";
 
 export default function ShopAdminPage() {
   const router = useRouter();
@@ -95,23 +67,11 @@ export default function ShopAdminPage() {
   const [allProducts, setAllProducts] = useState<ProductOut[]>([]);
   const [product, setProduct] = useState<ProductOut | null>(null);
 
-  const clearAllOrders = async () => {
-    setClearingOrders(true);
-    try {
-      const result = await shopApi.clearAllOrders();
-      setClearOrdersOpen(false);
-      setStatsRefreshKey((current) => current + 1);
-      if (result.deleted_order_count > 0) {
-        toast.success(`已清除 ${result.deleted_order_count} 筆訂單，並回補庫存與優惠使用次數`);
-      } else {
-        toast.info("目前沒有商品訂單資料");
-      }
-    } catch (error) {
-      toast.error(apiErrorMessage(error, "清除商品訂購資料失敗"));
-    } finally {
-      setClearingOrders(false);
-    }
-  };
+  const clearAllOrders = createClearAllOrdersAction({
+    setClearingOrders,
+    setClearOrdersOpen,
+    refreshStats: () => setStatsRefreshKey((current) => current + 1),
+  });
 
   const orderLink = (id: string) => {
     const url = new URL("/shop", window.location.origin);

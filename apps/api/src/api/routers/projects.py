@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.core.database import get_db
 from api.core.permission_codes import PermissionCode
 from api.dependencies.auth import get_current_active_user
-from api.models.agency import AgencyEntry
 from api.models.project import Project
 from api.models.user import User
 from api.schemas.project import (
@@ -249,7 +248,7 @@ async def adopt_calendar_entry(
     project_id: uuid.UUID, entry_id: uuid.UUID, db: DbDep, user: CurrentUser
 ) -> ProjectOut:
     project = await _project_for(db, user, project_id)
-    entry = await db.get(AgencyEntry, entry_id)
+    entry = await project_schedule.get_calendar_entry(db, entry_id)
     if entry is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="找不到這筆日程")
     try:

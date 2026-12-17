@@ -26,6 +26,28 @@ class EmailConditionalRule(BaseModel):
     target_value: str = Field(default="", max_length=500)
 
 
+class EmailRecipientVariableInput(BaseModel):
+    user_id: uuid.UUID | None = None
+    email: str | None = Field(default=None, max_length=255)
+    name: str | None = Field(default=None, max_length=100)
+    variables: dict[str, str] = Field(default_factory=dict)
+
+
+class EmailSourceReference(BaseModel):
+    kind: Literal[
+        "survey_responses",
+        "unpaid_orders",
+        "class_representatives",
+        "position_holders",
+        "merchandise_winners",
+        "promotion_targets",
+        "product_category",
+        "document",
+    ]
+    id: uuid.UUID
+    label: str = Field(min_length=1, max_length=200)
+
+
 class EmailTemplatePayload(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=500)

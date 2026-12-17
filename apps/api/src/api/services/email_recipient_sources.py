@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import uuid
 from datetime import datetime
-from typing import Any, Literal
+from typing import Literal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,7 +40,7 @@ def _answer_text(answer: SurveyAnswer | None) -> str:
         return ""
     if answer.answer_text is not None:
         return answer.answer_text
-    value: Any = answer.answer_json
+    value = answer.answer_json
     if isinstance(value, list):
         return "、".join(str(item) for item in value if item is not None)
     if isinstance(value, dict):

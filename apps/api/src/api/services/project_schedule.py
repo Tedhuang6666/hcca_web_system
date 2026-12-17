@@ -148,3 +148,8 @@ async def adopt_calendar_entry(
     )
     await db.flush()
     return project
+
+
+async def get_calendar_entry(db: AsyncSession, entry_id: uuid.UUID) -> AgencyEntry | None:
+    """Load a calendar entry for the project router's existing access checks."""
+    return await db.get(AgencyEntry, entry_id)

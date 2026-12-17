@@ -37,6 +37,10 @@ import type {
   SubmissionCustomField,
 } from "@/lib/types";
 import { mergeFields, toIso, toLocal } from "@/lib/merchandise-submission-editor";
+import {
+  attachSubmissionRecipients,
+  resolveSubmissionEmailRecipients,
+} from "@/components/merchandise-submissions/submissionEmailRecipients";
 
 export default function MerchandiseSubmissionsAdminPage() {
   const searchParams = useSearchParams();
@@ -106,10 +110,7 @@ export default function MerchandiseSubmissionsAdminPage() {
       current.map((submission) => (submission.id === updated.id ? updated : submission)),
     );
   }, []);
-  const current = useMemo(
-    () => items.find((item) => item.id === draft.id),
-    [draft.id, items],
-  );
+  const current = items.find((item) => item.id === draft.id);
   const filteredSubmissions = useMemo(() => {
     const query = reviewUserQuery.trim().toLocaleLowerCase("zh-TW");
     return submissions.filter((submission) => {
@@ -128,37 +129,16 @@ export default function MerchandiseSubmissionsAdminPage() {
   const emailFilteredSubmitters = async () => {
     setEmailing(true);
     try {
-      const isWinnerList = reviewStatus === "approved" || isModelTryoutEmailAction;
-      const recipients = isWinnerList
-        ? await emailApi.recipientSources("merchandise_winners", {
-            item_id: reviewItemId || undefined,
-            search: reviewUserQuery.trim() || undefined,
-          })
-        : (() => {
-            const seen = new Set<string>();
-            return filteredSubmissions.flatMap((submission) => {
-              const email = submission.submitter_email.trim().toLowerCase();
-              if (!email || seen.has(email)) return [];
-              seen.add(email);
-              const sameSubmitter = filteredSubmissions.filter(
-                (item) => item.submitter_email.trim().toLowerCase() === email,
-              );
-              return [{
-                user_id: null,
-                email: submission.submitter_email,
-                name: submission.submitter_name,
-                variables: {
-                  投稿品項: [...new Set(sameSubmitter.map((item) => item.item_name))].join("、"),
-                },
-              }];
-            });
-          })();
+      const { isWinnerList, variableKey, recipients } = await resolveSubmissionEmailRecipients({
+        isApproved: reviewStatus === "approved",
+        isModelTryout: isModelTryoutEmailAction,
+        itemId: reviewItemId,
+        search: reviewUserQuery.trim(),
+        filteredSubmissions,
+      });
       if (recipients.length === 0) {
         throw new Error(isWinnerList ? "目前篩選沒有可寄送的中選者。" : "目前篩選沒有可寄送的投稿者。");
       }
-      const variableKey = isModelTryoutEmailAction
-        ? "投稿品項"
-        : isWinnerList ? "中選品項" : "投稿品項";
       const draft = buildSurveyEmailDraft(
         isModelTryoutEmailAction ? "模特兒試鏡通知" : "校商投稿",
         recipients,
@@ -185,24 +165,7 @@ export default function MerchandiseSubmissionsAdminPage() {
           if (typeof content.body === "string") draft.body = content.body;
         }
       }
-      draft.recipients = {
-        user_ids: recipients.flatMap((recipient) => recipient.user_id ? [recipient.user_id] : []),
-        position_ids: [],
-        org_ids: [],
-        external_emails: recipients.flatMap(
-          (recipient) => !recipient.user_id && recipient.email ? [recipient.email] : [],
-        ),
-        include_all: false,
-        include_school: false,
-      };
-      const sourceSubmission = filteredSubmissions[0];
-      if (sourceSubmission) {
-        draft.source_ref = {
-          kind: "merchandise_winners",
-          id: sourceSubmission.id,
-          label: "校商投稿篩選結果",
-        };
-      }
+      attachSubmissionRecipients(draft, recipients, filteredSubmissions[0]);
       const message = await emailApi.createMessage(draft);
       let projectLinkError = "";
       if (projectId) {

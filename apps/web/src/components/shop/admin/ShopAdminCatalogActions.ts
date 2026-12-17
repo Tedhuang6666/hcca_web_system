@@ -13,6 +13,34 @@ export async function listAllProducts(params: Record<string, string>): Promise<P
   }
 }
 
+export function createClearAllOrdersAction({
+  setClearingOrders,
+  setClearOrdersOpen,
+  refreshStats,
+}: {
+  setClearingOrders: Dispatch<SetStateAction<boolean>>;
+  setClearOrdersOpen: Dispatch<SetStateAction<boolean>>;
+  refreshStats: () => void;
+}) {
+  return async () => {
+    setClearingOrders(true);
+    try {
+      const result = await shopApi.clearAllOrders();
+      setClearOrdersOpen(false);
+      refreshStats();
+      if (result.deleted_order_count > 0) {
+        toast.success(`已清除 ${result.deleted_order_count} 筆訂單，並回補庫存與優惠使用次數`);
+      } else {
+        toast.info("目前沒有商品訂單資料");
+      }
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "清除商品訂購資料失敗"));
+    } finally {
+      setClearingOrders(false);
+    }
+  };
+}
+
 type ShopAdminCatalogActionsParams = {
   cat: ProductCategoryOut | null;
   categories: ProductCategoryOut[];

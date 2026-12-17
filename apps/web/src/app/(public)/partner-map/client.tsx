@@ -11,8 +11,6 @@ import {
   AtSign,
   Clock,
   ExternalLink,
-  ImageOff,
-  LoaderCircle,
   LocateFixed,
   Mail,
   MapPin,
@@ -34,6 +32,7 @@ import type { RecommendedVendorOutWithHours, UnifiedMapItem } from "@/lib/partne
 import { formatBusinessHours } from "@/lib/business-hours";
 import { markerColor, markerLabel, type PartnerMapBoundsState } from "@/app/(protected)/partner-map/partner-map-utils";
 import PartnerPromoCarousel, { type PartnerPromoImage } from "@/app/(protected)/partner-map/PartnerPromoCarousel";
+import { PartnerDetailImage } from "@/app/(public)/partner-map/PartnerDetailImage";
 
 const DEFAULT_CENTER: [number, number] = [24.795151, 120.98018];
 type PartnerLeafletMapComponent = (typeof import("@/app/(protected)/partner-map/PartnerLeafletMap"))["default"];
@@ -100,66 +99,6 @@ function promoImagesFor(business: PartnerBusinessDetail): PartnerPromoImage[] {
   return business.flyer_image_url
     ? [{ id: `legacy-${business.id}`, image_url: business.flyer_image_url, filename: "店家傳單" }]
     : [];
-}
-
-function PartnerDetailImage({
-  src,
-  width,
-  height,
-  frameClassName,
-  imageClassName,
-  loadingLabel,
-  failureLabel,
-  sizes,
-  showStatusText,
-}: {
-  src: string;
-  width: number;
-  height: number;
-  frameClassName: string;
-  imageClassName: string;
-  loadingLabel: string;
-  failureLabel: string;
-  sizes: string;
-  showStatusText: boolean;
-}) {
-  const [imageState, setImageState] = useState<{
-    src: string;
-    status: "loaded" | "error";
-  } | null>(null);
-  const status = imageState?.src === src ? imageState.status : "loading";
-
-  return (
-    <div className={`relative shrink-0 overflow-hidden bg-elevated! ${frameClassName}`} aria-busy={status === "loading"}>
-      <Image
-        src={uploadUrl(src)}
-        alt=""
-        width={width}
-        height={height}
-        unoptimized
-        sizes={sizes}
-        onLoad={() => setImageState({ src, status: "loaded" })}
-        onError={() => setImageState({ src, status: "error" })}
-        className={`${imageClassName} ${status === "loaded" ? "" : "invisible"}`}
-      />
-      {status !== "loaded" && (
-        <span
-          role="status"
-          aria-live="polite"
-          className="absolute inset-0 flex items-center justify-center gap-2 text-fg-muted!"
-        >
-          {status === "loading"
-            ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
-            : <ImageOff size={18} aria-hidden="true" />}
-          {showStatusText ? (
-            <span className="text-xs">{status === "loading" ? loadingLabel : failureLabel}</span>
-          ) : (
-            <span className="sr-only">{status === "loading" ? loadingLabel : failureLabel}</span>
-          )}
-        </span>
-      )}
-    </div>
-  );
 }
 
 function attachCategoryTag<T extends { category: string | null; tags: PartnerTagOut[] }>(
