@@ -81,7 +81,7 @@ test.describe("公文建立流程", () => {
     ).first();
     await titleField.fill(`e2e 測試公文 ${Date.now()}`);
     await page.getByPlaceholder(/一句話概述目的/).fill(E2E_SUBJECT);
-    await page.getByRole("switch", { name: "顯示 Email" }).uncheck();
+    await page.getByRole("switch", { name: "顯示電子郵件地址" }).uncheck();
 
     // 提交 / 儲存草稿
     await saveDraft(page);
@@ -116,7 +116,7 @@ test.describe("公文建立流程", () => {
       await selectE2eOrg(page);
       await titleField.fill(`e2e 簽核測試 ${Date.now()}`);
       await page.getByPlaceholder(/一句話概述目的/).fill(E2E_SUBJECT);
-      await page.getByRole("switch", { name: "顯示 Email" }).uncheck();
+      await page.getByRole("switch", { name: "顯示電子郵件地址" }).uncheck();
       await saveDraft(page);
       await expect(page).toHaveURL(DOCUMENT_DETAIL_URL, { timeout: 15_000 });
     }
