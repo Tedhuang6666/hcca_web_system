@@ -18,6 +18,7 @@ def _make(**overrides: object) -> Settings:
         "SECRET_KEY": "x" * 64,
         "DEBUG": False,
         "ENABLE_API_DOCS": False,
+        "ENABLE_ENV_EDITOR": False,
         "COOKIE_SECURE": False,
         "JWT_SIGNING_KEY": "j" * 64,
         "JWT_SESSION_HASH_KEY": "h" * 64,

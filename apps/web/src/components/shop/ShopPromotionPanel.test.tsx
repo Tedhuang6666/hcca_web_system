@@ -14,6 +14,9 @@ const api = vi.hoisted(() => ({
   createPromotion: vi.fn(),
   lookupTargets: vi.fn(),
 }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
 
 vi.mock("@/lib/api", () => ({
   shopApi: api,

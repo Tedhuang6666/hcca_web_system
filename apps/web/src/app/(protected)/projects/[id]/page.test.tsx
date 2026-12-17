@@ -160,8 +160,12 @@ describe("活動頁", () => {
         : item),
     });
     render(<ProjectDetailPage />);
-    fireEvent.change(await screen.findByLabelText("活動當天 開始"), { target: { value: "2030-12-03T16:00" } });
-    fireEvent.change(screen.getByLabelText("活動當天 結束（選填）"), { target: { value: "2030-12-04T17:00" } });
+    const startsAt = await screen.findByLabelText("活動當天 開始");
+    fireEvent.change(startsAt, { target: { value: "2030-12-03T16:00" } });
+    await waitFor(() => expect(startsAt).toHaveValue("2030-12-03T16:00"));
+    const endsAt = screen.getByLabelText("活動當天 結束（選填）");
+    fireEvent.change(endsAt, { target: { value: "2030-12-04T17:00" } });
+    await waitFor(() => expect(endsAt).toHaveValue("2030-12-04T17:00"));
     fireEvent.click(screen.getByRole("switch", { name: "活動當天 每天相同時段" }));
     fireEvent.click(screen.getByRole("button", { name: "儲存時程" }));
 

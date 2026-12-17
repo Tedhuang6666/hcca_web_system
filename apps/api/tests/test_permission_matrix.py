@@ -53,6 +53,9 @@ KNOWN_PUBLIC_ROUTES: set[tuple[str, str]] = {
     # 匿名 React Profiler 回報同樣需支援未登入頁面，且只接受受限數值 schema。
     ("/analytics/component-metrics", "POST"),
     ("/analytics/component-metrics/batch", "POST"),
+    # 公開網站漏洞與功能錯誤回報；支援未登入訪客提交。
+    ("/security-reports/form", "GET"),
+    ("/security-reports/submit", "POST"),
     # 模組健康探測（每個 router 一條 __module_health__ 端點）
     ("/announcements/__module_health__", "GET"),
     ("/documents/__module_health__", "GET"),

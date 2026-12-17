@@ -5,8 +5,8 @@ import CouncilOrdersPage from "@/app/(protected)/shop/council-orders/page";
 const api = vi.hoisted(() => ({
   downloadOrderQuantities: vi.fn(),
   downloadClassOrderConfirmations: vi.fn(),
-  catalog: vi.fn(), listProducts: vi.fn(), recipientOptions: vi.fn(), orderSummary: vi.fn(), orderQuantities: vi.fn(), orderDistribution: vi.fn(),
-  classPaymentReport: vi.fn(), classRepresentativeReminderTargets: vi.fn(), createMessage: vi.fn(),
+  catalog: vi.fn(), listProducts: vi.fn(), listPromotions: vi.fn(), recipientOptions: vi.fn(), orderSummary: vi.fn(), orderQuantities: vi.fn(), orderDistribution: vi.fn(),
+  classPaymentReport: vi.fn(), classRepresentativeReminderTargets: vi.fn(), recipientSources: vi.fn(), createMessage: vi.fn(),
   listSupplementOrders: vi.fn(), setOrderPaid: vi.fn(),
   listOrderRecipients: vi.fn(),
   listOrders: vi.fn(), getCloseStatus: vi.fn(), closeCategory: vi.fn(), reopenCategory: vi.fn(), setClassPaid: vi.fn(),
@@ -34,6 +34,8 @@ beforeEach(() => {
     { id: "cards", name: "卡片", series: [], products: [] },
   ]);
   api.recipientOptions.mockResolvedValue([]);
+  api.listPromotions.mockResolvedValue([]);
+  api.recipientSources.mockResolvedValue([]);
   api.orderSummary.mockResolvedValue(summary());
   api.classPaymentReport.mockResolvedValue([]);
   api.classRepresentativeReminderTargets.mockResolvedValue([]);
@@ -468,6 +470,10 @@ describe("全校收款與訂單", () => {
   };
 
   it("creates one personalized reminder for each buyer with eligible unpaid orders", async () => {
+    api.recipientSources.mockResolvedValueOnce([{
+      user_id: "buyer-1",
+      variables: { order_details: "ORD-001、ORD-002", unpaid_total: "NT$500", order_count: "2" },
+    }]);
     api.listOrders.mockResolvedValue([
       { ...order, id: "order-1", serial_number: "ORD-001", total_price: 300 },
       { ...order, id: "order-2", serial_number: "ORD-002", total_price: 200 },
@@ -523,6 +529,10 @@ describe("全校收款與訂單", () => {
   });
 
   it("creates personalized reminders for representatives of unpaid classes", async () => {
+    api.recipientSources.mockResolvedValueOnce([{
+      user_id: "rep-1",
+      variables: { class_details: "高一一班：NT$500（2 筆）", unpaid_total: "NT$500", class_count: "1" },
+    }]);
     api.orderSummary.mockResolvedValue({
       ...summary(),
       rows: [{ key: "class-1", label: "高一一班", order_count: 2, item_count: 2, total_amount: 500, paid_amount: 0, unpaid_amount: 500 }],

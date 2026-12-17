@@ -158,7 +158,10 @@ it("登記贈品後，商品詳情由尚未登記更新為已套用贈品優惠"
   expect(api.setCurrentRegistrationProduct).toHaveBeenCalledWith("formal", { variants: [{ option_ids: [], quantity: 1 }] });
 });
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(window, "matchMedia");
+});
 
 it.each(["棉T", "刷毛帽T", "風衣外套"])("%s 使用後台主圖與圖集，不自動加入模特兒照", async (name) => {
   const product = { ...formalProduct, name, image_url: "/front.png" };
@@ -467,8 +470,9 @@ it("keeps a single-purchase product visible when the catalog refreshes after reg
   api.getCurrentRegistrations.mockResolvedValue([registered]);
   fireEvent.focus(window);
   await waitFor(() => expect(api.catalog).toHaveBeenCalledTimes(2));
-  expect(screen.getByRole("link", { name: "查看商品：正式商品" })).toBeVisible();
+  expect(screen.getByRole("dialog")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "完成" }));
+  expect(screen.getByRole("link", { name: "查看商品：正式商品" })).toBeVisible();
   fireEvent.click(screen.getByRole("link", { name: "查看商品：正式商品" }));
   expect(await screen.findByRole("button", { name: "移除這項登記" })).toBeEnabled();
 });
@@ -976,7 +980,10 @@ it("opens products in place while retaining links for a separate tab", async () 
 });
 
 it("submits a Christmas card without options and shows failure and success beside the action", async () => {
-  vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true }));
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: vi.fn((query: string) => ({ matches: query === "(prefers-reduced-motion: reduce)" })),
+  });
   const card = { ...formalProduct, id: "card", name: "卡片", price: 40,
     is_unlimited: true, stock_quantity: 0 };
   api.me.mockResolvedValue({ id: "student", student_id: "synthetic", display_name: "測試學生" });

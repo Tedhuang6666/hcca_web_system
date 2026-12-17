@@ -9,7 +9,9 @@ vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => vi.fn().mock
 vi.mock("./BudgetExpenseRegister", () => ({ default: () => <div>支出紀錄</div> }));
 vi.mock("./BudgetIncomeRegister", () => ({ default: () => <div>收款紀錄</div> }));
 vi.mock("./BudgetConsolidatedTable", () => ({ default: () => <div>收支總表</div> }));
-vi.mock("@/lib/api", () => ({ financeApi: { listBudgets: vi.fn(), getBudget: vi.fn(), importBudget: vi.fn() } }));
+vi.mock("@/lib/api", () => ({ financeApi: {
+  listBudgets: vi.fn(), getBudget: vi.fn(), getBudgetOrderCategoryLinks: vi.fn(), importBudget: vi.fn(),
+} }));
 const budget = { id: "budget", ledger_id: "ledger", period_id: "period", name: "學期預算", is_public: true };
 const detail: FinanceBudgetDetail = { ...budget, nodes: [], submissions: [], income_items: [], expenses: [], allocations: [], current_plan: { submission_ids: [], allocation_ids: [], historical_expense_allocations: {}, rows: [], changes: [] } };
 const submission: FinanceBudgetSubmission = { id: "version", budget_id: budget.id, kind: "initial", status: "approved", title: "已上傳預算", created_by_id: "user", is_council_review_public: false };
@@ -18,6 +20,7 @@ const props = { ledgerId: "ledger", periods: [{ id: "period", ledger_id: "ledger
 beforeEach(() => {
   vi.mocked(financeApi.listBudgets).mockResolvedValue([budget]);
   vi.mocked(financeApi.getBudget).mockResolvedValue(detail);
+  vi.mocked(financeApi.getBudgetOrderCategoryLinks).mockResolvedValue({ categories: [], mappings: [] });
   vi.mocked(financeApi.importBudget).mockResolvedValue({ budget, submission, categories_created: 12, allocations_created: 46, income_items_created: 10, skipped_rows: [] });
 });
 

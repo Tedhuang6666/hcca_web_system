@@ -125,7 +125,7 @@ it("切換班級時忽略前一班較慢的回應", async () => {
   let resolve: (orders: OrderListItem[]) => void = vi.fn();
   api.listOrders.mockReturnValueOnce(new Promise<OrderListItem[]>((done) => { resolve = done; }));
   const rendered = render(view(false));
-  expect(screen.getByText("正在載入班級訂購明細…")).toBeVisible();
+  expect(screen.getByText("正在載入班級訂購明細")).toBeVisible();
   api.listOrders.mockResolvedValue([]);
   rendered.rerender(view(false, "class-2"));
   await screen.findByText("此班尚無名冊或有效訂購。");

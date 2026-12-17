@@ -68,7 +68,7 @@ async def test_create_applies_template_and_reports_next_step(
 
     listed = await ac.get("/projects")
     row = next(item for item in listed.json() if item["id"] == body["id"])
-    assert (row["steps_done"], row["steps_total"]) == (1, 5)
+    assert (row["steps_done"], row["steps_total"]) == (1, 7)
 
 
 async def test_flow_schedules_milestones_from_the_key_date(
@@ -302,6 +302,8 @@ async def test_links_report_orders_and_survey_responses(
         "paid_amount": 300,
         "unpaid_count": 1,
         "unpaid_amount": 200,
+        "received_amount": 300,
+        "discount_amount": 0,
     }
     survey_link = next(link for link in linked.json()["links"] if link["target_type"] == "survey")
     assert survey_link["detail"] == "草稿・1 份回覆"

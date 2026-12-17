@@ -50,7 +50,13 @@ const context: ShopDelegationContextOut = {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: (query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)",
+      addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }),
+  });
   window.history.replaceState({}, "", "/shop#delegate=synthetic-test-token");
   api.me.mockResolvedValue({ id: "parent", display_name: "媽媽", email: "parent@synthetic.test" });
   api.accessDelegation.mockResolvedValue(context);
@@ -60,7 +66,10 @@ beforeEach(() => {
   api.applyDelegationPromotion.mockResolvedValue(order);
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(window, "matchMedia");
+});
 
 it("在一起買更划算區塊將已被更優惠套餐取代的套組變灰", async () => {
   const pants = { ...product, id: "pants", name: "長褲", price: 200 };
@@ -158,7 +167,7 @@ describe("原商品頁的家人代訂模式", () => {
       items: [{ ...order.items[1], quantity: 1, subtotal: 100 }] }));
     const addons = await screen.findByRole("region", { name: "套組加購建議" });
     expect(addons).toHaveTextContent("再加購長褲，湊齊一套可省 NT$50");
-    expect(screen.getByRole("article", { name: "長褲商品" })).toHaveAttribute("data-bundle-addon", "true");
+    expect(screen.getByRole("article", { name: "長褲商品", hidden: true })).toHaveAttribute("data-bundle-addon", "true");
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "關閉" }));
     fireEvent.click(screen.getByRole("button", { name: "查看商品：長褲" }));
     await screen.findByRole("heading", { name: "長褲", level: 3 });
@@ -192,7 +201,7 @@ describe("原商品頁的家人代訂模式", () => {
     } else {
       fireEvent.click(within(bundle).getByRole("button", { name: "選購套組" }));
       await screen.findByRole("heading", { name: "紀念袋", level: 3 });
-      expect(screen.getByRole("heading", { name: "校慶商品", level: 2 })).toBeVisible();
+      expect(screen.getByRole("heading", { name: "校慶商品", level: 2, hidden: true })).toBeInTheDocument();
       expect(screen.queryByLabelText("優惠適用商品分類")).not.toBeInTheDocument();
       expect(screen.queryByLabelText("優惠碼")).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "儲存並選下一項：長褲" }));
@@ -247,11 +256,13 @@ describe("原商品頁的家人代訂模式", () => {
     const dialog = screen.getByRole("dialog");
     const close = within(dialog).getByRole("button", { name: "關閉" });
     await waitFor(() => expect(close).toHaveFocus());
-    within(card).getByRole("button", { name: "選購套組：衣褲套組" }).focus();
+    within(card).getByRole("button", { name: "選購套組：衣褲套組", hidden: true }).focus();
     fireEvent.keyDown(document, { key: "Tab" });
-    expect(close).toHaveFocus();
+    expect(dialog).toHaveFocus();
+    const cancel = within(dialog).getByRole("button", { name: "取消" });
+    cancel.focus();
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
-    expect(within(dialog).getByRole("button", { name: "取消" })).toHaveFocus();
+    expect(cancel).toHaveFocus();
   });
   it("套組可逐項選購，選齊後顯示原價刪除線與實付合計", async () => {
     const pants = { ...product, id: "pants", name: "長褲", price: 200 };

@@ -15,7 +15,10 @@ const api = vi.hoisted(() => ({
 }));
 const navigation = vi.hoisted(() => ({ search: "" }));
 const confirmation = vi.hoisted(() => ({ confirmAction: vi.fn(async () => true) }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(navigation.search) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(navigation.search),
+}));
 vi.mock("@/lib/api", () => ({ shopApi: api, classApi: api, apiErrorMessage: (_: unknown, fallback: string) => fallback }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ can: () => true }) }));
 vi.mock("@/components/ui/ConfirmDialog", () => confirmation);
@@ -200,7 +203,7 @@ describe("商品管理與統計", () => {
       : [{ id: "last", name: "第 101 個商品" }]));
     await openStats();
     fireEvent.click(screen.getByRole("button", { name: "更多篩選" }));
-    expect(await screen.findByRole("option", { name: "第 101 個商品" })).toBeInTheDocument();
+    expect(await screen.findByRole("checkbox", { name: "第 101 個商品" })).toBeInTheDocument();
     expect(api.list).not.toHaveBeenCalled();
     expect(api.recipientOptions).toHaveBeenCalled();
   });
@@ -232,17 +235,17 @@ describe("商品管理與統計", () => {
     fireEvent.change(select, { target: { value: "shirts" } });
     await waitFor(() => expect(api.orderSummary).toHaveBeenLastCalledWith(expect.objectContaining({ category_id: "shirts" })));
     fireEvent.click(screen.getByRole("button", { name: "更多篩選" }));
-    expect(screen.getByRole("option", { name: "紀念衫" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "紀念袋" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "卡片" })).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "紀念衫" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "紀念袋" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "卡片" })).not.toBeInTheDocument();
     fireEvent.change(select, { target: { value: "bags" } });
     await waitFor(() => expect(api.orderSummary).toHaveBeenLastCalledWith(expect.objectContaining({ category_id: "bags" })));
-    expect(await screen.findByRole("option", { name: "紀念袋" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "紀念衫" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("checkbox", { name: "紀念袋" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "紀念衫" })).not.toBeInTheDocument();
     fireEvent.change(select, { target: { value: "cards" } });
     await waitFor(() => expect(api.orderSummary).toHaveBeenLastCalledWith(expect.objectContaining({ category_id: "cards" })));
-    expect(screen.getByRole("option", { name: "卡片" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "紀念衫" })).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "卡片" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "紀念衫" })).not.toBeInTheDocument();
   });
 
   it("retries failed statistics and clears the theme together with other filters", async () => {
@@ -253,7 +256,7 @@ describe("商品管理與統計", () => {
     fireEvent.click(screen.getByRole("button", { name: "重新載入統計" }));
     await screen.findAllByText("初始班級");
     fireEvent.click(screen.getByRole("button", { name: "清除篩選" }));
-    await waitFor(() => expect(api.orderSummary).toHaveBeenLastCalledWith(expect.objectContaining({ category_id: "", product_id: "", is_paid: "" })));
+    await waitFor(() => expect(api.orderSummary).toHaveBeenLastCalledWith(expect.objectContaining({ category_id: "", product_ids: [], is_paid: "" })));
     expect(screen.getByRole("combobox", { name: "商品主題" })).toHaveValue("");
   });
 

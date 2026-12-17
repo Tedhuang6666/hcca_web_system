@@ -11,6 +11,7 @@ vi.mock("@/components/ui/ConfirmDialog", () => ({ useConfirm: () => vi.fn() }));
 vi.mock("./EvidencePreview", () => ({ default: ({ filename }: { filename: string }) => <span>{filename}</span> }));
 vi.mock("@/lib/api", () => ({ financeApi: {
   listBudgets: vi.fn(), getBudget: vi.fn(), createBudgetExpense: vi.fn(),
+  getBudgetOrderCategoryLinks: vi.fn(),
   updateBudgetExpense: vi.fn(), uploadEvidence: vi.fn(),
   createBudgetIncomeRecord: vi.fn(), updateBudgetIncomeRecord: vi.fn(),
 } }));
@@ -49,6 +50,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   vi.mocked(financeApi.listBudgets).mockResolvedValue([budget]);
   vi.mocked(financeApi.getBudget).mockResolvedValue(structuredClone(detail));
+  vi.mocked(financeApi.getBudgetOrderCategoryLinks).mockResolvedValue({ categories: [], mappings: [] });
   vi.mocked(financeApi.updateBudgetExpense).mockResolvedValue(expense);
   vi.mocked(financeApi.createBudgetExpense).mockResolvedValue(expense);
   vi.mocked(financeApi.uploadEvidence).mockResolvedValue({ storage_key: "new", filename: "新收據.pdf", content_type: "application/pdf", file_size: 7 });
