@@ -11,9 +11,11 @@
   },
   "overrides": {
     "browserslist": "^4.28.9",
-    "glob": "^14.0.6",
-    "minimatch@>=7": "^11.0.8",
+    "glob": "^14.0.8",
+    "minimatch@>=7": "^11.0.33",
     "postcss": "^8.5.23",
-    "css-what": "8.1.0"
+    "css-what": "8.1.0",
+    "@isaacs/nonrecursive-glob-match": "^1.1.15",
+    "postcss-selector-parser": "^7.2.1"
   }
 }
