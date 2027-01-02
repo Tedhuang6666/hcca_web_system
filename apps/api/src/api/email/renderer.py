@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-import bleach
+import nh3
 from itsdangerous import URLSafeTimedSerializer
 from jinja2 import (
     ChainableUndefined,
@@ -247,12 +247,12 @@ def render_email(template_name: str, context: dict) -> str:
 
 def sanitize_html(raw: str | None) -> str:
     """以白名單清洗使用者輸入的富文本 HTML（連結僅允許 http/https/mailto）。"""
-    return bleach.clean(
+    return nh3.clean(
         raw or "",
-        tags=_ALLOWED_TAGS,
-        attributes=_ALLOWED_ATTRS,
-        protocols=_ALLOWED_PROTOCOLS,
-        strip=True,
+        tags=set(_ALLOWED_TAGS),
+        attributes={tag: set(attrs) for tag, attrs in _ALLOWED_ATTRS.items()},
+        url_schemes=set(_ALLOWED_PROTOCOLS),
+        link_rel=None,
     )
 
 
