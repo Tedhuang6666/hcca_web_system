@@ -28,7 +28,18 @@ logger = logging.getLogger(__name__)
 # 給同一類型的連續事件留出完整的合併窗口；任務到期時一次收集最近 15 分鐘的通知。
 NOTIFICATION_EMAIL_BATCH_DELAY_SECONDS = 5 * 60
 _NOTIFICATION_EMAIL_BATCH_LOOKBACK_SECONDS = 15 * 60
+SECURITY_REPORT_EMAIL_BATCH_DELAY_SECONDS = 15 * 60
+_SECURITY_REPORT_EMAIL_BATCH_LOOKBACK_SECONDS = 30 * 60
 _NOTIFICATION_EMAIL_BATCH_LIMIT = 100
+_SECURITY_REPORT_EMAIL_BATCH_LIMIT = 1_000
+_SECURITY_REPORT_EMAIL_SUMMARY_LIMIT = 20
+
+
+def notification_email_batch_delay_seconds(notification_type: str) -> int:
+    """安全回報延長聚合時間，其他通知沿用一般短延遲。"""
+    if notification_type == "security_report":
+        return SECURITY_REPORT_EMAIL_BATCH_DELAY_SECONDS
+    return NOTIFICATION_EMAIL_BATCH_DELAY_SECONDS
 
 
 @dataclass(frozen=True)
@@ -60,7 +71,17 @@ def _absolute_link(link: str | None) -> str:
 async def _claim_notification_batch(
     user_id: uuid.UUID, notification_type: str
 ) -> _NotificationEmailBatch | None:
-    cutoff = datetime.now(UTC) - timedelta(seconds=_NOTIFICATION_EMAIL_BATCH_LOOKBACK_SECONDS)
+    lookback_seconds = (
+        _SECURITY_REPORT_EMAIL_BATCH_LOOKBACK_SECONDS
+        if notification_type == "security_report"
+        else _NOTIFICATION_EMAIL_BATCH_LOOKBACK_SECONDS
+    )
+    batch_limit = (
+        _SECURITY_REPORT_EMAIL_BATCH_LIMIT
+        if notification_type == "security_report"
+        else _NOTIFICATION_EMAIL_BATCH_LIMIT
+    )
+    cutoff = datetime.now(UTC) - timedelta(seconds=lookback_seconds)
     async with task_session() as session:
         user = await session.get(User, user_id)
         if user is None or not user.is_active or not user.email:
@@ -80,7 +101,7 @@ async def _claim_notification_batch(
                 Notification.created_at >= cutoff,
             )
             .order_by(Notification.created_at)
-            .limit(_NOTIFICATION_EMAIL_BATCH_LIMIT)
+            .limit(batch_limit)
             .with_for_update(skip_locked=True)
         )
         notifications = list(result.scalars().all())
@@ -120,8 +141,11 @@ def _build_batch_message(batch: _NotificationEmailBatch) -> tuple[str, dict[str,
     label = TYPE_LABELS.get(batch.notification_type, "通知")
     count = len(batch.items)
     subject = f"【{label}】{batch.items[0].title}" if count == 1 else f"【{label}】{count} 則通知"
+    items = batch.items
+    if batch.notification_type == "security_report":
+        items = items[:_SECURITY_REPORT_EMAIL_SUMMARY_LIMIT]
     body_parts: list[str] = []
-    for item in batch.items:
+    for item in items:
         detail = item.title
         if item.body:
             detail += f"\n{item.body}"
@@ -129,6 +153,8 @@ def _build_batch_message(batch: _NotificationEmailBatch) -> tuple[str, dict[str,
             detail += f"\n查看：{_absolute_link(item.link)}"
         body_parts.append(detail)
     body_text = "\n\n".join(body_parts)
+    if batch.notification_type == "security_report" and count > len(items):
+        body_text += f"\n\n另有 {count - len(items)} 筆回報，請至後台查看完整清單。"
     return subject, {
         "heading": subject,
         "body_text": body_text,

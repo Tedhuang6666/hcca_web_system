@@ -24,7 +24,7 @@ from api.models.user import User
 from api.services.discord_notification_routes import emit_personal_notification
 from api.services.notification_pref import TYPE_LABELS, get_digest_frequency, normalize_preferences
 from api.services.notification_tasks import (
-    NOTIFICATION_EMAIL_BATCH_DELAY_SECONDS,
+    notification_email_batch_delay_seconds,
     send_notification_email_batch,
 )
 from api.services.web_push import send_to_user
@@ -199,7 +199,7 @@ async def deliver_notification(
         await asyncio.to_thread(
             send_notification_email_batch.apply_async,
             args=[str(user.id), notification.type],
-            countdown=NOTIFICATION_EMAIL_BATCH_DELAY_SECONDS,
+            countdown=notification_email_batch_delay_seconds(notification.type),
         )
         return
     if not notification.is_inapp_visible or not channel["inapp"]:

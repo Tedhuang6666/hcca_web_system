@@ -75,6 +75,19 @@ async def test_raffle_join_has_a_low_default_rate_limit(monkeypatch) -> None:
     assert await middleware._policy_for_path("/raffles/join") == (True, 5, 60)
 
 
+async def test_security_report_submission_has_a_low_default_rate_limit(monkeypatch) -> None:
+    middleware = SimpleRateLimitMiddleware(FastAPI(), enabled=True, requests=120, window_seconds=60)
+    monkeypatch.setattr(
+        rate_limit,
+        "get_rate_limit_config",
+        AsyncMock(
+            return_value={"enabled": True, "global_requests": 120, "global_window_seconds": 60}
+        ),
+    )
+
+    assert await middleware._policy_for_path("/security-reports/submit") == (True, 5, 60)
+
+
 def test_rate_limit_resolves_nested_included_routers_with_effective_prefixes() -> None:
     app = FastAPI()
     orders = APIRouter(prefix="/orders")

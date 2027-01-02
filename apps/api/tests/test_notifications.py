@@ -20,6 +20,7 @@ from api.models.user import User
 from api.models.web_push import WebPushSubscription
 from api.services import notification_tasks
 from api.services.notification import create_notification
+from api.services.notification_pref import set_muted_modules
 from api.services.outbox import _dispatch
 
 
@@ -407,6 +408,17 @@ async def test_update_muted_modules_succeeds(client: AsyncClient, db_session: As
 
     assert resp.status_code == 200
     assert resp.json()["muted_modules"] == [module_code]
+
+
+def test_muting_system_module_disables_security_report_notifications() -> None:
+    prefs = set_muted_modules({}, ["system"])
+
+    assert prefs["security_report"] == {
+        "inapp": False,
+        "email": False,
+        "line": False,
+        "discord": False,
+    }
 
 
 @pytest.mark.asyncio

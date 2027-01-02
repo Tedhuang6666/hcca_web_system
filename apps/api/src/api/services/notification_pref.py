@@ -174,6 +174,7 @@ TYPE_MODULE_MAP: dict[str, str] = {
     "work_item_assigned": "work",
     "work_item_due": "work",
     "system": "system",
+    "security_report": "system",
 }
 
 MODULE_LABELS: dict[str, str] = {
